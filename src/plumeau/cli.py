@@ -25,7 +25,8 @@ def main(argv: list[str] | None = None) -> int:
         residues = deb.scan() + flatpak.scan(Path.home())
     except subprocess.CalledProcessError as error:
         # A backend command failed: stop rather than show a partial result.
-        print(f"plumeau: scan failed: {error}\n{error.stderr}", file=sys.stderr)
+        print(f"plumeau: scan failed: {error}", file=sys.stderr)
+        print(error.stderr.strip(), file=sys.stderr)
         return 1
     except OSError as error:
         print(f"plumeau: scan failed: {error}", file=sys.stderr)
