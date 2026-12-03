@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     container: debian:13
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git python3-venv
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates gettext git python3-venv
       - uses: actions/checkout@v7
       - run: python3 -m venv .venv && .venv/bin/pip install -e . --group dev
       - run: .venv/bin/ruff check

@@ -12,6 +12,7 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
+from plumeau import _
 from plumeau.model import Caution, Confidence, Residue
 
 # One line per package, "<name> <status>", followed by one line per
@@ -75,8 +76,12 @@ def scan() -> list[Residue]:
                     path=path,
                     size=info.st_size,
                     origin=name,
-                    description=f"Configuration file of the package {name}",
-                    reason=f"Package {name} was removed but its configuration was kept",
+                    description=_("Configuration file of the package {name}").format(
+                        name=name
+                    ),
+                    reason=_(
+                        "Package {name} was removed but its configuration was kept"
+                    ).format(name=name),
                     confidence=Confidence.CERTAIN,
                     caution=Caution.NORMAL,
                     backend="deb",

@@ -18,6 +18,9 @@ The first version targets Debian 13 and Bazzite, with two sources:
 - Debian packages removed but not purged (their configuration remains)
 - Flatpak data left behind by uninstalled applications
 
+Messages are shown in English or French, following the language of your
+session.
+
 plumeau never removes anything on its own. Scanning is read-only and
 needs no administrator rights.
 
@@ -58,7 +61,8 @@ full one), and 2 on a usage error.
 
 ## Development
 
-Requires Python 3.13 or later.
+Requires Python 3.13 or later, and the gettext tools for the translation
+tests (`sudo apt install gettext` on Debian).
 
 ```sh
 git clone https://github.com/0xREAVEN/plumeau.git
@@ -76,6 +80,20 @@ ruff format --check
 mypy src tests
 pytest
 ```
+
+### Translations
+
+Messages are written in English in the code, as `_("...")`, and translated
+in `po/<language>.po`. After adding or changing a message:
+
+```sh
+xgettext --language=Python --keyword=_ -o /tmp/plumeau.pot src/plumeau/*.py
+msgmerge --update po/fr.po /tmp/plumeau.pot   # then translate in po/fr.po
+msgfmt -o src/plumeau/locale/fr/LC_MESSAGES/plumeau.mo po/fr.po
+```
+
+The tests fail if a message is not translated or if the compiled `.mo`
+file is out of date.
 
 ## License
 

@@ -14,6 +14,10 @@ requires-python = ">=3.13"
 # "pip install" creates a "plumeau" command that runs this function.
 plumeau = "plumeau.cli:main"
 
+[tool.setuptools.package-data]
+# Ship the compiled translations with the code.
+plumeau = ["locale/*/LC_MESSAGES/*.mo"]
+
 [dependency-groups]
 dev = ["mypy", "pytest", "ruff"]
 
