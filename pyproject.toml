@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plumeau"
+version = "0.1.0.dev0"
+description = "Find and explain files left behind by uninstalled Linux software"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.13"
