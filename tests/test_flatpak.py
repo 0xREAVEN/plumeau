@@ -12,6 +12,12 @@ from plumeau.model import Caution, Confidence
 # they use a temporary folder as home and a fake list of installed apps.
 
 
+@pytest.fixture(autouse=True)
+def fake_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the temporary folder the home folder of every test here."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+
 def fake_installed(monkeypatch: pytest.MonkeyPatch, apps: set[str] | None) -> None:
     monkeypatch.setattr(flatpak, "installed_apps", lambda: apps)
 
@@ -44,7 +50,7 @@ def test_data_of_uninstalled_app_is_reported(
         os.utime(path, (noon, noon))
     fake_installed(monkeypatch, set())
 
-    [residue] = flatpak.scan(tmp_path)
+    [residue] = flatpak.scan()
 
     assert residue.path == folder
     assert residue.size == 120  # files in subfolders count too
@@ -63,7 +69,7 @@ def test_data_of_installed_app_is_not_reported(
     make_app_data(tmp_path, "org.gnome.Maps")
     fake_installed(monkeypatch, {"org.videolan.VLC"})
 
-    assert [r.origin for r in flatpak.scan(tmp_path)] == ["org.gnome.Maps"]
+    assert [r.origin for r in flatpak.scan()] == ["org.gnome.Maps"]
 
 
 def test_nothing_is_reported_without_flatpak(
@@ -73,7 +79,7 @@ def test_nothing_is_reported_without_flatpak(
     make_app_data(tmp_path, "org.videolan.VLC")
     fake_installed(monkeypatch, None)
 
-    assert flatpak.scan(tmp_path) == []
+    assert flatpak.scan() == []
 
 
 def test_home_without_flatpak_data_gives_nothing(
@@ -81,7 +87,7 @@ def test_home_without_flatpak_data_gives_nothing(
 ) -> None:
     fake_installed(monkeypatch, set())
 
-    assert flatpak.scan(tmp_path) == []
+    assert flatpak.scan() == []
 
 
 def test_stray_files_and_links_are_ignored(
@@ -93,7 +99,7 @@ def test_stray_files_and_links_are_ignored(
     (app_data / "org.example.Link").symlink_to(tmp_path)
     fake_installed(monkeypatch, set())
 
-    assert flatpak.scan(tmp_path) == []
+    assert flatpak.scan() == []
 
 
 def test_scan_changes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -108,7 +114,7 @@ def test_scan_changes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         }
 
     before = snapshot()
-    flatpak.scan(tmp_path)
+    flatpak.scan()
     assert snapshot() == before
 
 
@@ -139,4 +145,4 @@ def test_failing_flatpak_stops_the_scan(
     fake_flatpak_command(tmp_path, monkeypatch, "exit 1")
 
     with pytest.raises(subprocess.CalledProcessError):
-        flatpak.scan(tmp_path)
+        flatpak.scan()

@@ -4,9 +4,8 @@ import argparse
 import subprocess
 import sys
 from itertools import groupby
-from pathlib import Path
 
-from plumeau import _, deb, flatpak
+from plumeau import _, plugins
 from plumeau.model import Residue, to_json
 
 
@@ -19,17 +18,23 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     scan = commands.add_parser("scan", help=_("list leftovers, change nothing"))
     scan.add_argument("--json", action="store_true", help=_("print JSON for scripts"))
+    scan.add_argument(
+        "--disable",
+        action="append",
+        default=[],
+        metavar="PLUGIN",
+        help=_("do not run this plugin (can be repeated)"),
+    )
     args = parser.parse_args(argv)
 
     try:
-        residues = deb.scan() + flatpak.scan(Path.home())
-    except subprocess.CalledProcessError as error:
-        # A backend command failed: stop rather than show a partial result.
+        residues = plugins.scan(set(args.disable))
+    except plugins.PluginError as error:
+        # Stop rather than show a partial result.
         print(_("plumeau: scan failed: {error}").format(error=error), file=sys.stderr)
-        print(error.stderr.strip(), file=sys.stderr)
-        return 1
-    except OSError as error:
-        print(_("plumeau: scan failed: {error}").format(error=error), file=sys.stderr)
+        if isinstance(error.__cause__, subprocess.CalledProcessError):
+            # What the failed command said, e.g. "dpkg: database locked".
+            print(error.__cause__.stderr.strip(), file=sys.stderr)
         return 1
 
     print(to_json(residues) if args.json else table(residues))
@@ -49,7 +54,13 @@ def table(residues: list[Residue]) -> str:
         lines.append(origin or _("Unknown origin"))
         for r in group:
             # Safety rule 2: path, size, origin and reason for each item.
-            details = f"{human_size(r.size)}, {r.confidence}, {r.modified}"
+            # Say which plugin found it, and warn when it is not one of ours.
+            found_by = (
+                r.backend
+                if plugins.builtin(r.backend)
+                else _("{name}, third-party plugin").format(name=r.backend)
+            )
+            details = f"{human_size(r.size)}, {r.confidence}, {r.modified}, {found_by}"
             lines.append(f"  {r.path}  ({details})")
             lines.append(f"    {r.description}")
             lines.append(f"    {r.reason}")

@@ -29,10 +29,10 @@ def installed_apps() -> set[str] | None:
     return set(result.stdout.split())
 
 
-def scan(home: Path) -> list[Residue]:
-    """Return the data folders of uninstalled Flatpak apps in this home."""
+def scan() -> list[Residue]:
+    """Return the data folders of uninstalled Flatpak apps in the user's home."""
     installed = installed_apps()
-    app_data = home / ".var" / "app"
+    app_data = Path.home() / ".var" / "app"
     # Without Flatpak, nothing confirms that an app was uninstalled:
     # report nothing rather than guess (safety rule 4).
     if installed is None or not app_data.is_dir():
