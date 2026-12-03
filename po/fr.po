@@ -1,0 +1,48 @@
+# French translation of plumeau.
+# This file is distributed under the same license as plumeau.
+msgid ""
+msgstr ""
+"Project-Id-Version: plumeau\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Find and explain files left behind by uninstalled software."
+msgstr "Trouve et explique les fichiers laissés par les logiciels désinstallés."
+
+msgid "list leftovers, change nothing"
+msgstr "lister les résidus, sans rien modifier"
+
+msgid "print JSON for scripts"
+msgstr "afficher du JSON pour les scripts"
+
+#, python-brace-format
+msgid "plumeau: scan failed: {error}"
+msgstr "plumeau : échec du scan : {error}"
+
+msgid "No leftovers found."
+msgstr "Aucun résidu trouvé."
+
+msgid "Unknown origin"
+msgstr "Origine inconnue"
+
+#, python-brace-format
+msgid "Leftovers: {count}, total size: {total}"
+msgstr "Résidus : {count}, taille totale : {total}"
+
+#, python-brace-format
+msgid "Configuration file of the package {name}"
+msgstr "Fichier de configuration du paquet {name}"
+
+#, python-brace-format
+msgid "Package {name} was removed but its configuration was kept"
+msgstr "Le paquet {name} a été désinstallé mais sa configuration a été gardée"
+
+#, python-brace-format
+msgid "Data of the Flatpak app {app}"
+msgstr "Données de l'appli Flatpak {app}"
+
+#, python-brace-format
+msgid "Flatpak app {app} is no longer installed"
+msgstr "L'appli Flatpak {app} n'est plus installée"

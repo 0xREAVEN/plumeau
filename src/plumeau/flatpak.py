@@ -10,6 +10,7 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
+from plumeau import _
 from plumeau.model import Caution, Confidence, Residue
 
 
@@ -47,8 +48,10 @@ def scan(home: Path) -> list[Residue]:
                 path=folder,
                 size=size,
                 origin=folder.name,
-                description=f"Data of the Flatpak app {folder.name}",
-                reason=f"Flatpak app {folder.name} is no longer installed",
+                description=_("Data of the Flatpak app {app}").format(app=folder.name),
+                reason=_("Flatpak app {app} is no longer installed").format(
+                    app=folder.name
+                ),
                 confidence=Confidence.CERTAIN,
                 caution=Caution.NORMAL,
                 backend="flatpak",
@@ -65,7 +68,7 @@ def _measure(folder: Path) -> tuple[int, date]:
     latest = folder.lstat().st_mtime
     # walk() does not follow symbolic links, so we never count files that
     # live outside the folder.
-    for directory, _, files in folder.walk():
+    for directory, _subfolders, files in folder.walk():
         for name in files:
             info = (directory / name).lstat()
             size += info.st_size
