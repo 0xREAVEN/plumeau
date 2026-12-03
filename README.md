@@ -21,6 +21,11 @@ The first version targets Debian 13 and Bazzite, with two sources:
 Messages are shown in English or French, following the language of your
 session.
 
+Each package manager is handled by a plugin. Anyone can write one for
+another package manager and publish it separately: see
+[Writing a plugin](docs/plugins.md). Skip a plugin with
+`plumeau scan --disable <plugin>`.
+
 plumeau never removes anything on its own. Scanning is read-only and
 needs no administrator rights.
 
@@ -55,9 +60,9 @@ plumeau scan --json   # stable JSON, for scripts
 Update with `pipx install --force git+https://github.com/0xREAVEN/plumeau@dev`,
 remove with `pipx uninstall plumeau`.
 
-`plumeau scan` exits with code 0 on success, 1 if a package manager command
-fails (nothing is printed then, so a partial list is never mistaken for a
-full one), and 2 on a usage error.
+`plumeau scan` exits with code 0 on success, 1 if a plugin fails (nothing
+is printed then, so a partial list is never mistaken for a full one), and 2
+on a usage error.
 
 ## Development
 

@@ -46,3 +46,22 @@ msgstr "Données de l'appli Flatpak {app}"
 #, python-brace-format
 msgid "Flatpak app {app} is no longer installed"
 msgstr "L'appli Flatpak {app} n'est plus installée"
+
+msgid "do not run this plugin (can be repeated)"
+msgstr "ne pas lancer ce greffon (option répétable)"
+
+#, python-brace-format
+msgid "{name}, third-party plugin"
+msgstr "{name}, greffon tiers"
+
+#, python-brace-format
+msgid "two plugins are named {name}"
+msgstr "deux greffons s'appellent {name}"
+
+#, python-brace-format
+msgid "no plugin named {name}"
+msgstr "aucun greffon ne s'appelle {name}"
+
+#, python-brace-format
+msgid "plugin {name} did not return its own leftovers"
+msgstr "le greffon {name} n'a pas renvoyé ses propres résidus"

@@ -1,0 +1,135 @@
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from plumeau import deb, flatpak, plugins
+from plumeau.model import Caution, Confidence, Residue
+
+# Tests never run the real backends: they disable them or replace them
+# with fakes.
+
+# A third-party plugin, as someone could publish it in a package of their own.
+RPM_PLUGIN = """
+from datetime import date
+from pathlib import Path
+
+from plumeau.model import Caution, Confidence, Residue
+
+
+def scan():
+    return [
+        Residue(
+            path=Path("/etc/foo.conf.rpmsave"),
+            size=10,
+            origin="foo",
+            description="Configuration file of the package foo",
+            reason="Package foo was removed but its configuration was kept",
+            confidence=Confidence.CERTAIN,
+            caution=Caution.NORMAL,
+            backend="rpm",
+            modified=date(2026, 3, 12),
+            needs_root=True,
+        )
+    ]
+"""
+
+
+def install_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plugin: str, code: str
+) -> None:
+    """Install a package "plumeau-<plugin>" that provides the plugin <plugin>.
+
+    pip would write these same files: the code, and a .dist-info folder
+    whose entry_points.txt declares the plugin.
+    """
+    module = f"plumeau_{plugin}"
+    (tmp_path / f"{module}.py").write_text(code)
+    info = tmp_path / f"{module}-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text(
+        f"Metadata-Version: 2.1\nName: plumeau-{plugin}\nVersion: 1.0\n"
+    )
+    (info / "entry_points.txt").write_text(
+        f"[plumeau.backends]\n{plugin} = {module}:scan\n"
+    )
+    monkeypatch.syspath_prepend(tmp_path)
+
+
+def residue(backend: str) -> Residue:
+    return Residue(
+        path=Path("/etc/foo.conf"),
+        size=10,
+        origin="foo",
+        description="Description",
+        reason="Reason",
+        confidence=Confidence.CERTAIN,
+        caution=Caution.NORMAL,
+        backend=backend,
+        modified=date(2026, 3, 12),
+        needs_root=True,
+    )
+
+
+def test_third_party_plugin_is_found_and_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install_package(tmp_path, monkeypatch, "rpm", RPM_PLUGIN)
+
+    [found] = plugins.scan(disabled={"deb", "flatpak"})
+
+    assert found.path == Path("/etc/foo.conf.rpmsave")
+    assert found.backend == "rpm"
+    assert plugins.builtin("rpm") is False
+
+
+def test_deb_and_flatpak_are_builtin_plugins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(deb, "scan", lambda: [residue("deb")])
+    monkeypatch.setattr(flatpak, "scan", lambda: [residue("flatpak")])
+
+    assert [r.backend for r in plugins.scan(disabled=set())] == ["deb", "flatpak"]
+    assert plugins.builtin("deb") is True
+    assert plugins.builtin("flatpak") is True
+
+
+def test_plugin_cannot_take_the_name_of_another(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Otherwise a third-party plugin could pass itself off as a built-in one.
+    install_package(tmp_path, monkeypatch, "deb", RPM_PLUGIN)
+
+    with pytest.raises(plugins.PluginError, match="two plugins are named deb"):
+        plugins.scan(disabled={"deb", "flatpak"})
+
+
+def test_disabling_an_unknown_plugin_is_an_error() -> None:
+    # A typo must not leave the plugin the user wanted to disable running.
+    with pytest.raises(plugins.PluginError, match="no plugin named debb"):
+        plugins.scan(disabled={"debb", "deb", "flatpak"})
+
+
+def test_failing_plugin_stops_the_scan(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail() -> list[Residue]:
+        raise ValueError("bug in the plugin")
+
+    monkeypatch.setattr(deb, "scan", fail)
+
+    with pytest.raises(plugins.PluginError, match="deb: bug in the plugin"):
+        plugins.scan(disabled={"flatpak"})
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        None,  # not a list
+        ["/etc/foo.conf"],  # not a Residue
+        [residue("flatpak")],  # says another plugin found it
+    ],
+)
+def test_plugin_must_return_its_own_residues(
+    monkeypatch: pytest.MonkeyPatch, result: object
+) -> None:
+    monkeypatch.setattr(deb, "scan", lambda: result)
+
+    with pytest.raises(plugins.PluginError, match="deb did not return its own"):
+        plugins.scan(disabled={"flatpak"})
