@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git python3-venv
+      - uses: actions/checkout@v7
+      - run: python3 -m venv .venv && .venv/bin/pip install -e . --group dev
+      - run: .venv/bin/ruff check
+      - run: .venv/bin/ruff format --check
+      - run: .venv/bin/mypy src tests
+      - run: .venv/bin/pytest
