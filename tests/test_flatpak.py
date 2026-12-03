@@ -1,0 +1,142 @@
+import os
+import subprocess
+from datetime import date, datetime
+from pathlib import Path
+
+import pytest
+
+from plumeau import flatpak
+from plumeau.model import Caution, Confidence
+
+# Tests never run the real flatpak command nor read the real home folder:
+# they use a temporary folder as home and a fake list of installed apps.
+
+
+def fake_installed(monkeypatch: pytest.MonkeyPatch, apps: set[str] | None) -> None:
+    monkeypatch.setattr(flatpak, "installed_apps", lambda: apps)
+
+
+def make_app_data(home: Path, app_id: str) -> Path:
+    folder = home / ".var" / "app" / app_id
+    (folder / "config").mkdir(parents=True)
+    (folder / "config" / "settings.ini").write_text("a" * 100)
+    (folder / "notes.txt").write_text("b" * 20)
+    return folder
+
+
+def fake_flatpak_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str
+) -> None:
+    """Put a fake flatpak executable first and alone on the PATH."""
+    command = tmp_path / "bin" / "flatpak"
+    command.parent.mkdir()
+    command.write_text("#!/bin/sh\n" + script)
+    command.chmod(0o755)
+    monkeypatch.setenv("PATH", str(command.parent))
+
+
+def test_data_of_uninstalled_app_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = make_app_data(tmp_path, "org.videolan.VLC")
+    noon = datetime(2026, 3, 12, 12).timestamp()
+    for path in [folder, folder / "config", *folder.rglob("*")]:
+        os.utime(path, (noon, noon))
+    fake_installed(monkeypatch, set())
+
+    [residue] = flatpak.scan(tmp_path)
+
+    assert residue.path == folder
+    assert residue.size == 120  # files in subfolders count too
+    assert residue.origin == "org.videolan.VLC"
+    assert residue.confidence is Confidence.CERTAIN
+    assert residue.caution is Caution.NORMAL
+    assert residue.backend == "flatpak"
+    assert residue.modified == date(2026, 3, 12)
+    assert residue.needs_root is False
+
+
+def test_data_of_installed_app_is_not_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make_app_data(tmp_path, "org.videolan.VLC")
+    make_app_data(tmp_path, "org.gnome.Maps")
+    fake_installed(monkeypatch, {"org.videolan.VLC"})
+
+    assert [r.origin for r in flatpak.scan(tmp_path)] == ["org.gnome.Maps"]
+
+
+def test_nothing_is_reported_without_flatpak(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Safety rule 4: without Flatpak we cannot confirm, so we do not guess.
+    make_app_data(tmp_path, "org.videolan.VLC")
+    fake_installed(monkeypatch, None)
+
+    assert flatpak.scan(tmp_path) == []
+
+
+def test_home_without_flatpak_data_gives_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_installed(monkeypatch, set())
+
+    assert flatpak.scan(tmp_path) == []
+
+
+def test_stray_files_and_links_are_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app_data = tmp_path / ".var" / "app"
+    app_data.mkdir(parents=True)
+    (app_data / "stray.txt").write_text("x")
+    (app_data / "org.example.Link").symlink_to(tmp_path)
+    fake_installed(monkeypatch, set())
+
+    assert flatpak.scan(tmp_path) == []
+
+
+def test_scan_changes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Safety rule 1: the scan is read only.
+    make_app_data(tmp_path, "org.videolan.VLC")
+    fake_installed(monkeypatch, set())
+
+    def snapshot() -> dict[Path, tuple[int, int]]:
+        return {
+            path: (path.lstat().st_size, path.lstat().st_mtime_ns)
+            for path in tmp_path.rglob("*")
+        }
+
+    before = snapshot()
+    flatpak.scan(tmp_path)
+    assert snapshot() == before
+
+
+def test_installed_apps_reads_the_flatpak_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_flatpak_command(
+        tmp_path, monkeypatch, "printf 'org.videolan.VLC\\norg.gnome.Maps\\n'"
+    )
+
+    assert flatpak.installed_apps() == {"org.videolan.VLC", "org.gnome.Maps"}
+
+
+def test_installed_apps_is_none_without_flatpak(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    assert flatpak.installed_apps() is None
+
+
+def test_failing_flatpak_stops_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # An error must not look like "no app installed", which would report
+    # the data of every app as a leftover.
+    make_app_data(tmp_path, "org.videolan.VLC")
+    fake_flatpak_command(tmp_path, monkeypatch, "exit 1")
+
+    with pytest.raises(subprocess.CalledProcessError):
+        flatpak.scan(tmp_path)
