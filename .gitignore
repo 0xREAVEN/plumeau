@@ -1,0 +1,15 @@
+# Python bytecode, regenerated automatically
+__pycache__/
+
+# Local virtual environment
+.venv/
+
+# Build outputs (pip install, python -m build)
+build/
+dist/
+*.egg-info/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
