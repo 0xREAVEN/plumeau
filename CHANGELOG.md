@@ -13,3 +13,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Residue data model and its versioned JSON output (`format_version` 1).
 - Flatpak backend: finds the data folders of uninstalled Flatpak apps (read only).
 - Deb backend: finds the configuration files of removed packages (dpkg state "rc", read only).
+- `plumeau scan` command: readable list grouped by origin, or JSON with `--json`.

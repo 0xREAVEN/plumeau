@@ -4,7 +4,8 @@
 
 Find and explain files left behind by uninstalled Linux software.
 
-> **Status: early development.** Nothing works yet. Do not use.
+> **Status: early development.** `plumeau scan` works and changes nothing.
+> Removing leftovers (`plumeau clean`) is not written yet.
 
 ## Goals
 
@@ -19,6 +20,41 @@ The first version targets Debian 13 and Bazzite, with two sources:
 
 plumeau never removes anything on its own. Scanning is read-only and
 needs no administrator rights.
+
+## Try it
+
+plumeau is not packaged yet. Install it from the `dev` branch with
+[pipx](https://pipx.pypa.io), which puts it in its own environment.
+Requires Python 3.13 or later and Git.
+
+On Debian 13:
+
+```sh
+sudo apt install pipx git
+pipx ensurepath   # then open a new terminal
+```
+
+On Bazzite, with the Homebrew that comes with it:
+
+```sh
+brew install pipx
+pipx ensurepath   # then open a new terminal
+```
+
+Then:
+
+```sh
+pipx install git+https://github.com/0xREAVEN/plumeau@dev
+plumeau scan          # readable list, grouped by software
+plumeau scan --json   # stable JSON, for scripts
+```
+
+Update with `pipx install --force git+https://github.com/0xREAVEN/plumeau@dev`,
+remove with `pipx uninstall plumeau`.
+
+`plumeau scan` exits with code 0 on success, 1 if a package manager command
+fails (nothing is printed then, so a partial list is never mistaken for a
+full one), and 2 on a usage error.
 
 ## Development
 

@@ -10,6 +10,10 @@ readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.13"
 
+[project.scripts]
+# "pip install" creates a "plumeau" command that runs this function.
+plumeau = "plumeau.cli:main"
+
 [dependency-groups]
 dev = ["mypy", "pytest", "ruff"]
 
