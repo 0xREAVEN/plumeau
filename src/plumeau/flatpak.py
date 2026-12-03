@@ -1,0 +1,73 @@
+"""Flatpak backend: find data left behind by uninstalled Flatpak apps.
+
+Each Flatpak app keeps its user data in ~/.var/app/<app ID>. Uninstalling
+the app does not remove that folder (unless asked with --delete-data), so
+a folder there whose app is no longer installed is a leftover.
+"""
+
+import shutil
+import subprocess
+from datetime import date
+from pathlib import Path
+
+from plumeau.model import Caution, Confidence, Residue
+
+
+def installed_apps() -> set[str] | None:
+    """Return the IDs of the installed Flatpak apps, None without Flatpak."""
+    if shutil.which("flatpak") is None:
+        return None
+    # check=True: if the command fails we stop with an error, rather than
+    # believe that no app is installed and report all data as leftovers.
+    result = subprocess.run(
+        ["flatpak", "list", "--app", "--columns=application"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return set(result.stdout.split())
+
+
+def scan(home: Path) -> list[Residue]:
+    """Return the data folders of uninstalled Flatpak apps in this home."""
+    installed = installed_apps()
+    app_data = home / ".var" / "app"
+    # Without Flatpak, nothing confirms that an app was uninstalled:
+    # report nothing rather than guess (safety rule 4).
+    if installed is None or not app_data.is_dir():
+        return []
+    residues = []
+    for folder in sorted(app_data.iterdir()):
+        # Skip installed apps, stray files and symbolic links.
+        if folder.name in installed or not folder.is_dir(follow_symlinks=False):
+            continue
+        size, modified = _measure(folder)
+        residues.append(
+            Residue(
+                path=folder,
+                size=size,
+                origin=folder.name,
+                description=f"Data of the Flatpak app {folder.name}",
+                reason=f"Flatpak app {folder.name} is no longer installed",
+                confidence=Confidence.CERTAIN,
+                caution=Caution.NORMAL,
+                backend="flatpak",
+                modified=modified,
+                needs_root=False,
+            )
+        )
+    return residues
+
+
+def _measure(folder: Path) -> tuple[int, date]:
+    """Return the total size of the files in folder and their latest change."""
+    size = 0
+    latest = folder.lstat().st_mtime
+    # walk() does not follow symbolic links, so we never count files that
+    # live outside the folder.
+    for directory, _, files in folder.walk():
+        for name in files:
+            info = (directory / name).lstat()
+            size += info.st_size
+            latest = max(latest, info.st_mtime)
+    return size, date.fromtimestamp(latest)

@@ -11,3 +11,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Project skeleton: packaging, license, tests, linting, type checking and CI.
 - Residue data model and its versioned JSON output (`format_version` 1).
+- Flatpak backend: finds the data folders of uninstalled Flatpak apps (read only).
