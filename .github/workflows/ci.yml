@@ -18,5 +18,5 @@ jobs:
       - run: python3 -m venv .venv && .venv/bin/pip install -e . --group dev
       - run: .venv/bin/ruff check
       - run: .venv/bin/ruff format --check
-      - run: .venv/bin/mypy src tests
+      - run: .venv/bin/mypy src tests tools
       - run: .venv/bin/pytest
