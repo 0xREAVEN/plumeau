@@ -1,0 +1,538 @@
+#!/usr/bin/env python3
+"""Survey what popular Flatpak apps leave in the home folder after uninstall.
+
+Everything that touches Flatpak runs inside throwaway Docker containers, so the
+host keeps nothing. Standard library only.
+
+    survey.py apps [--top N]   rank popular apps (pkgstats), match Flathub ids
+    survey.py run ID [ID...]   install, launch, uninstall, compare (per app)
+    survey.py report           Markdown table from the results
+    survey.py cleanup          remove the Docker image and the runtime cache
+
+How `run` works, for each app, in a fresh container whose home only holds the
+usual folders (~/.config, ~/Documents...):
+  1. read the permissions the app *declares* (flatpak remote-info --show-metadata);
+  2. install it, snapshot the home folder ("before");
+  3. start it once with --command=true: what appears is created by Flatpak itself;
+  4. launch it for real on a virtual screen (Xvfb), 90 seconds by default;
+  5. uninstall it (plain `flatpak uninstall`, as a user would) and snapshot again;
+  6. everything new between "before" and the last snapshot is a leftover.
+"""
+
+import argparse
+import configparser
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+IMAGE = "plumeau-survey:latest"
+# Flatpak's own install folder, kept in a volume so that runtimes are
+# downloaded once. It is left out of the home snapshots.
+VOLUME = "plumeau-survey-flatpak"
+FLATPAK_DIR = "/home/tester/.local/share/flatpak"
+LABEL = "plumeau-survey=1"
+OUT = Path(__file__).resolve().parent / "out"
+HOME = "/home/tester"
+
+DOCKERFILE = """\
+FROM debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \\
+      flatpak xvfb xauth dbus-x11 ca-certificates python3 procps \\
+    && rm -rf /var/lib/apt/lists/*
+RUN useradd -m -u 1000 tester \\
+    && install -d -m 700 -o tester -g tester /run/user/1000 \\
+    && cd /home/tester && install -d -o tester -g tester .local/share/flatpak \\
+       .config .cache .local/state Desktop Documents Downloads Music Pictures Videos
+"""
+
+# Arch package name -> Flathub id, when the ids shipped by the Arch package
+# do not match Flathub (checked by hand).
+OVERRIDES = {
+    "code": "com.visualstudio.code",
+    "visual-studio-code-bin": "com.visualstudio.code",
+    "firefox": "org.mozilla.firefox",
+    "thunderbird": "org.mozilla.thunderbird",
+    "chromium": "org.chromium.Chromium",
+    "libreoffice-fresh": "org.libreoffice.LibreOffice",
+    "libreoffice-still": "org.libreoffice.LibreOffice",
+    "steam": "com.valvesoftware.Steam",
+    "discord": "com.discordapp.Discord",
+    "signal-desktop": "org.signal.Signal",
+}
+
+# System or developer tools that happen to ship a desktop file: not apps a
+# user installs and removes.
+SKIP = {"appstream", "fwupd", "qt6-tools", "qt5-tools"}
+
+
+# ---------------------------------------------------------------- apps ----
+
+
+def fetch_json(url: str) -> Any:
+    with urllib.request.urlopen(url, timeout=60) as response:
+        return json.load(response)
+
+
+def popular_packages(limit: int) -> list[dict[str, Any]]:
+    """Most installed Arch packages, most popular first (pkgstats API)."""
+    packages: list[dict[str, Any]] = []
+    offset = 0
+    while offset < limit:
+        page = fetch_json(
+            f"https://pkgstats.archlinux.de/api/packages?limit=250&offset={offset}"
+        )
+        packages += page["packagePopularities"]
+        offset += 250
+    return packages[:limit]
+
+
+def desktop_ids_by_package() -> dict[str, set[str]]:
+    """Map each Arch package of [extra] to the app ids it ships.
+
+    An app id is the name of a .desktop or metainfo file. Packages without
+    one are libraries or command-line tools: they are left out.
+    """
+    cache = OUT / "extra.files.tar.gz"
+    if not cache.exists():
+        url = "https://geo.mirror.pkgbuild.com/extra/os/x86_64/extra.files.tar.gz"
+        urllib.request.urlretrieve(url, cache)
+    ids: dict[str, set[str]] = {}
+    with tarfile.open(cache) as db:
+        for member in db:
+            if not member.name.endswith("/desc"):
+                continue
+            desc = read_member(db, member)
+            name = desc.split("%NAME%\n", 1)[1].split("\n", 1)[0]
+            files_member = member.name[: -len("desc")] + "files"
+            files = read_member(db, db.getmember(files_member))
+            found = set()
+            for line in files.splitlines():
+                for folder, suffixes in (
+                    ("usr/share/applications/", (".desktop",)),
+                    ("usr/share/metainfo/", (".metainfo.xml", ".appdata.xml")),
+                ):
+                    if line.startswith(folder):
+                        base = line[len(folder) :]
+                        for suffix in suffixes:
+                            if base.endswith(suffix) and "/" not in base:
+                                found.add(base[: -len(suffix)])
+            if found:
+                ids[name] = found
+    return ids
+
+
+def read_member(db: tarfile.TarFile, member: tarfile.TarInfo) -> str:
+    file = db.extractfile(member)
+    assert file is not None, member.name  # only regular files are read
+    return file.read().decode()
+
+
+def cmd_apps(args: argparse.Namespace) -> None:
+    # Flathub ids by lower case: Arch ships org.videolan.vlc, Flathub org.videolan.VLC
+    flathub = {i.lower(): i for i in fetch_json("https://flathub.org/api/v2/appstream")}
+    ids = desktop_ids_by_package()
+    apps: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for pkg in popular_packages(args.limit):
+        name = pkg["name"]
+        if name in SKIP:
+            continue
+        flatpak = OVERRIDES.get(name) or next(
+            (
+                flathub[i.lower()]
+                for i in sorted(ids.get(name, ()))
+                if i.lower() in flathub
+            ),
+            None,
+        )
+        if flatpak and flatpak not in seen:
+            seen.add(flatpak)
+            apps.append(
+                {"package": name, "popularity": pkg["popularity"], "flatpak": flatpak}
+            )
+    apps = apps[: args.top]
+    (OUT / "apps.json").write_text(json.dumps(apps, indent=2) + "\n")
+    for app in apps:
+        print(f"{app['popularity']:6.2f}%  {app['package']:<28} {app['flatpak']}")
+
+
+# ----------------------------------------------------------------- run ----
+
+
+def docker(*args: str, **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+    return subprocess.run(["docker", *args], check=True, **kwargs)
+
+
+def ensure_image() -> None:
+    # The classic builder (DOCKER_BUILDKIT=0) keeps no separate build cache:
+    # removing the image in `cleanup` removes everything the build made.
+    if (
+        subprocess.run(
+            ["docker", "image", "inspect", IMAGE], check=False, capture_output=True
+        ).returncode
+        != 0
+    ):
+        docker(
+            "build",
+            "-q",
+            "--label",
+            LABEL,
+            "-t",
+            IMAGE,
+            "-",
+            input=DOCKERFILE.encode(),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,  # the classic builder's deprecation notice
+            env={**os.environ, "DOCKER_BUILDKIT": "0"},
+        )
+    docker("volume", "create", "--label", LABEL, VOLUME, stdout=subprocess.DEVNULL)
+
+
+def cmd_run(args: argparse.Namespace) -> None:
+    ensure_image()
+    (OUT / "results").mkdir(exist_ok=True)
+    for app_id in args.ids:
+        print(f"== {app_id}", flush=True)
+        if shutil.disk_usage("/").free < 4 * 2**30:  # keep the host disk safe
+            print("   low disk space: removing cached runtimes first")
+            docker(
+                "run",
+                "--rm",
+                "-u",
+                "tester",
+                "-v",
+                f"{VOLUME}:{FLATPAK_DIR}",
+                IMAGE,
+                "flatpak",
+                "uninstall",
+                "--user",
+                "-y",
+                "--unused",
+                capture_output=True,
+            )
+        result = subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "--label",
+                LABEL,
+                # The container runs as a plain user, never root. These three
+                # options let bubblewrap (Flatpak's own sandbox) start inside it;
+                # --privileged is not needed.
+                "--user",
+                "tester",
+                "--security-opt",
+                "seccomp=unconfined",
+                "--security-opt",
+                "apparmor=unconfined",
+                "--security-opt",
+                "systempaths=unconfined",
+                "-v",
+                f"{VOLUME}:{FLATPAK_DIR}",
+                "-v",
+                f"{Path(__file__).resolve()}:/survey.py:ro",
+                IMAGE,
+                "python3",
+                "-I",
+                "/survey.py",
+                "inside",
+                app_id,
+                "--seconds",
+                str(args.seconds),
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            print("   FAILED:\n" + "\n".join(result.stderr.splitlines()[-10:]))
+            continue
+        (OUT / "results" / f"{app_id}.json").write_text(result.stdout)
+        data = json.loads(result.stdout)
+        print(
+            f"   still running at stop: {data['still_running_at_stop']}, "
+            f"leftovers: {[item['path'] for item in data['leftovers']]}"
+        )
+
+
+# ------------------------------------------- inside the container only ----
+
+
+def snapshot() -> dict[str, int]:
+    """Every file and folder under the home, with its size."""
+    found: dict[str, int] = {}
+    for root, dirs, files in os.walk(HOME):
+        if root == os.path.dirname(FLATPAK_DIR) and "flatpak" in dirs:
+            dirs.remove("flatpak")  # Flatpak's install folder, not the app's
+        for name in dirs + files:
+            path = os.path.join(root, name)
+            rel = "~/" + os.path.relpath(path, HOME)
+            found[rel] = os.lstat(path).st_size if name in files else 0
+    return found
+
+
+def new_roots(before: dict[str, int], after: dict[str, int]) -> dict[str, int]:
+    """Top-most new paths: a new folder is reported once, not file by file.
+
+    ~/.var and ~/.var/app are never reported themselves: the app's own folder
+    inside them is, so that it reads ~/.var/app/<id>.
+    """
+    roots: dict[str, int] = {}
+    for path in sorted(set(after) - set(before) - {"~/.var", "~/.var/app"}):
+        if not any(path.startswith(root + "/") for root in roots):
+            roots[path] = sum(
+                size
+                for p, size in after.items()
+                if p == path or p.startswith(path + "/")
+            )
+    return roots
+
+
+def flatpak(*args: str) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(
+        ["flatpak", *args], check=False, capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        sys.exit(f"flatpak {' '.join(args)} failed:\n{result.stderr}")
+    return result
+
+
+def launch(app_id: str, seconds: int) -> subprocess.CompletedProcess[str]:
+    """Start the app on a virtual screen and leave it `seconds` seconds.
+
+    The screen stays up for the whole time even if `flatpak run` returns at
+    once: some launchers (VS Code) start the real app in the background.
+    """
+    # After the wait: note if the app still runs, then ask it to quit
+    # (SIGTERM, like closing its window) so it can save its settings.
+    script = (
+        'flatpak run "$0" & sleep "$1"; '
+        "pgrep -x bwrap >/dev/null && echo APP_STILL_RUNNING; "
+        # every process but this harness (and survey.py itself, PID 1);
+        # names are cut to 15 characters by ps
+        "ps -e -o pid=,comm= | grep -vE "
+        "' (sh|sleep|ps|grep|Xvfb|xvfb-run|xauth|dbus-daemon|dbus-run-sessio)$' "
+        "| awk '$1 != 1 {print $1}' | xargs -r kill -TERM; sleep 10"
+    )
+    return subprocess.run(
+        [
+            "dbus-run-session",
+            "--",
+            "xvfb-run",
+            "-a",
+            "-s",
+            "-screen 0 1280x800x24",
+            "sh",
+            "-c",
+            script,
+            app_id,
+            str(seconds),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+
+def stop_everything_else() -> None:
+    """Kill what the app may have left running (the container has no init)."""
+    for pid in os.listdir("/proc"):
+        if pid.isdigit() and int(pid) != os.getpid():
+            try:
+                os.kill(int(pid), 9)
+            except ProcessLookupError:
+                pass
+
+
+def declared(app_id: str) -> dict[str, list[str]]:
+    """Home paths the app may write to, read from its metadata (no install)."""
+    meta = flatpak("remote-info", "--user", "--show-metadata", "flathub", app_id).stdout
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    parser.read_string(meta[meta.index("[Application]") :])
+    context: Any = parser["Context"] if parser.has_section("Context") else {}
+    return {
+        key: [v for v in context.get(key, "").split(";") if v]
+        for key in ("filesystems", "persistent")
+    }
+
+
+def cmd_inside(args: argparse.Namespace) -> None:
+    app_id = args.id
+    # Flatpak asks the system bus about parental controls at install time;
+    # a private bus stands in for it (the container has no system bus).
+    subprocess.run(
+        ["dbus-daemon", "--session", "--fork", "--address=unix:path=/tmp/system_bus"],
+        check=True,
+    )
+    os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = "unix:path=/tmp/system_bus"
+    os.environ["XDG_RUNTIME_DIR"] = "/run/user/1000"
+    quiet = ["--user", "-y", "--noninteractive"]
+    flatpak(
+        "remote-add",
+        "--user",
+        "--if-not-exists",
+        "flathub",
+        "https://dl.flathub.org/repo/flathub.flatpakrepo",
+    )
+    result: dict[str, Any] = {"id": app_id, "declared": declared(app_id)}
+    flatpak("install", *quiet, "flathub", app_id)
+
+    before = snapshot()
+    subprocess.run(
+        ["flatpak", "run", "--command=true", app_id], check=False, capture_output=True
+    )
+    control = snapshot()
+    by_flatpak = new_roots(before, control)
+
+    run = launch(app_id, args.seconds)
+    stop_everything_else()
+    # An app that crashed early still shows what it wrote before crashing.
+    result["still_running_at_stop"] = "APP_STILL_RUNNING" in run.stdout
+    result["log_tail"] = (run.stdout + run.stderr).splitlines()[-15:]
+
+    flatpak("uninstall", *quiet, app_id)
+    after = snapshot()
+    result["leftovers"] = [
+        {
+            "path": path,
+            "size": size,
+            "created_by_flatpak": path in by_flatpak,
+            # Flatpak creates some folders at start (":create" permissions);
+            # what matters is whether the app then wrote inside them
+            "size_written_by_app": sum(
+                after[p]
+                for p in after
+                if p not in control and (p == path or p.startswith(path + "/"))
+            ),
+            # a sample of what is inside, two levels deep, to explain it
+            "contents": sorted(
+                p
+                for p in after
+                if p.startswith(path + "/") and p.count("/") <= path.count("/") + 2
+            )[:15],
+        }
+        for path, size in new_roots(before, after).items()
+    ]
+    json.dump(result, sys.stdout, indent=2)
+
+
+# -------------------------------------------------------------- report ----
+
+XDG = {
+    "xdg-config": "~/.config",
+    "xdg-data": "~/.local/share",
+    "xdg-cache": "~/.cache",
+    "xdg-state": "~/.local/state",
+}
+
+
+def declared_paths(filesystems: list[str]) -> list[str]:
+    """Home paths an app may write to, from its declared permissions.
+
+    Read-only entries are left out (the app cannot leave anything there), and
+    so are user folders such as xdg-download: what is in them is the user's.
+    """
+    paths = []
+    for entry in filesystems:
+        name, _, mode = entry.partition(":")
+        if mode == "ro":
+            continue
+        if name in ("home", "host"):
+            paths.append(f"whole home ({name})")
+        elif name.startswith("~/"):
+            paths.append(name)
+        elif name.split("/")[0] in XDG and "/" in name:
+            prefix, _, rest = name.partition("/")
+            paths.append(f"{XDG[prefix]}/{rest}")
+    return paths
+
+
+def human(size: float) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if size < 1024:
+            return f"{size:.0f} {unit}"
+        size /= 1024
+    return f"{size:.1f} TB"
+
+
+def cmd_report(args: argparse.Namespace) -> None:
+    """Print one Markdown table: what was observed, and what was only declared."""
+    print(
+        "| App | Ran | Left outside ~/.var/app (observed) | ~/.var/app/<id> "
+        "| May write to (declared) | Declared, not observed |"
+    )
+    print("|---|---|---|---|---|---|")
+    for file in sorted((OUT / "results").glob("*.json")):
+        data = json.loads(file.read_text())
+        app_id = data["id"]
+        own = f"~/.var/app/{app_id}"
+        var_app = sum(i["size"] for i in data["leftovers"] if i["path"] == own)
+        outside = [
+            i
+            for i in data["leftovers"]
+            if i["path"] != own
+            and i["size_written_by_app"] > 0
+            and not i["path"].startswith("~/.cache/flatpak")
+        ]
+        observed = {i["path"] for i in outside}
+        declared = declared_paths(data["declared"]["filesystems"])
+        declared += [f"{own}/{p} (persist)" for p in data["declared"]["persistent"]]
+        not_seen = [
+            p
+            for p in declared
+            if p.startswith("~/") and p not in observed and not p.startswith(own)
+        ]
+        print(
+            f"| {app_id} | {'yes' if data['still_running_at_stop'] else 'exited'} "
+            f"| {cell([f'`{i["path"]}` ({human(i["size"])})' for i in outside])} "
+            f"| {human(var_app)} | {cell(declared)} | {cell(not_seen)} |"
+        )
+
+
+def cell(items: list[str]) -> str:
+    return "<br>".join(items) or "none"
+
+
+def cmd_cleanup(args: argparse.Namespace) -> None:
+    """Leave Docker as it was before the survey (base image included)."""
+    for command in (
+        ["image", "rm", IMAGE, "debian:trixie-slim"],
+        ["volume", "rm", VOLUME],
+    ):
+        subprocess.run(["docker", *command], check=False)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    apps = sub.add_parser("apps")
+    apps.add_argument("--top", type=int, default=30)
+    apps.add_argument(
+        "--limit",
+        type=int,
+        default=4000,
+        help="how many pkgstats packages to look through",
+    )
+    run = sub.add_parser("run")
+    run.add_argument("ids", nargs="+")
+    run.add_argument("--seconds", type=int, default=90)
+    inside = sub.add_parser("inside")  # used by `run`, inside the container
+    inside.add_argument("id")
+    inside.add_argument("--seconds", type=int, default=90)
+    sub.add_parser("report")
+    sub.add_parser("cleanup")
+    args = parser.parse_args()
+    if args.command != "inside":
+        OUT.mkdir(exist_ok=True)
+    globals()[f"cmd_{args.command}"](args)
+
+
+if __name__ == "__main__":
+    main()
