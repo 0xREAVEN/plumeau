@@ -1,6 +1,7 @@
 # What apps leave in the home folder after uninstall
 
-Survey of 2026-12-03 to 2026-12-05: 23 popular apps, each measured twice,
+Survey of 2026-12-03 to 2026-12-06: 23 popular apps, then 15 heavier ones
+(see [Second batch](#second-batch-heavier-apps-2026-12-06)), each measured twice,
 once as a **Flatpak** (`survey.py`) and once as a **system package**
 (`survey_native.py`, pacman in an Arch Linux container). Each app was
 installed, launched once on a virtual screen for 90 seconds without any user
@@ -87,6 +88,54 @@ of the files) to `out/results/` (Flatpak) and `out/results-native/` (system
 packages), which are not kept in the repository; `survey.py report` and
 `survey_native.py report` rebuild the observed columns from them.
 
+## Second batch: heavier apps (2026-12-06)
+
+Same method, on 15 larger apps: game launchers, IDEs, photo, video and 3D
+tools. Bottles and Heroic are not in Arch's official repositories, so they
+were measured as Flatpaks only.
+
+**What this batch adds**
+
+1. **Leftovers outside the hidden folders.** The Steam package writes
+   `~/Desktop/steam.desktop` (a shortcut in the user's Desktop folder) and two
+   loose files at the top of the home, `~/.steampath` and `~/.steampid`, next
+   to `~/.steam` and `~/.local/share/Steam`. Scanning only `~/.config`,
+   `~/.cache` and `~/.local/share` would miss them.
+2. **Two more Flatpaks write outside `~/.var/app`.** IntelliJ IDEA and
+   PyCharm leave `~/.java` (Java's user preferences, 20 KB). Bottles and
+   Heroic leave an empty `~/Games`: Flatpak creates it at start because their
+   permissions say `:create`, even if the app writes nothing there.
+3. **One Flatpak may write into another app's folders.** Heroic declares
+   write access to `~/.var/app/com.valvesoftware.Steam`, `~/.steam`,
+   `~/.local/share/lutris` and `~/.local/share/applications`. Those belong to
+   Steam, Lutris or the desktop, never to Heroic, even if Heroic wrote there.
+4. **Shared folders again:** `~/.local/share/pki` (Element),
+   `~/.cache/gstreamer-1.0` (HandBrake), `~/.java` (any Java app, so `likely`
+   at best for one IDE).
+5. **Flatpak runtimes make `~/.var/app` big:** Steam 1.5 GB and Heroic 2 GB
+   after one start (downloaded runtimes and the client itself).
+
+| App | Arch package | As a system package: left in the home | As a Flatpak: left outside `~/.var/app` | `~/.var/app/<id>` | Suggested caution |
+|---|---|---|---|---|---|
+| Steam (`com.valvesoftware.Steam`) | steam (51 %) | `~/.local/share/Steam` (73 MB)<br>`~/.steam`, `~/.steampath`, `~/.steampid`<br>`~/Desktop/steam.desktop` | none | 1.5 GB | high: game installs and saves live in `~/.local/share/Steam` |
+| IntelliJ IDEA (`com.jetbrains.IntelliJ-IDEA-Community`) | intellij-idea-oss | `~/.config/JetBrains`, `~/.cache/JetBrains` (empty until settings are saved) | `~/.java` | 235 MB | high for `~/.config/JetBrains` once used (settings, keymaps) |
+| PyCharm (`com.jetbrains.PyCharm-Community`) | pycharm-community-edition | `~/.config/JetBrains`, `~/.cache/JetBrains` (shared with IntelliJ) | `~/.java` | 235 MB | same as IntelliJ; the folder is shared by all JetBrains IDEs |
+| darktable (`org.darktable.Darktable`) | darktable | `~/.config/darktable` (4 MB: `library.db`, `data.db`)<br>`~/.cache/darktable`, `~/.cache/gmic` | none | 4 MB | high: the photo library database (edits of every photo) |
+| digiKam (`org.kde.digikam`) | digikam | none (stopped at its first-run wizard) | none | 315 KB | high once used (photo database) |
+| FreeCAD (`org.freecad.FreeCAD`) | freecad | `~/.config/FreeCAD`, `~/.local/share/FreeCAD`, `~/.cache/FreeCAD` | none | 2 MB | normal (high once macros or add-ons exist) |
+| Godot (`org.godotengine.Godot`) | godot | `~/.local/share/godot` (1 MB: `projects.cfg`, export templates)<br>`~/.config/godot`, `~/.cache/godot` | none | 3 MB | normal; the projects themselves live elsewhere |
+| Audacity (`org.audacityteam.Audacity`) | audacity | `~/.config/audacity` (45 KB)<br>`~/.local/share/audacity` (macros, plug-ins) | none | 1 MB | normal (high once macros are made) |
+| HandBrake (`fr.handbrake.ghb`) | handbrake | `~/.config/ghb` (632 KB: presets, logs) | none | 3 MB | normal (high once custom presets exist) |
+| Shotcut (`org.shotcut.Shotcut`) | shotcut | `~/.config/Meltytech`, `~/.local/share/Meltytech`, `~/.cache/Meltytech` | none | 2 MB | normal |
+| Prism Launcher (`org.prismlauncher.PrismLauncher`) | prismlauncher | `~/.local/share/PrismLauncher` (31 KB, `instances/` inside) | none | 112 KB | high once used: Minecraft worlds live in `instances/` |
+| RetroArch (`org.libretro.RetroArch`) | retroarch | `~/.config/retroarch` (112 KB) | none | 2 MB | high once used (saves and states) |
+| Element (`im.riot.Riot`) | element-desktop | `~/.config/Element` (1 MB) | none | 5 MB | high: encryption keys of the session |
+| Bottles (`com.usebottles.bottles`) | (AUR only) | not measured | `~/Games` (empty, made by Flatpak) | 2 MB | high once bottles exist (Windows prefixes) |
+| Heroic (`com.heroicgameslauncher.hgl`) | (AUR only) | not measured | `~/Games` (empty, made by Flatpak; `~/Games/Heroic` inside) | 2 GB | high once games are installed |
+
+The Element Flatpak ignored the request to quit: the scripts now kill an app
+10 seconds after SIGTERM, so one app cannot block the survey.
+
 ## Limits
 
 - **One launch, no use.** No login, no file opened, no extension or game
@@ -103,7 +152,10 @@ packages), which are not kept in the repository; `survey.py report` and
 - **Results vary a little between runs.** Okular wrote `okularrc` in one
   run and not in the next; Kdenlive created `~/.local/share/kdenlive` on its
   first run only. A definition should list a path once it has been seen.
-- Steam and KDE desktop parts (Dolphin, Konsole…) were not measured.
+- **First-run wizards.** digiKam stops at a setup wizard and writes nothing
+  until it is completed; JetBrains IDEs create empty folders until a setting
+  is saved. Steam only bootstrapped its client (73 MB) in 90 seconds.
+- KDE desktop parts (Dolphin, Konsole…) were not measured.
 
 ## How the survey stays isolated
 

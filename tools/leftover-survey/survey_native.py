@@ -33,11 +33,17 @@ RESULTS = OUT / "results-native"
 
 # Electron apps whose own sandbox cannot start in a container with Docker's
 # default isolation. Turning it off changes nothing to the files they write.
-EXTRA_ARGS = {"signal-desktop": ["--no-sandbox"], "code": ["--no-sandbox"]}
+EXTRA_ARGS = {
+    "signal-desktop": ["--no-sandbox"],
+    "code": ["--no-sandbox"],
+    "element-desktop": ["--no-sandbox"],
+}
 
 DOCKERFILE = """\
 FROM archlinux:latest
-RUN pacman -Syu --noconfirm xorg-server-xvfb xorg-xauth dbus python procps-ng \\
+# multilib holds 32-bit packages such as steam
+RUN printf '[multilib]\\nInclude = /etc/pacman.d/mirrorlist\\n' >> /etc/pacman.conf \\
+    && pacman -Syu --noconfirm xorg-server-xvfb xorg-xauth dbus python procps-ng \\
     && pacman -Scc --noconfirm
 RUN useradd -m -u 1000 tester \\
     && install -d -m 700 -o tester -g tester /run/user/1000 \\
@@ -157,7 +163,9 @@ def cmd_inside(args: argparse.Namespace) -> None:
     script = (
         '"$@" & sleep "$0"; ' + APP_PIDS + " > /tmp/app; "
         "[ -s /tmp/app ] && echo APP_STILL_RUNNING; "
-        "xargs -r kill -TERM < /tmp/app; sleep 10"
+        "xargs -r kill -TERM < /tmp/app; sleep 10; "
+        # an app that ignores SIGTERM is killed
+        "xargs -r kill -KILL < /tmp/app 2>/dev/null; true"
     )
     run = subprocess.run(
         [
@@ -239,6 +247,7 @@ SHARED = {
     "~/.pki",
     "~/.local/share/pki",  # NSS certificate store of Chromium-based apps
     "~/.cache/thumbnails",
+    "~/.cache/gstreamer-1.0",
     "~/.local/share/user-places.xbel",
     "~/.local/share/user-places.xbel.bak",
     "~/.local/share/user-places.xbel.tbcache",
