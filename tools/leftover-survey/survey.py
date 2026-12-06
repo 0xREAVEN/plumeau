@@ -311,7 +311,8 @@ def launch(app_id: str, seconds: int) -> subprocess.CompletedProcess[str]:
     once: some launchers (VS Code) start the real app in the background.
     """
     # After the wait: note if the app still runs, then ask it to quit
-    # (SIGTERM, like closing its window) so it can save its settings.
+    # (SIGTERM, like closing its window) so it can save its settings. An app
+    # that ignores it (Element) is killed 10 seconds later.
     script = (
         'flatpak run "$0" & sleep "$1"; '
         "pgrep -x bwrap >/dev/null && echo APP_STILL_RUNNING; "
@@ -319,7 +320,9 @@ def launch(app_id: str, seconds: int) -> subprocess.CompletedProcess[str]:
         # names are cut to 15 characters by ps
         "ps -e -o pid=,comm= | grep -vE "
         "' (sh|sleep|ps|grep|Xvfb|xvfb-run|xauth|dbus-daemon|dbus-run-sessio)$' "
-        "| awk '$1 != 1 {print $1}' | xargs -r kill -TERM; sleep 10"
+        "| awk '$1 != 1 {print $1}' > /tmp/app; "
+        "xargs -r kill -TERM < /tmp/app; sleep 10; "
+        "xargs -r kill -KILL < /tmp/app 2>/dev/null; true"
     )
     return subprocess.run(
         [
@@ -474,14 +477,14 @@ def cmd_report(args: argparse.Namespace) -> None:
         app_id = data["id"]
         own = f"~/.var/app/{app_id}"
         var_app = sum(i["size"] for i in data["leftovers"] if i["path"] == own)
+        # ~/.cache/flatpak is Flatpak's own, created whatever the app
         outside = [
             i
             for i in data["leftovers"]
-            if i["path"] != own
-            and i["size_written_by_app"] > 0
-            and not i["path"].startswith("~/.cache/flatpak")
+            if i["path"] != own and not i["path"].startswith("~/.cache/flatpak")
         ]
         observed = {i["path"] for i in outside}
+        observed |= {p for i in outside for p in i["contents"]}
         declared = declared_paths(data["declared"]["filesystems"])
         declared += [f"{own}/{p} (persist)" for p in data["declared"]["persistent"]]
         not_seen = [
@@ -491,9 +494,18 @@ def cmd_report(args: argparse.Namespace) -> None:
         ]
         print(
             f"| {app_id} | {'yes' if data['still_running_at_stop'] else 'exited'} "
-            f"| {cell([f'`{i["path"]}` ({human(i["size"])})' for i in outside])} "
+            f"| {cell([leftover_text(i) for i in outside])} "
             f"| {human(var_app)} | {cell(declared)} | {cell(not_seen)} |"
         )
+
+
+def leftover_text(item: dict[str, Any]) -> str:
+    """A leftover as a table cell, saying when the app never wrote in it."""
+    text = f"`{item['path']}` ({human(item['size'])})"
+    if item["created_by_flatpak"] and not item["size_written_by_app"]:
+        # a ":create" permission made Flatpak create it, empty, at start
+        text += ", empty, made by Flatpak at start"
+    return text
 
 
 def cell(items: list[str]) -> str:
