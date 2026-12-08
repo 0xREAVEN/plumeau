@@ -1,7 +1,9 @@
 # What apps leave in the home folder after uninstall
 
-Survey of 2026-12-03 to 2026-12-06: 23 popular apps, then 15 heavier ones
-(see [Second batch](#second-batch-heavier-apps-2026-12-06)), each measured twice,
+Survey of 2026-12-03 to 2026-12-07: 23 popular apps, then 15 heavier ones
+(see [Second batch](#second-batch-heavier-apps-2026-12-06)) and 33 more
+(see [Third batch](#third-batch-33-more-popular-apps-2026-12-07)), each
+measured twice,
 once as a **Flatpak** (`survey.py`) and once as a **system package**
 (`survey_native.py`, pacman in an Arch Linux container). Each app was
 installed, launched once on a virtual screen for 90 seconds without any user
@@ -135,6 +137,71 @@ were measured as Flatpaks only.
 
 The Element Flatpak ignored the request to quit: the scripts now kill an app
 10 seconds after SIGTERM, so one app cannot block the survey.
+
+## Third batch: 33 more popular apps (2026-12-07)
+
+Same method, on the next most popular end-user apps of pkgstats (8 % to 53 %
+of Arch machines), leaving out small desktop parts (calculators, file
+managers, system monitors) that are rarely removed on their own.
+
+**What this batch adds**
+
+1. **Autostart entries.** Nextcloud and Remmina put a launcher in
+   `~/.config/autostart/` (`Nextcloud.desktop`, `remmina-applet.desktop`);
+   the Remmina Flatpak does too, outside `~/.var/app`. Left behind, such a
+   file makes the session try to start a removed app at every login. The
+   folder is shared, but each file in it names its app: plumeau can match
+   them file by file, and mark them `likely` when the program they start is
+   gone.
+2. **`~/.gnupg` again.** Kleopatra (package and Flatpak) creates the user's
+   GnuPG keyring there, and the Kontact Flatpak creates it empty. It must
+   never be offered for removal, whoever created it.
+3. **Shared KDE and GNOME places:** `~/.cache/KDE`, `~/.config/kde.org`,
+   `~/.local/share/baloo` (file indexer), `~/.local/share/gvfs-metadata`
+   (Evince), `~/.cache/favicons`, `~/.local/share/user-places.xbel`. Added
+   to the shared list of `survey_native.py`.
+4. **Settings only in dconf, or nothing yet.** Seven packages left nothing of
+   their own after one start (gedit, GNOME Maps, Flameshot, Konversation,
+   Piper, Solaar, pavucontrol): GNOME apps keep their settings in the shared
+   dconf database, and the others wait for a first setting or a device.
+5. **Flatpaks:** apart from Remmina's autostart entry and `~/.gnupg`, all 33
+   stayed in `~/.var/app`, from 42 KB (FontForge) to 536 MB (Tor Browser).
+
+| App (Flathub id) | Arch package | As a system package: left in the home | As a Flatpak: left outside `~/.var/app` | `~/.var/app/<id>` | Suggested caution |
+|---|---|---|---|---|---|
+| `org.pulseaudio.pavucontrol` | pavucontrol | none | none | 2 MB | normal |
+| `org.kde.gwenview` | gwenview | none | none | 313 KB | normal |
+| `org.gnome.Evince` | evince | none | none | 47 KB | normal |
+| `org.pwmt.zathura` | zathura | `~/.local/share/zathura` | none | 2 MB | normal (bookmarks: high once used) |
+| `org.torproject.torbrowser-launcher` | torbrowser-launcher | `~/.cache/torbrowser`<br>`~/.config/torbrowser`<br>`~/.local/share/torbrowser` | none | 536 MB | high once used (Tor Browser profile, bookmarks) |
+| `org.remmina.Remmina` | remmina | `~/.cache/remmina`<br>`~/.config/autostart/remmina-applet.desktop`<br>`~/.config/remmina`<br>`~/.local/share/remmina` | `~/.config/autostart/remmina-applet.desktop` | 53 KB | high: saved connections, may hold passwords |
+| `org.xfce.mousepad` | mousepad | `~/.config/Mousepad`<br>`~/.local/share/Mousepad` | none | 51 KB | normal |
+| `org.fontforge.FontForge` | fontforge | `~/.config/fontforge` | none | 42 KB | normal |
+| `org.gnome.TextEditor` | gnome-text-editor | `~/.local/share/org.gnome.TextEditor` | none | 2 MB | normal (unsaved drafts: high) |
+| `org.kde.kleopatra` | kleopatra | `~/.local/state/kleopatrastaterc` | `~/.gnupg` (1 KB) | 308 KB | normal; `~/.gnupg` holds the user's keys and must never be offered |
+| `org.kde.elisa` | elisa | `~/.cache/elisa`<br>`~/.config/elisarc`<br>`~/.local/share/elisa` | none | 3 MB | normal |
+| `org.gnome.Epiphany` | epiphany | `~/.cache/epiphany`<br>`~/.config/epiphany`<br>`~/.local/share/epiphany` | none | 126 MB | high: browser profile |
+| `org.kde.ktorrent` | ktorrent | `~/.config/ktorrent_infowidgetrc`<br>`~/.config/ktorrentrc`<br>`~/.local/share/ktorrent`<br>`~/.local/state/ktorrentstaterc` | none | 311 KB | normal (high once torrents are added) |
+| `com.github.xournalpp.xournalpp` | xournalpp | `~/.config/xournalpp` | none | 57 KB | normal |
+| `dev.zed.Zed` | zed | `~/.cache/zed`<br>`~/.config/zed`<br>`~/.local/share/zed` | none | 76 KB | normal (high once settings are saved) |
+| `org.kde.konversation` | konversation | none | none | 304 KB | normal |
+| `org.gnome.Maps` | gnome-maps | none | none | 4 MB | normal |
+| `org.flameshot.Flameshot` | flameshot | none | none | 304 KB | normal |
+| `org.gnome.gedit` | gedit | none | none | 47 KB | normal |
+| `io.github.pwr_solaar.solaar` | solaar | none | none | 46 KB | normal |
+| `org.kde.akregator` | akregator | `~/.cache/akregator`<br>`~/.config/akregatorrc`<br>`~/.local/share/akregator`<br>`~/.local/share/phishingurl`<br>`~/.local/state/UserFeedback.org.kde.akregator` | none | 5 MB | high: feed archive |
+| `org.kde.falkon` | falkon | `~/.cache/falkon`<br>`~/.config/falkon`<br>`~/.local/share/falkon` | none | 6 MB | high: browser profile |
+| `org.gnome.Totem` | totem | `~/.cache/totem`<br>`~/.config/totem`<br>`~/.local/share/totem` | none | 3 MB | normal |
+| `org.openrgb.OpenRGB` | openrgb | `~/.config/OpenRGB`<br>`~/.config/autostart` (empty) | none | 179 KB | normal (high once lighting profiles exist) |
+| `org.kde.haruna` | haruna | `~/.local/share/haruna` | none | 2 MB | normal |
+| `org.kde.kdevelop` | kdevelop | `~/.cache/kdevduchain`<br>`~/.config/katevirc`<br>`~/.config/kdeveloprc`<br>`~/.local/share/kdevelop`<br>`~/.local/share/kdevscratchpad`<br>`~/.local/state/kdevelopstaterc` | none | 57 MB | normal; `kdevduchain` is a cache |
+| `org.kde.ghostwriter` | ghostwriter | `~/.cache/ghostwriter`<br>`~/.local/share/ghostwriter` | none | 2 MB | normal (high: drafts) |
+| `org.kde.neochat` | neochat | `~/.config/neochatrc` | none | 2 MB | high: session and encryption keys once logged in |
+| `org.kde.kontact` | kontact | `~/.cache/kontact`<br>`~/.config/kontactrc`<br>`~/.local/state/kontactstaterc` | `~/.gnupg` (0 B), empty, made by Flatpak at start | 4 MB | high once used: mail and calendars live in Akonadi |
+| `org.freedesktop.Piper` | piper | none | none | 46 KB | normal |
+| `org.kicad.KiCad` | kicad | `~/.cache/kicad`<br>`~/.config/kicad`<br>`~/.local/share/kicad` | none | 93 KB | normal (high once libraries are added) |
+| `org.musicbrainz.Picard` | picard | `~/.cache/MusicBrainz`<br>`~/.config/MusicBrainz`<br>`~/.local/share/MusicBrainz` | none | 2 MB | normal |
+| `com.nextcloud.desktopclient.nextcloud` | nextcloud-client | `~/.cache/Nextcloud`<br>`~/.config/Nextcloud`<br>`~/.config/autostart/Nextcloud.desktop` | none | 3 MB | high: sync settings; the synced files live elsewhere |
 
 ## Limits
 
