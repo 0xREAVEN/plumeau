@@ -246,6 +246,12 @@ SHARED = {
     "~/.config/QtProject.conf",
     "~/.pki",
     "~/.local/share/pki",  # NSS certificate store of Chromium-based apps
+    "~/.gnupg",  # the user's GnuPG keys (Kleopatra creates it)
+    "~/.local/share/gvfs-metadata",
+    "~/.local/share/baloo",
+    "~/.cache/KDE",
+    "~/.config/kde.org",
+    "~/.cache/favicons",
     "~/.cache/thumbnails",
     "~/.cache/gstreamer-1.0",
     "~/.local/share/user-places.xbel",
