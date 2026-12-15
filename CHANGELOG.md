@@ -31,6 +31,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AppImage: one file with Python, GTK 4 and libadwaita inside, built by
   `packaging/appimage/build.sh` and by CI on every push to `dev`.
 
+- Debian package (`debian/`), built, checked by lintian, installed and
+  tested by CI on every push. It installs the window in the applications
+  menu, and `/usr/libexec/plumeau-system` with its polkit action: system
+  files are then removed by a program that only root can change, with a
+  clear password dialog.
+- The tools that build the AppImage are pinned to a version and checked by
+  SHA-256.
+
 ### Security
 
 - System files are removed after a new scan as root that runs only plumeau's

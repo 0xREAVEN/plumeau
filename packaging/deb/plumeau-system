@@ -1,0 +1,14 @@
+#!/usr/bin/python3 -I
+# The program that removes system leftovers as root, started by
+# "plumeau clean" through pkexec.
+#
+# It is installed by the Debian package in /usr/libexec, where only root
+# can change it, and it runs the copy of plumeau that the package
+# installed, which only root can change too. -I (isolated): Python ignores
+# the PYTHON* variables, the user's own packages and the current folder.
+# So nothing a user account can write ever runs as root.
+import sys
+
+from plumeau.system import main
+
+sys.exit(main())

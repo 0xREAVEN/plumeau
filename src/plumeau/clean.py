@@ -7,6 +7,11 @@ Two cases (safety rules 6 and 7):
 - System files, e.g. in /etc, need administrator rights. They are handed
   to "plumeau.system", run as root through pkexec, which asks for the
   password at that moment only, backs them up, then deletes them.
+
+Without the Debian package, root runs plumeau from where it is installed
+(a pipx folder, an AppImage), which the user's account can change: a
+program that had already taken over that account could then become root
+at the next password. With the package, root runs /usr/libexec/plumeau-system.
 """
 
 import os
@@ -19,6 +24,10 @@ from urllib.parse import quote
 
 from plumeau import _
 from plumeau.model import Residue
+
+# The program that the Debian package installs to remove system files as
+# root (see packaging/deb/plumeau-system).
+HELPER = Path("/usr/libexec/plumeau-system")
 
 
 def trash(path: Path) -> None:
@@ -86,7 +95,12 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     # user's own site-packages and the current folder, so that only
     # plumeau's installed code runs.
     command = ["pkexec", sys.executable, "-I", "-m", "plumeau.system", *system]
-    if os.environ.get("PLUMEAU_APPIMAGE"):
+    if HELPER.exists():
+        # The safest way, whenever the Debian package is installed, even
+        # if this plumeau comes from pipx or an AppImage: root then runs
+        # only files that root alone can change.
+        command = ["pkexec", str(HELPER), *system]
+    elif os.environ.get("PLUMEAU_APPIMAGE"):
         # Inside our AppImage, sys.executable is in a folder that only the
         # user can open, not root: root starts the AppImage file instead.
         # Our AppRun sets this variable. APPIMAGE itself is not used: it

@@ -27,4 +27,27 @@ jobs:
       - run: shellcheck packaging/appimage/AppRun packaging/appimage/build.sh tests/integration.sh
       - run: xvfb-run -a .venv/bin/pytest
       # With the real dpkg: remove a package, find and remove its leftover.
-      - run: tests/integration.sh .venv/bin
+      - run: tests/integration.sh .venv/bin/plumeau .venv/bin/python -I -m plumeau.system
+
+  # Build the Debian package, install it, and run the same integration
+  # test with what it installed. The .deb can be downloaded from the run
+  # (Artifacts, at the bottom).
+  deb:
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - run: >-
+          apt-get update && apt-get install -y --no-install-recommends
+          build-essential ca-certificates debhelper dh-python git lintian
+          pybuild-plugin-pyproject python3-all python3-setuptools
+      - uses: actions/checkout@v7
+      # -us -uc: do not sign; -b: only the .deb. It lands in the parent folder.
+      - run: dpkg-buildpackage -us -uc -b
+      - run: lintian --fail-on error ../plumeau_*.deb
+      - run: apt-get install -y ../plumeau_*.deb
+      - run: tests/integration.sh /usr/bin/plumeau /usr/libexec/plumeau-system
+      - run: mkdir dist && cp ../plumeau_*.deb dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plumeau-deb
+          path: dist/*.deb

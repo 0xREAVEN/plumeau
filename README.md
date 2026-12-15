@@ -33,6 +33,31 @@ archive in `/var/backups/plumeau`, which plumeau never deletes.
 
 ## Try it
 
+### Debian package
+
+The recommended way on Debian 13. Download `plumeau-deb` from the
+artifacts of the latest
+[CI run](https://github.com/0xREAVEN/plumeau/actions/workflows/ci.yml) on
+`dev` (a zip to unpack), then:
+
+```sh
+sudo apt install ./plumeau_*.deb
+plumeau scan     # the command line
+plumeau-gtk      # the window, also in the applications menu
+```
+
+It is also the safest way to remove system files: the package installs
+the small program that does it as root, `/usr/libexec/plumeau-system`,
+where only root can change it. With pipx or the AppImage alone, root runs
+plumeau from a folder your own account can change, so a program that had
+already taken over your account could become root the next time you type
+your password. Once the package is installed, the pipx and AppImage
+versions use its program too.
+
+To build it yourself, in a Debian 13 container or machine:
+`sudo apt install build-essential debhelper dh-python pybuild-plugin-pyproject python3-all python3-setuptools`,
+then `dpkg-buildpackage -us -uc -b`.
+
 ### AppImage
 
 One file with everything inside (Python, GTK 4, libadwaita): nothing to
