@@ -1,0 +1,220 @@
+"""Check every app definition shipped with plumeau (docs/app-definitions.md).
+
+plumeau does not read these files yet: the reader comes after 0.1.0. Until
+then, these checks keep the definitions in line with the specification.
+The lists below move into the reader when it is written.
+"""
+
+import tomllib
+from pathlib import Path, PurePosixPath
+
+import pytest
+
+APPS = Path(__file__).parent.parent / "src" / "plumeau" / "apps"
+
+KEYS = {"schema", "id", "name", "commands", "packages", "paths"}
+KINDS = {"profile", "settings", "extensions", "state", "cache", "autostart"}
+PLACEHOLDERS = {
+    "{home}": "~",
+    "{config}": "~/.config",
+    "{cache}": "~/.cache",
+    "{data}": "~/.local/share",
+    "{state}": "~/.local/state",
+}
+AUTOSTART = PurePosixPath("~/.config/autostart")
+
+# Places that belong to every app or to the user, never to one app
+# (security rule 8). Most were seen in the leftover survey.
+SHARED = {
+    PurePosixPath(path)
+    for path in [
+        "~/.config/autostart",
+        "~/.config/dconf",
+        "~/.config/environment.d",
+        "~/.config/fontconfig",
+        "~/.config/gtk-3.0",
+        "~/.config/gtk-4.0",
+        "~/.config/kde.org",
+        "~/.config/menus",
+        "~/.config/mimeapps.list",
+        "~/.config/pulse",
+        "~/.config/systemd",
+        "~/.config/user-dirs.dirs",
+        "~/.cache/babl",
+        "~/.cache/dconf",
+        "~/.cache/favicons",
+        "~/.cache/fontconfig",
+        "~/.cache/gegl-0.4",
+        "~/.cache/gstreamer-1.0",
+        "~/.cache/KDE",
+        "~/.cache/mesa_shader_cache",
+        "~/.cache/mesa_shader_cache_db",
+        "~/.local/share/applications",
+        "~/.local/share/baloo",
+        "~/.local/share/flatpak",
+        "~/.local/share/fonts",
+        "~/.local/share/gegl-0.4",
+        "~/.local/share/gvfs-metadata",
+        "~/.local/share/icons",
+        "~/.local/share/keyrings",
+        "~/.local/share/mime",
+        "~/.local/share/pki",
+        "~/.local/share/recently-used.xbel",
+        "~/.local/share/Trash",
+        "~/.local/share/user-places.xbel",
+        # Flatpak data: the Flatpak plugin handles it.
+        "~/.var",
+        "~/.gnupg",
+        "~/.java",
+        "~/.ssh",
+        "~/Desktop",
+        "~/Documents",
+        "~/Downloads",
+        "~/Games",
+        "~/Music",
+        "~/Pictures",
+        "~/Public",
+        "~/Templates",
+        "~/Videos",
+    ]
+}
+
+FILES = sorted(APPS.glob("*.toml"))
+
+
+def resolve(path: str) -> PurePosixPath:
+    """Turn "{config}/GIMP" into ~/.config/GIMP, refusing anything unsafe."""
+    placeholder, _, rest = path.partition("/")
+    assert placeholder in PLACEHOLDERS, f"{path}: must start with a placeholder"
+    assert rest and not rest.endswith("/"), f"{path}: must name a file or folder"
+    parts = rest.split("/")
+    assert all(p not in ("", ".", "..") for p in parts), f"{path}: not exact"
+    assert not any(c in rest for c in "~*?[]{}"), f"{path}: not exact"
+    if placeholder == "{home}":
+        assert parts[0] not in (".config", ".cache", ".local"), (
+            f"{path}: use {{config}}, {{cache}}, {{data}} or {{state}}"
+        )
+    return PurePosixPath(PLACEHOLDERS[placeholder], *parts)
+
+
+def overlap(a: PurePosixPath, b: PurePosixPath) -> bool:
+    """Tell whether a and b are the same place, or one is inside the other."""
+    return a == b or a.is_relative_to(b) or b.is_relative_to(a)
+
+
+def read(file: Path) -> dict[str, object]:
+    with file.open("rb") as stream:
+        return tomllib.load(stream)
+
+
+def claimed(file: Path) -> list[PurePosixPath]:
+    paths = read(file)["paths"]
+    assert isinstance(paths, list)
+    return [resolve(entry["path"]) for entry in paths]
+
+
+def check(app: dict[str, object], filename: str) -> None:
+    """Fail with an AssertionError if the definition breaks a rule."""
+    assert set(app) <= KEYS, f"unknown keys: {set(app) - KEYS}"
+    assert app["schema"] == 1
+    assert filename == f"{app['id']}.toml"
+    assert isinstance(app["name"], str) and app["name"]
+    commands = app.get("commands", [])
+    packages = app.get("packages", {})
+    assert isinstance(commands, list) and isinstance(packages, dict)
+    assert all(isinstance(c, str) and c for c in commands)
+    for names in packages.values():
+        assert isinstance(names, list) and names
+        assert all(isinstance(n, str) and n for n in names)
+    assert commands or packages, "needs a command or a package"
+
+    paths = app["paths"]
+    assert isinstance(paths, list) and paths
+    seen: list[PurePosixPath] = []
+    for entry in paths:
+        assert set(entry) == {"path", "kind"}, entry
+        assert entry["kind"] in KINDS, entry
+        path = resolve(entry["path"])
+        if entry["kind"] == "autostart":
+            assert path.parent == AUTOSTART and path.suffix == ".desktop", entry
+        else:
+            assert not any(overlap(path, shared) for shared in SHARED), entry
+        assert not any(overlap(path, other) for other in seen), entry
+        seen.append(path)
+
+
+def test_there_are_definitions() -> None:
+    assert FILES
+
+
+@pytest.mark.parametrize("file", FILES, ids=lambda f: f.name)
+def test_definition_follows_the_specification(file: Path) -> None:
+    check(read(file), file.name)
+
+
+def test_no_definition_claims_inside_another() -> None:
+    # Two definitions may name the same path (it is then offered only when
+    # both apps are gone), but never a path inside another's.
+    for file in FILES:
+        for other in FILES:
+            if other == file:
+                continue
+            for path in claimed(file):
+                for theirs in claimed(other):
+                    assert path == theirs or not overlap(path, theirs), (
+                        f"{file.name}: {path} overlaps {theirs} of {other.name}"
+                    )
+
+
+def app(**changes: object) -> dict[str, object]:
+    """A valid definition, with some fields changed."""
+    good: dict[str, object] = {
+        "schema": 1,
+        "id": "org.example.App",
+        "name": "App",
+        "commands": ["app"],
+        "paths": [{"path": "{config}/app", "kind": "settings"}],
+    }
+    return good | changes
+
+
+def test_a_valid_definition_passes() -> None:
+    check(app(), "org.example.App.toml")
+    autostart = [{"path": "{config}/autostart/app.desktop", "kind": "autostart"}]
+    check(app(paths=autostart), "org.example.App.toml")
+
+
+def paths(*entries: tuple[str, str]) -> list[dict[str, str]]:
+    return [{"path": path, "kind": kind} for path, kind in entries]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        app(schema=2),
+        app(id="org.example.Other"),
+        app(caution="normal"),  # a definition cannot set its own caution
+        app(commands=[]),  # nothing to tell that the app is installed
+        app(paths=[]),
+        app(paths=paths(("{config}/app", "precious"))),
+        app(paths=paths(("~/.config/app", "settings"))),
+        app(paths=paths(("{config}", "settings"))),
+        app(paths=paths(("{config}/", "settings"))),
+        app(paths=paths(("{config}/../.ssh", "settings"))),
+        app(paths=paths(("{config}/a//b", "settings"))),
+        app(paths=paths(("{config}/app*", "settings"))),
+        app(paths=paths(("{nope}/app", "settings"))),
+        app(paths=paths(("{config}/dconf", "settings"))),  # shared
+        app(paths=paths(("{config}/gtk-3.0/bookmarks", "settings"))),  # inside
+        app(paths=paths(("{home}/.config/app", "settings"))),  # use {config}
+        app(paths=paths(("{home}/Documents/app", "profile"))),
+        app(paths=paths(("{config}/autostart", "autostart"))),
+        app(paths=paths(("{config}/app/app.desktop", "autostart"))),
+        app(paths=paths(("{config}/autostart/app.desktop", "settings"))),
+        app(paths=paths(("{config}/app", "settings"), ("{config}/app", "cache"))),
+        app(paths=paths(("{config}/app", "profile"), ("{config}/app/x", "cache"))),
+    ],
+)
+def test_a_broken_definition_is_refused(bad: dict[str, object]) -> None:
+    with pytest.raises(AssertionError):
+        check(bad, "org.example.App.toml")
