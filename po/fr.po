@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plumeau\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 13:52+0000\n"
+"POT-Creation-Date: 2026-12-15 15:17+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -12,8 +12,7 @@ msgstr ""
 
 #: src/plumeau/cli.py:16
 msgid "Find and explain files left behind by uninstalled software."
-msgstr ""
-"Trouve et explique les fichiers laissés par les logiciels désinstallés."
+msgstr "Trouve et explique les fichiers laissés par les logiciels désinstallés."
 
 #: src/plumeau/cli.py:19
 msgid "list leftovers, change nothing"
@@ -36,11 +35,11 @@ msgstr "plumeau : échec du scan : {error}"
 msgid "No leftovers found."
 msgstr "Aucun résidu trouvé."
 
-#: src/plumeau/cli.py:54 src/plumeau/window.py:184
+#: src/plumeau/cli.py:54 src/plumeau/window.py:220
 msgid "Unknown origin"
 msgstr "Origine inconnue"
 
-#: src/plumeau/cli.py:61 src/plumeau/window.py:201
+#: src/plumeau/cli.py:61 src/plumeau/window.py:287
 #, python-brace-format
 msgid "{name}, third-party plugin"
 msgstr "{name}, greffon tiers"
@@ -99,68 +98,79 @@ msgstr "le greffon {name} n'a pas renvoyé ses propres résidus"
 msgid "Selected: {count} of {total}, {size}"
 msgstr "Sélection : {count} sur {total}, {size}"
 
-#: src/plumeau/window.py:37
+#: src/plumeau/window.py:62
 msgid "certain"
 msgstr "certain"
 
-#: src/plumeau/window.py:38
+#: src/plumeau/window.py:63
 msgid "likely"
 msgstr "probable"
 
-#: src/plumeau/window.py:39
+#: src/plumeau/window.py:64
 msgid "uncertain"
 msgstr "incertain"
 
-#: src/plumeau/window.py:60
+#: src/plumeau/window.py:86
+msgid "Leftovers of uninstalled software"
+msgstr "Restes des logiciels désinstallés"
+
+#: src/plumeau/window.py:90
 msgid "Scan again"
 msgstr "Relancer l'analyse"
 
-#: src/plumeau/window.py:67
+#: src/plumeau/window.py:97
 msgid "Preview: this version lists leftovers but removes nothing."
 msgstr "Aperçu : cette version liste les résidus mais ne supprime rien."
 
-#: src/plumeau/window.py:78
+#: src/plumeau/window.py:108
 msgid "Scan failed"
 msgstr "L'analyse a échoué"
 
-#: src/plumeau/window.py:80
+#: src/plumeau/window.py:110
 msgid "Try again"
 msgstr "Réessayer"
 
-#: src/plumeau/window.py:88
+#: src/plumeau/window.py:118
 msgid "No leftovers found"
 msgstr "Aucun résidu trouvé"
 
-#: src/plumeau/window.py:89
+#: src/plumeau/window.py:119
 msgid "Nothing was left behind by uninstalled software."
 msgstr "Les logiciels désinstallés n'ont rien laissé derrière eux."
 
-#: src/plumeau/window.py:96
+#: src/plumeau/window.py:126
 msgid "Remove…"
 msgstr "Supprimer…"
 
-#: src/plumeau/window.py:121
+#: src/plumeau/window.py:152
 msgid "Find leftovers"
 msgstr "Chercher les résidus"
 
-#: src/plumeau/window.py:123
-msgid ""
-"Look for files left behind by software you uninstalled. Scanning changes "
-"nothing and needs no password."
+#: src/plumeau/window.py:154
+msgid "Look for files left behind by software you uninstalled. Scanning changes nothing and needs no password."
 msgstr "Cherche les fichiers laissés par les logiciels que vous avez désinstallés. L'analyse ne modifie rien et ne demande aucun mot de passe."
 
-#: src/plumeau/window.py:127
+#: src/plumeau/window.py:158
 msgid "Scan"
 msgstr "Analyser"
 
-#: src/plumeau/window.py:135
+#: src/plumeau/window.py:168
 msgid "Scanning…"
 msgstr "Analyse en cours…"
 
-#: src/plumeau/window.py:228
+#: src/plumeau/window.py:168
+msgid "Nothing is changed."
+msgstr "Rien n'est modifié."
+
+#: src/plumeau/window.py:239
+#, python-brace-format
+msgid "Leftovers found: {count}"
+msgstr "Résidus trouvés : {count}"
+
+#: src/plumeau/window.py:272
 msgid "May hold data you care about"
 msgstr "Peut contenir des données importantes pour vous"
 
-#: src/plumeau/window.py:235
+#: src/plumeau/window.py:280
 msgid "Removing it will need administrator rights"
 msgstr "Sa suppression demandera les droits d'administrateur"

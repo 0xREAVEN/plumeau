@@ -67,6 +67,7 @@ tick what you would remove. Only certain items of the built-in plugins are
 ticked in advance. **This preview removes nothing**: the Remove button stays
 disabled until `plumeau clean` exists.
 
+It needs GTK 4 and libadwaita 1.6 or later (Debian 13 has 1.7).
 GTK comes from the system, not from pip, so install it first and give pipx
 access to it with `--system-site-packages`. On Debian 13:
 

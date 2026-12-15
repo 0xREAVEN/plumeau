@@ -19,3 +19,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entry point group, so that others can publish their own. `--disable` skips one.
 - `plumeau-gtk`: a GTK 4 window that scans, explains each leftover and lets you
   tick what to remove. Preview only: it removes nothing yet.
+  Modern libadwaita look: total size at the top, size per origin, coloured
+  confidence tags, dark theme.

@@ -19,7 +19,7 @@ import gi
 # installed side by side.
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from plumeau import _, plugins
 from plumeau.cli import human_size
@@ -31,13 +31,39 @@ from plumeau.selection import preselected, summary
 APP_ID = "io.github._0xREAVEN.Plumeau"
 
 
-def confidence_text(confidence: Confidence) -> str:
-    """Return the confidence in the language of the session."""
-    return {
-        Confidence.CERTAIN: _("certain"),
-        Confidence.LIKELY: _("likely"),
-        Confidence.UNCERTAIN: _("uncertain"),
+# A few styles that libadwaita does not have: small rounded "tags".
+# @success_color and @warning_color are libadwaita's own colors, so the tags
+# follow the light or dark theme and the accent the user chose.
+CSS = """
+.tag {
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.8em;
+  font-weight: bold;
+  background: alpha(currentColor, 0.1);
+}
+.tag.success { color: @success_color; background: alpha(@success_color, 0.15); }
+.tag.warning { color: @warning_color; background: alpha(@warning_color, 0.15); }
+"""
+
+
+def tag(text: str, style: str | None = None) -> Any:
+    """Return a small rounded label, e.g. "certain" in green."""
+    label = Gtk.Label(label=text, valign=Gtk.Align.CENTER)
+    label.add_css_class("tag")
+    if style is not None:
+        label.add_css_class(style)
+    return label
+
+
+def confidence_tag(confidence: Confidence) -> Any:
+    """Return the confidence as a tag: green when certain, orange when likely."""
+    text, style = {
+        Confidence.CERTAIN: (_("certain"), "success"),
+        Confidence.LIKELY: (_("likely"), "warning"),
+        Confidence.UNCERTAIN: (_("uncertain"), None),
     }[confidence]
+    return tag(text, style)
 
 
 class Window:
@@ -52,10 +78,14 @@ class Window:
         self.checks: list[tuple[Residue, Any]] = []
 
         self.window = Adw.ApplicationWindow(
-            application=app, title="Plumeau", default_width=760, default_height=680
+            application=app, title="Plumeau", default_width=860, default_height=720
         )
 
-        header = Adw.HeaderBar()
+        header = Adw.HeaderBar(
+            title_widget=Adw.WindowTitle(
+                title="Plumeau", subtitle=_("Leftovers of uninstalled software")
+            )
+        )
         self.rescan_button = Gtk.Button(
             icon_name="view-refresh-symbolic", tooltip_text=_("Scan again")
         )
@@ -95,6 +125,7 @@ class Window:
         self.summary_label = Gtk.Label(xalign=0)
         remove = Gtk.Button(label=_("Remove…"), sensitive=False)
         remove.add_css_class("destructive-action")
+        remove.add_css_class("pill")
         self.action_bar = Gtk.ActionBar(revealed=False)
         self.action_bar.pack_start(self.summary_label)
         self.action_bar.pack_end(remove)
@@ -132,9 +163,11 @@ class Window:
         return page
 
     def scanning_page(self) -> Any:
-        page = Adw.StatusPage(title=_("Scanning…"))
-        spinner = Gtk.Spinner(spinning=True, width_request=32, height_request=32)
-        page.set_child(spinner)
+        # The large animated circle of GNOME apps (libadwaita 1.6 or later).
+        page = Adw.StatusPage(
+            title=_("Scanning…"), description=_("Nothing is changed.")
+        )
+        page.set_paintable(Adw.SpinnerPaintable(widget=page))
         return page
 
     def scan(self) -> None:
@@ -177,12 +210,17 @@ class Window:
             return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
         page = Adw.PreferencesPage()
+        page.add(self.overview(residues))
         # Same order as "plumeau scan": by origin, unknown origins last.
         residues = sorted(residues, key=lambda r: (r.origin is None, r.origin or ""))
         for origin, group in groupby(residues, key=lambda r: r.origin):
             # Safety rule 4: say when the origin is unknown, never guess.
-            box = Adw.PreferencesGroup(title=origin or _("Unknown origin"))
-            for residue in group:
+            items = list(group)
+            box = Adw.PreferencesGroup(
+                title=origin or _("Unknown origin"),
+                header_suffix=self.size_label(items),
+            )
+            for residue in items:
                 box.add(self.row(residue))
             page.add(box)
 
@@ -193,39 +231,46 @@ class Window:
         self.scan_finished()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
+    def overview(self, residues: list[Residue]) -> Any:
+        """Return the top of the results: how much space the leftovers take."""
+        total = Gtk.Label(label=human_size(sum(r.size for r in residues)))
+        total.add_css_class("title-1")
+        count = Gtk.Label(
+            label=_("Leftovers found: {count}").format(count=len(residues))
+        )
+        count.add_css_class("dim-label")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        box.append(total)
+        box.append(count)
+        group = Adw.PreferencesGroup()
+        group.add(box)
+        return group
+
+    def size_label(self, residues: list[Residue]) -> Any:
+        """Return the total size of a group, shown at the right of its title."""
+        label = Gtk.Label(label=human_size(sum(r.size for r in residues)))
+        label.add_css_class("dim-label")
+        label.add_css_class("numeric")
+        return label
+
     def row(self, residue: Residue) -> Any:
         """Return the line of one leftover, with its check box."""
-        found_by = (
-            residue.backend
-            if plugins.builtin(residue.backend)
-            else _("{name}, third-party plugin").format(name=residue.backend)
-        )
-        details = " · ".join(
-            [
-                human_size(residue.size),
-                confidence_text(residue.confidence),
-                residue.modified.isoformat(),
-                found_by,
-            ]
-        )
         # Safety rule 2: path, size, origin (the group) and reason, all shown.
         row = Adw.ActionRow(
-            title=str(residue.path),
-            subtitle=f"{residue.description}\n{residue.reason}\n{details}",
+            title=residue.description,
+            subtitle=f"{residue.path}\n{residue.reason}",
             use_markup=False,  # paths are shown as they are, never as markup
             subtitle_lines=0,  # 0: show every line
         )
 
-        check = Gtk.CheckButton(active=preselected(residue), valign=Gtk.Align.CENTER)
-        check.connect("toggled", lambda _button: self.update_summary())
-        row.add_prefix(check)
-        row.set_activatable_widget(check)  # clicking the line ticks the box
-
+        # Right side: warning and lock icons, tags (confidence, plugin),
+        # then size above date.
         if residue.caution == Caution.HIGH:
             row.add_suffix(
                 Gtk.Image(
                     icon_name="dialog-warning-symbolic",
                     tooltip_text=_("May hold data you care about"),
+                    css_classes=["warning"],
                 )
             )
         if residue.needs_root:
@@ -235,6 +280,31 @@ class Window:
                     tooltip_text=_("Removing it will need administrator rights"),
                 )
             )
+        row.add_suffix(confidence_tag(residue.confidence))
+        if plugins.builtin(residue.backend):
+            row.add_suffix(tag(residue.backend))
+        else:
+            third_party = _("{name}, third-party plugin").format(name=residue.backend)
+            row.add_suffix(tag(third_party, "warning"))
+        size = Gtk.Label(label=human_size(residue.size), xalign=1)
+        size.add_css_class("numeric")
+        modified = Gtk.Label(label=residue.modified.isoformat(), xalign=1)
+        modified.add_css_class("caption")
+        modified.add_css_class("dim-label")
+        size_and_date = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            valign=Gtk.Align.CENTER,
+            width_request=80,
+        )
+        size_and_date.append(size)
+        size_and_date.append(modified)
+        row.add_suffix(size_and_date)
+
+        check = Gtk.CheckButton(active=preselected(residue), valign=Gtk.Align.CENTER)
+        check.connect("toggled", lambda _button: self.update_summary())
+        row.add_prefix(check)
+        row.set_activatable_widget(check)  # clicking the line ticks the box
+
         self.checks.append((residue, check))
         return row
 
@@ -259,6 +329,15 @@ def run(argv: list[str]) -> int:
             window = Window(app).window
         window.present()
 
+    def startup(app: Any) -> None:
+        # Load our few styles once GTK is ready to draw.
+        style = Gtk.CssProvider()
+        style.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+    app.connect("startup", startup)
     app.connect("activate", activate)
     app.set_accels_for_action("win.scan", ["<Control>r", "F5"])
     quit_action = Gio.SimpleAction(name="quit")
