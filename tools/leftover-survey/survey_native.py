@@ -48,6 +48,8 @@ EXTRA_ARGS = {
     "signal-desktop": ["--no-sandbox"],
     "code": ["--no-sandbox"],
     "element-desktop": ["--no-sandbox"],
+    "obsidian": ["--no-sandbox"],
+    "bitwarden": ["--no-sandbox"],
 }
 
 DOCKERFILE = """\

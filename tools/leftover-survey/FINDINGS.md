@@ -1,8 +1,9 @@
 # What apps leave in the home folder after uninstall
 
-Survey of 2026-12-03 to 2026-12-07: 23 popular apps, then 15 heavier ones
+Survey of 2026-12-03 to 2026-12-15: 23 popular apps, then 15 heavier ones
 (see [Second batch](#second-batch-heavier-apps-2026-12-06)) and 33 more
-(see [Third batch](#third-batch-33-more-popular-apps-2026-12-07)), each
+(see [Third batch](#third-batch-33-more-popular-apps-2026-12-07)) and 35
+games and popular apps (see [Fourth batch](#fourth-batch-games-and-popular-apps-2026-12-15)), each
 measured twice,
 once as a **Flatpak** (`survey.py`) and once as a **system package**
 (`survey_native.py`, pacman in an Arch Linux container). Each app was
@@ -203,6 +204,87 @@ managers, system monitors) that are rarely removed on their own.
 | `org.musicbrainz.Picard` | picard | `~/.cache/MusicBrainz`<br>`~/.config/MusicBrainz`<br>`~/.local/share/MusicBrainz` | none | 2 MB | normal |
 | `com.nextcloud.desktopclient.nextcloud` | nextcloud-client | `~/.cache/Nextcloud`<br>`~/.config/Nextcloud`<br>`~/.config/autostart/Nextcloud.desktop` | none | 3 MB | high: sync settings; the synced files live elsewhere |
 
+## Fourth batch: games and popular apps (2026-12-15)
+
+35 more apps, picked by two research agents: 15 game launchers and emulators
+(the new Epic Games Launcher included) and 20 of the most installed apps on
+Flathub and pkgstats that were not covered yet. This is the first batch run
+with `--jobs` (4 Flatpaks and 3 packages at a time). Only 15 of these apps are
+in Arch's official repositories, so the others were measured as Flatpaks only.
+
+**What this batch adds**
+
+1. **The Epic Games Launcher is the biggest single leftover so far.** Its
+   Linux preview (Flathub `com.epicgames.launcher`, a community wrapper of
+   Epic's binary, not verified by Epic) filled `~/.var/app` with 1.4 GB
+   after one start, without logging in: it downloads its own GE-Proton and
+   umu runtime into `data/com.epicgames.eglv2`. It also declares
+   `~/.local/share/umu`, shared with Heroic, Lutris and Faugus.
+2. **More visible, empty folders in the home.** `~/Games` (Rare),
+   `~/GOG Games` (Minigalaxy), `~/stl` (ProtonUp-Qt) and `~/.cert`
+   (Proton VPN) are made by Flatpak at start (`:create` permissions);
+   `~/Calibre Library` and `~/Postman` are made by the apps themselves. All
+   are empty after one start, but they are where the user's games, books and
+   collections go: propose them only while empty.
+3. **New shared places, never one app's leftover:** `~/.local/share/keyrings`
+   (the GNOME keyring, created by the Proton VPN package; treat it like
+   `~/.gnupg`), `~/.pki` (NSS certificates: Bitwarden package, Postman
+   Flatpak), `~/.eclipse` (any Eclipse-based app, here DBeaver),
+   `~/.local/share/applications` and `~/.config/mimeapps.list` (Dolphin
+   package), and `~/.cache/flatpak`, which Flatpak itself now creates
+   (empty) for every app.
+4. **Tools that manage other apps.** ProtonUp-Qt and ProtonPlus declare write
+   access to Steam's, Lutris', Heroic's and Bottles' folders; Flatseal writes
+   `~/.local/share/flatpak/overrides` (other apps' permissions); Extension
+   Manager installs into `~/.local/share/gnome-shell/extensions`; the
+   Bitwarden Flatpak may write native-messaging files into every browser's
+   folder. What they write there belongs to the other app or to the user,
+   never to the tool.
+5. **Launchers that download the real app.** The Arch package
+   `spotify-launcher` downloads the Spotify client into
+   `~/.local/share/spotify-launcher` (410 MB) plus a 141 MB cache: the
+   package is small, its leftovers are not.
+6. **Every Flatpak of this batch stays in `~/.var/app/<id>`**, apart from
+   the empty folders of point 2 and Postman's `~/.pki`.
+
+| App | Arch package | As a system package: left in the home | As a Flatpak: left outside `~/.var/app` | `~/.var/app/<id>` | Suggested caution |
+|---|---|---|---|---|---|
+| Epic Games Launcher (`com.epicgames.launcher`) | AUR only | not measured | none (declares `~/.local/share/umu`) | 1.4 GB | normal (high once games are installed) |
+| Rare (`io.github.dummerle.rare`) | AUR only | not measured | `~/Games` (empty, made by Flatpak) | 145 KB | normal |
+| Faugus Launcher (`io.github.Faugus.faugus-launcher`) | AUR only | not measured | none | 2 MB | normal |
+| itch (`io.itch.itch`) | AUR only | not measured | none | 4 MB | normal |
+| Minigalaxy (`io.github.sharkwouter.Minigalaxy`) | AUR only | not measured | `~/GOG Games` (empty, made by Flatpak) | 94 KB | normal; high for `~/GOG Games` once used |
+| Cartridges (`page.kramo.Cartridges`) | cartridges | `~/.cache/cartridges` | none | 2 MB | normal |
+| ProtonUp-Qt (`net.davidotek.pupgui2`) | AUR only | not measured | `~/stl` (empty, made by Flatpak) | 76 KB | normal |
+| ProtonPlus (`com.vysp3r.ProtonPlus`) | AUR only | not measured | none | 2 MB | normal |
+| Sober (`org.vinegarhq.Sober`) | none | not measured | none | 2 MB | normal (stopped at its first-run screen) |
+| Dolphin (`org.DolphinEmu.dolphin-emu`) | dolphin-emu | `~/.config/dolphin-emu`<br>`~/.local/share/dolphin-emu`<br>`~/.cache/dolphin-emu` | none | 333 KB | high for `~/.local/share/dolphin-emu` (saves) |
+| PPSSPP (`org.ppsspp.PPSSPP`) | ppsspp | none (crashed at start, see Limits) | none | 41 KB | high once used (saves) |
+| PCSX2 (`net.pcsx2.PCSX2`) | AUR only | not measured | none | 90 KB | high once used (memory cards) |
+| RPCS3 (`net.rpcs3.RPCS3`) | AUR only | not measured | none | 318 KB | high once used (saves, firmware) |
+| DuckStation (`org.duckstation.DuckStation`) | AUR only | not measured | none | 51 KB | high once used (memory cards) |
+| Ryujinx (`app.ryujinx.Ryujinx`) | AUR only | not measured | none | 3 MB | high once used (keys, saves) |
+| Google Chrome (`com.google.Chrome`) | AUR only | not measured | none | 6 MB | high: browser profile |
+| Brave (`com.brave.Browser`) | AUR only | not measured | none | 5 MB | high: browser profile |
+| Vivaldi (`com.vivaldi.Vivaldi`) | vivaldi | `~/.config/vivaldi` (37 KB, crashed early) | none | 153 MB | high: browser profile |
+| LibreWolf (`io.gitlab.librewolf-community`) | librewolf | `~/.config/librewolf` (17 MB)<br>`~/.cache/librewolf` (19 MB) | none | 37 MB | high: browser profile; cache normal |
+| Zen Browser (`app.zen_browser.zen`) | AUR only | not measured | none | 44 MB | high: browser profile |
+| Spotify (`com.spotify.Client`) | spotify-launcher | `~/.local/share/spotify-launcher` (410 MB)<br>`~/.cache/spotify` (141 MB)<br>`~/.config/spotify` | none | 144 MB | normal (high once songs are downloaded) |
+| Flatseal (`com.github.tchx84.Flatseal`) | flatseal | none | none | 2 MB | normal; the overrides it wrote belong to other apps |
+| Extension Manager (`com.mattjakeman.ExtensionManager`) | extension-manager | none | none | 2 MB | normal; installed extensions are the user's |
+| ONLYOFFICE (`org.onlyoffice.desktopeditors`) | AUR only | not measured | none | 3 MB | normal |
+| Zoom (`us.zoom.Zoom`) | AUR only | not measured | none | 14 MB | normal |
+| Obsidian (`md.obsidian.Obsidian`) | obsidian | `~/.config/obsidian` (3 MB) | none | 4 MB | normal; vaults live in user folders |
+| Bitwarden (`com.bitwarden.desktop`) | bitwarden | `~/.config/Bitwarden` (3 MB)<br>`~/.cache/com.bitwarden.desktop` | none | 6 MB | high: local vault copy |
+| Proton VPN (`com.protonvpn.www`) | proton-vpn-gtk-app | `~/.config/Proton`<br>`~/.cache/Proton` | `~/.cert` (empty, made by Flatpak) | 2 MB | normal |
+| Mission Center (`io.missioncenter.MissionCenter`) | mission-center | none (settings in shared dconf) | none | 2 MB | normal |
+| LocalSend (`org.localsend.localsend_app`) | AUR only | not measured | none | 2 MB | normal |
+| Postman (`com.getpostman.Postman`) | AUR only | not measured | `~/Postman` (empty)<br>`~/.pki` (shared) | 6 MB | high once used (collections) |
+| Slack (`com.slack.Slack`) | AUR only | not measured | none | 4 MB | normal |
+| Calibre (`com.calibre_ebook.calibre`) | calibre | `~/.config/calibre`<br>`~/.cache/calibre`, `~/.cache/calibre-ebook.com` | `~/Calibre Library` (empty) | 132 KB | high for `~/Calibre Library` once used (books) |
+| DBeaver (`io.dbeaver.DBeaverCommunity`) | dbeaver | `~/.local/share/DBeaverData`<br>`~/.eclipse` (2 MB, shared) | none | 2 MB | high once used (saved connections) |
+| Anki (`net.ankiweb.Anki`) | anki | `~/.local/share/Anki2` | none | 327 KB | high once used (decks, reviews) |
+
 ## Limits
 
 - **One launch, no use.** No login, no file opened, no extension or game
@@ -223,6 +305,18 @@ managers, system monitors) that are rarely removed on their own.
   until it is completed; JetBrains IDEs create empty folders until a setting
   is saved. Steam only bootstrapped its client (73 MB) in 90 seconds.
 - KDE desktop parts (Dolphin, Konsole…) were not measured.
+- **Fourth batch, network.** It ran in a cloud container whose internet
+  access goes through a proxy with its own certificate. The images trusted it;
+  inside the Flatpak sandbox it was passed with `flatpak override` (stored in
+  the Flatpak volume, outside the measured home). Before that, Epic and
+  Sober could not download anything; the table shows the run with network.
+  Sober still stopped at its first-run screen.
+- **Fourth batch, crashes.** The PPSSPP package crashed at start (an optional
+  library, `libjack`, is missing in the container) and the Vivaldi package
+  stopped early, so their package columns are incomplete. Obsidian and
+  Bitwarden needed `--no-sandbox` as packages. The first Ryujinx id found,
+  `io.github.ryubing.Ryujinx`, is no longer installable; `app.ryujinx.Ryujinx`
+  was used.
 
 ## How the survey stays isolated
 
