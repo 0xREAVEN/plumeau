@@ -28,3 +28,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Specification of app definitions (`docs/app-definitions.md`): TOML files that
   tell which home folders belong to an app, with three examples (Firefox, GIMP,
   VS Code) checked by the tests. plumeau does not read them yet.
+- AppImage: one file with Python, GTK 4 and libadwaita inside, built by
+  `packaging/appimage/build.sh` and by CI on every push to `dev`.

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Plumeau
+Comment=Find and remove files left behind by uninstalled software
+Comment[fr]=Trouver et supprimer les fichiers laissés par les logiciels désinstallés
+Exec=plumeau
+Icon=io.github._0xREAVEN.Plumeau
+Categories=Utility;
+Terminal=false

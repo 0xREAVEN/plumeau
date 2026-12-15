@@ -1,0 +1,32 @@
+#!/bin/sh
+# Entry point of the AppImage. With no argument it opens the window;
+# "scan" or "clean" run the command line; "--system" is used by
+# "plumeau clean" itself, through pkexec, to remove system files as root.
+set -e
+HERE="$(dirname "$(readlink -f "$0")")"
+
+# Use the GTK, libadwaita and Python shipped inside, not the system's.
+# sitecustomize.py removes LD_LIBRARY_PATH again once Python has started,
+# so that dpkg-query, flatpak and pkexec run with the system's libraries.
+export LD_LIBRARY_PATH="$HERE/usr/lib"
+export GI_TYPELIB_PATH="$HERE/usr/lib/girepository-1.0"
+export GSETTINGS_SCHEMA_DIR="$HERE/usr/share/glib-2.0/schemas"
+export GIO_MODULE_DIR="$HERE/usr/lib/gio/modules"
+export XDG_DATA_DIRS="$HERE/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+
+# The image loaders list holds absolute paths: write it with the place
+# where the AppImage is mounted this time.
+CACHE="$(mktemp)"
+sed "s|@APPDIR@|$HERE|g" "$HERE/usr/lib/gdk-pixbuf/loaders.cache" >"$CACHE"
+export GDK_PIXBUF_MODULE_FILE="$CACHE"
+
+PYTHON="$HERE/usr/bin/python3"
+case "$1" in
+    --system) shift; set -- -m plumeau.system "$@" ;;
+    scan | clean | -h | --help) set -- -c 'import sys; from plumeau.cli import main; sys.exit(main())' "$@" ;;
+    *) set -- -c 'import sys; from plumeau.gui import main; sys.exit(main())' "$@" ;;
+esac
+status=0
+"$PYTHON" "$@" || status=$?
+rm -f "$CACHE"
+exit "$status"

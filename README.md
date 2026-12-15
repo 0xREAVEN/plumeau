@@ -33,7 +33,25 @@ archive in `/var/backups/plumeau`, which plumeau never deletes.
 
 ## Try it
 
-plumeau is not packaged yet. Install it from the `dev` branch with
+### AppImage
+
+One file with everything inside (Python, GTK 4, libadwaita): nothing to
+install. It runs on Debian 13, Fedora 42 or later and Bazzite (glibc 2.41
+or later). Download `Plumeau-x86_64.AppImage` from the artifacts of the
+latest [AppImage run](https://github.com/0xREAVEN/plumeau/actions/workflows/appimage.yml)
+(a zip to unpack), then:
+
+```sh
+chmod +x Plumeau-x86_64.AppImage
+./Plumeau-x86_64.AppImage          # the window
+./Plumeau-x86_64.AppImage scan     # the command line: scan, clean
+```
+
+To build it yourself: `docker run --rm -v "$PWD:/src" -w /src debian:13 packaging/appimage/build.sh`.
+
+### With pipx
+
+To follow the code as it changes, install it from the `dev` branch with
 [pipx](https://pipx.pypa.io), which puts it in its own environment.
 Requires Python 3.13 or later and Git.
 
