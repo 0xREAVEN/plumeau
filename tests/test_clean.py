@@ -125,7 +125,7 @@ def test_clean_hands_system_files_to_pkexec(monkeypatch: pytest.MonkeyPatch) -> 
     assert errors == []
     assert backup == Path("/var/backups/plumeau/a.tar.gz")
     assert commands[0][0] == "pkexec"
-    assert commands[0][2:] == ["-m", "plumeau.system", "/etc/vlc/vlcrc"]
+    assert commands[0][2:] == ["-I", "-m", "plumeau.system", "/etc/vlc/vlcrc"]
 
 
 def test_refused_password_keeps_system_files(monkeypatch: pytest.MonkeyPatch) -> None:

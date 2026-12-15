@@ -4,6 +4,9 @@
 pkexec asks for the administrator password, then runs it as root. As root,
 it trusts nothing it is given: it scans again and removes only paths that
 the scan still reports as system leftovers.
+
+Only plumeau's own plugins run here. Third-party plugins are skipped: their
+code never gets administrator rights, and cannot add a path to delete.
 """
 
 import os
@@ -48,7 +51,8 @@ def main(argv: list[str] | None = None) -> int:
         print("plumeau.system must run as root", file=sys.stderr)
         return 1
     try:
-        found = {r.path for r in plugins.scan(set()) if r.needs_root}
+        residues = plugins.scan(plugins.third_party())
+        found = {r.path for r in residues if r.needs_root}
         unknown = [str(p) for p in paths if p not in found]
         if unknown:
             print(f"not a system leftover: {unknown[0]}", file=sys.stderr)
