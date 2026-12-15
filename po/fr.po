@@ -3,65 +3,164 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: plumeau\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-15 13:52+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: src/plumeau/cli.py:16
 msgid "Find and explain files left behind by uninstalled software."
-msgstr "Trouve et explique les fichiers laissés par les logiciels désinstallés."
+msgstr ""
+"Trouve et explique les fichiers laissés par les logiciels désinstallés."
 
+#: src/plumeau/cli.py:19
 msgid "list leftovers, change nothing"
 msgstr "lister les résidus, sans rien modifier"
 
+#: src/plumeau/cli.py:20
 msgid "print JSON for scripts"
 msgstr "afficher du JSON pour les scripts"
 
+#: src/plumeau/cli.py:26
+msgid "do not run this plugin (can be repeated)"
+msgstr "ne pas lancer ce greffon (option répétable)"
+
+#: src/plumeau/cli.py:34
 #, python-brace-format
 msgid "plumeau: scan failed: {error}"
 msgstr "plumeau : échec du scan : {error}"
 
+#: src/plumeau/cli.py:47
 msgid "No leftovers found."
 msgstr "Aucun résidu trouvé."
 
+#: src/plumeau/cli.py:54 src/plumeau/window.py:184
 msgid "Unknown origin"
 msgstr "Origine inconnue"
 
-#, python-brace-format
-msgid "Leftovers: {count}, total size: {total}"
-msgstr "Résidus : {count}, taille totale : {total}"
-
-#, python-brace-format
-msgid "Configuration file of the package {name}"
-msgstr "Fichier de configuration du paquet {name}"
-
-#, python-brace-format
-msgid "Package {name} was removed but its configuration was kept"
-msgstr "Le paquet {name} a été désinstallé mais sa configuration a été gardée"
-
-#, python-brace-format
-msgid "Data of the Flatpak app {app}"
-msgstr "Données de l'appli Flatpak {app}"
-
-#, python-brace-format
-msgid "Flatpak app {app} is no longer installed"
-msgstr "L'appli Flatpak {app} n'est plus installée"
-
-msgid "do not run this plugin (can be repeated)"
-msgstr "ne pas lancer ce greffon (option répétable)"
-
+#: src/plumeau/cli.py:61 src/plumeau/window.py:201
 #, python-brace-format
 msgid "{name}, third-party plugin"
 msgstr "{name}, greffon tiers"
 
+#: src/plumeau/cli.py:70
+#, python-brace-format
+msgid "Leftovers: {count}, total size: {total}"
+msgstr "Résidus : {count}, taille totale : {total}"
+
+#: src/plumeau/deb.py:79
+#, python-brace-format
+msgid "Configuration file of the package {name}"
+msgstr "Fichier de configuration du paquet {name}"
+
+#: src/plumeau/deb.py:83
+#, python-brace-format
+msgid "Package {name} was removed but its configuration was kept"
+msgstr "Le paquet {name} a été désinstallé mais sa configuration a été gardée"
+
+#: src/plumeau/flatpak.py:51
+#, python-brace-format
+msgid "Data of the Flatpak app {app}"
+msgstr "Données de l'appli Flatpak {app}"
+
+#: src/plumeau/flatpak.py:52
+#, python-brace-format
+msgid "Flatpak app {app} is no longer installed"
+msgstr "L'appli Flatpak {app} n'est plus installée"
+
+#: src/plumeau/gui.py:23
+#, python-brace-format
+msgid "plumeau-gtk needs GTK 4, libadwaita and PyGObject: {error}"
+msgstr "plumeau-gtk a besoin de GTK 4, libadwaita et PyGObject : {error}"
+
+#: src/plumeau/gui.py:29
+msgid "On Debian: sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1"
+msgstr "Sur Debian : sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1"
+
+#: src/plumeau/plugins.py:37
 #, python-brace-format
 msgid "two plugins are named {name}"
 msgstr "deux greffons s'appellent {name}"
 
+#: src/plumeau/plugins.py:40
 #, python-brace-format
 msgid "no plugin named {name}"
 msgstr "aucun greffon ne s'appelle {name}"
 
+#: src/plumeau/plugins.py:54
 #, python-brace-format
 msgid "plugin {name} did not return its own leftovers"
 msgstr "le greffon {name} n'a pas renvoyé ses propres résidus"
+
+#: src/plumeau/selection.py:31
+#, python-brace-format
+msgid "Selected: {count} of {total}, {size}"
+msgstr "Sélection : {count} sur {total}, {size}"
+
+#: src/plumeau/window.py:37
+msgid "certain"
+msgstr "certain"
+
+#: src/plumeau/window.py:38
+msgid "likely"
+msgstr "probable"
+
+#: src/plumeau/window.py:39
+msgid "uncertain"
+msgstr "incertain"
+
+#: src/plumeau/window.py:60
+msgid "Scan again"
+msgstr "Relancer l'analyse"
+
+#: src/plumeau/window.py:67
+msgid "Preview: this version lists leftovers but removes nothing."
+msgstr "Aperçu : cette version liste les résidus mais ne supprime rien."
+
+#: src/plumeau/window.py:78
+msgid "Scan failed"
+msgstr "L'analyse a échoué"
+
+#: src/plumeau/window.py:80
+msgid "Try again"
+msgstr "Réessayer"
+
+#: src/plumeau/window.py:88
+msgid "No leftovers found"
+msgstr "Aucun résidu trouvé"
+
+#: src/plumeau/window.py:89
+msgid "Nothing was left behind by uninstalled software."
+msgstr "Les logiciels désinstallés n'ont rien laissé derrière eux."
+
+#: src/plumeau/window.py:96
+msgid "Remove…"
+msgstr "Supprimer…"
+
+#: src/plumeau/window.py:121
+msgid "Find leftovers"
+msgstr "Chercher les résidus"
+
+#: src/plumeau/window.py:123
+msgid ""
+"Look for files left behind by software you uninstalled. Scanning changes "
+"nothing and needs no password."
+msgstr "Cherche les fichiers laissés par les logiciels que vous avez désinstallés. L'analyse ne modifie rien et ne demande aucun mot de passe."
+
+#: src/plumeau/window.py:127
+msgid "Scan"
+msgstr "Analyser"
+
+#: src/plumeau/window.py:135
+msgid "Scanning…"
+msgstr "Analyse en cours…"
+
+#: src/plumeau/window.py:228
+msgid "May hold data you care about"
+msgstr "Peut contenir des données importantes pour vous"
+
+#: src/plumeau/window.py:235
+msgid "Removing it will need administrator rights"
+msgstr "Sa suppression demandera les droits d'administrateur"
