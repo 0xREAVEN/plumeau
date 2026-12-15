@@ -13,3 +13,6 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+
+# Raw output of tools/leftover-survey (large, machine-specific)
+tools/leftover-survey/out/

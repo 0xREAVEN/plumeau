@@ -1,0 +1,36 @@
+schema = 1
+id = "org.mozilla.firefox"
+name = "Firefox"
+# Debian's firefox-esr also installs the command "firefox".
+commands = ["firefox", "firefox-esr"]
+
+[packages]
+# firefox-esr comes with Debian, firefox from Mozilla's own APT repository.
+deb = ["firefox", "firefox-esr"]
+flatpak = ["org.mozilla.firefox"]
+
+# Seen on Debian 13 (firefox-esr 153) and Arch: profiles, bookmarks,
+# passwords, history.
+[[paths]]
+path = "{config}/mozilla/firefox"
+kind = "profile"
+
+# Seen on Debian 13: crash reports of firefox-esr.
+[[paths]]
+path = "{config}/mozilla/firefox-esr"
+kind = "state"
+
+# Where Firefox kept profiles before it moved to ~/.config. Seen on Debian 13:
+# firefox-esr still uses it when the folder exists. Only the firefox
+# folder: other apps write in ~/.mozilla too (native-messaging-hosts, from
+# password managers).
+[[paths]]
+path = "{home}/.mozilla/firefox"
+kind = "profile"
+
+[[paths]]
+path = "{cache}/mozilla/firefox"
+kind = "cache"
+
+# Not listed: the Flatpak keeps everything in ~/.var/app/org.mozilla.firefox,
+# which the Flatpak plugin already finds.

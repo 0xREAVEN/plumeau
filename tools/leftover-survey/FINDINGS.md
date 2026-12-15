@@ -1,0 +1,253 @@
+# What apps leave in the home folder after uninstall
+
+Survey of 2026-12-03 to 2026-12-07: 23 popular apps, then 15 heavier ones
+(see [Second batch](#second-batch-heavier-apps-2026-12-06)) and 33 more
+(see [Third batch](#third-batch-33-more-popular-apps-2026-12-07)), each
+measured twice,
+once as a **Flatpak** (`survey.py`) and once as a **system package**
+(`survey_native.py`, pacman in an Arch Linux container). Each app was
+installed, launched once on a virtual screen for 90 seconds without any user
+action, asked to quit (SIGTERM, as when closing its window), then removed
+(`flatpak uninstall` or `pacman -Rns`). Only what was **observed** in the
+home folder afterwards counts. What a Flatpak only **declares** it may write
+is listed apart.
+
+> **Measured on Arch Linux packages, not Debian.** plumeau targets Debian 13
+> and Bazzite; Debian paths are expected to match in most cases but were not
+> checked (see [Limits](#limits)).
+
+Apps were picked from the most installed Arch packages on
+[pkgstats](https://pkgstats.archlinux.de/) (share of Arch machines in
+brackets), keeping end-user apps that also exist on Flathub.
+
+## Main results
+
+1. **System packages leave everything in the home folder.** Removing a package
+   never touches the home, so every app that ran left its folders behind: 23
+   of 23, from a few bytes (Wireshark) to 482 MB (Lutris) and 462 MB
+   (Discord). This is plumeau's main target for phase 3.
+2. **Flatpaks almost always stay in `~/.var/app/<id>`**, which plumeau's
+   Flatpak plugin already finds. Only 2 of 23 also write outside: VS Code
+   (`~/.vscode`, `~/.vscode-shared`, `~/.copilot`) and GIMP
+   (`~/.config/GIMP`).
+3. **The same app does not use the same folders in both forms.** GIMP uses
+   `~/.config/GIMP` in both, but Firefox uses `~/.config/mozilla` as a package
+   and `~/.var/app/org.mozilla.firefox/.mozilla` as a Flatpak, and VS Code is
+   `~/.vscode` (Microsoft build, Flatpak) but `~/.vscode-oss` and
+   `~/.config/Code - OSS` (open-source build, Arch package `code`). An app
+   definition must list paths per packaging.
+4. **Folder names often differ from the package name**: `firefox` writes
+   `mozilla`, `telegram-desktop` writes `TelegramDesktop`, `code` writes
+   `Code - OSS` and `.vscode-oss`, VS Code also writes `.copilot`. Guessing
+   the owner of a folder from its name would be wrong too often; this is why
+   the definitions are needed, and why unknown folders stay `uncertain`.
+5. **Many apps write into shared places** that are never one app's leftover:
+   `~/.config/dconf` (settings of all GNOME apps, Meld), `~/.config/gtk-3.0`,
+   `~/.config/mimeapps.list` (Telegram), `~/.local/share/pki` (certificates
+   of Chromium-based apps: Signal, VS Code), `~/.cache/mesa_shader_cache`,
+   `~/.cache/fontconfig`. As Flatpaks, Thunderbird declares `~/.gnupg` and
+   Inkscape `~/.config/gtk-3.0`. All of these belong in plumeau's exclusion
+   list (security rule 8).
+6. **Declared Flatpak permissions are not enough.** 16 Flatpaks of 23 may
+   write to the whole home (`host` or `home`), so their metadata names no
+   path. VS Code's folders were only found by running it.
+
+## Side by side
+
+Caution follows plumeau's model: `high` when the folder holds something the
+user would lose (profiles, mail, messages, own presets). It was suggested by
+hand from the folder contents and is to be reviewed. Shared places (point 5)
+are left out of this table.
+
+| App | Arch package | As a system package: left in the home | As a Flatpak: left outside `~/.var/app` | `~/.var/app/<id>` | Suggested caution |
+|---|---|---|---|---|---|
+| Firefox (`org.mozilla.firefox`) | firefox (70 %) | `~/.config/mozilla` (51 MB)<br>`~/.cache/mozilla` (53 MB) | none | 149 MB | high: browser profile; cache normal |
+| VLC (`org.videolan.VLC`) | vlc (52 %) | `~/.config/vlc`<br>`~/.local/share/vlc` | none | 70 KB | normal |
+| GIMP (`org.gimp.GIMP`) | gimp (50 %) | `~/.config/GIMP` (294 KB)<br>`~/.cache/gimp`, `~/.cache/babl`, `~/.cache/gegl-0.4`<br>`~/.local/share/gegl-0.4` | `~/.config/GIMP` (306 KB) | 53 KB | high for `~/.config/GIMP` (brushes, presets); caches normal |
+| LibreOffice (`org.libreoffice.LibreOffice`) | libreoffice-fresh (47 %) | `~/.config/libreoffice` (182 KB) | none | 465 KB | normal (high once templates or autocorrect are customised) |
+| Chromium (`org.chromium.Chromium`) | chromium (40 %) | `~/.config/chromium` (4 MB) | none | 139 MB | high: browser profile |
+| Okular (`org.kde.okular`) | okular (37 %) | `~/.config/okularpartrc`, `~/.config/okularrc`<br>`~/.local/state/okularstaterc` | none | 306 KB | normal |
+| Kate (`org.kde.kate`) | kate (36 %) | `~/.config/kate`, `katerc`, `katevirc`, `kate-externaltoolspluginrc`<br>`~/.local/share/kate`<br>`~/.local/state/katestaterc`, `UserFeedback.org.kde.kate` | none | 314 KB | normal (high for `~/.local/share/kate`: sessions) |
+| OBS Studio (`com.obsproject.Studio`) | obs-studio (34 %) | `~/.config/obs-studio` (151 KB) | none | 2 MB | high: scenes and profiles |
+| Inkscape (`org.inkscape.Inkscape`) | inkscape (32 %) | `~/.config/inkscape` (20 KB) | none | 68 KB | normal |
+| Thunderbird (`org.mozilla.thunderbird`) | thunderbird (31 %) | `~/.config/thunderbird` (20 MB)<br>`~/.config/.thunderbird` (empty)<br>`~/.cache/thunderbird` | none | 30 MB | high: mail profile |
+| Discord (`com.discordapp.Discord`) | discord (31 %) | `~/.config/discord` (462 MB, mostly the downloaded app update) | none | 17 MB | normal |
+| qBittorrent (`org.qbittorrent.qBittorrent`) | qbittorrent (28 %) | `~/.config/qBittorrent`<br>`~/.local/share/qBittorrent`<br>`~/.cache/qBittorrent` | none | 78 KB | normal (high once torrents are added: resume data) |
+| Meld (`org.gnome.meld`) | meld (27 %) | `~/.local/share/meld` (settings go to shared dconf) | none | 46 KB | normal |
+| Kdenlive (`org.kde.kdenlive`) | kdenlive (26 %) | `~/.config/kdenliverc`<br>`~/.cache/kdenlive`, `~/.cache/audioCache.kcache`<br>`~/.local/share/kdenlive` (first run only) | none | 4 MB | normal |
+| Wireshark (`org.wireshark.Wireshark`) | wireshark-qt (25 %) | `~/.config/wireshark` | none | 306 KB | normal |
+| KeePassXC (`org.keepassxc.KeePassXC`) | keepassxc (25 %) | `~/.config/keepassxc`<br>`~/.local/state/keepassxc` | none | 305 KB | normal: settings only, databases live in user folders |
+| Lutris (`net.lutris.Lutris`) | lutris (23 %) | `~/.local/share/lutris` (482 MB)<br>`~/.cache/lutris` | none (declares `~/Games`, `~/.local/share/umu`) | 483 MB | high once games are installed (prefixes, saves) |
+| Krita (`org.kde.krita`) | krita (22 %) | `~/.local/share/krita` (55 MB), `krita.log`, `krita-sysinfo.log`<br>`~/.config/kritarc`, `kritadisplayrc` | none | 84 MB | high for `~/.local/share/krita` (user resources) |
+| Telegram (`org.telegram.desktop`) | telegram-desktop (21 %) | `~/.local/share/TelegramDesktop` (15 MB)<br>`~/.cache/TelegramDesktop` | none | 17 MB | high: session and downloaded media |
+| Signal (`org.signal.Signal`) | signal-desktop (20 %) | `~/.config/Signal` (4 MB) | none | 43 KB (did not fully start) | high: message history |
+| VS Code (`com.visualstudio.code`) | code (Arch, open-source build); visual-studio-code-bin (AUR, 19 %) for the Flatpak's Microsoft build | `~/.config/Code - OSS` (17 MB)<br>`~/.vscode-oss`, `~/.vscode-oss-shared`<br>`~/.copilot`, `~/.cache/Microsoft` | `~/.vscode`, `~/.vscode-shared`, `~/.copilot` | 23 MB | high for the settings folder (`Code - OSS`, or `config/Code` in the Flatpak); the rest normal |
+| Blender (`org.blender.Blender`) | blender (19 %) | `~/.config/blender` (empty until settings are saved)<br>`~/.cache/blender` | none | 4 MB | normal (high once add-ons or startup files exist) |
+| EasyEffects (`com.github.wwmm.easyeffects`) | easyeffects (19 %) | `~/.config/easyeffects` | none | 79 KB | normal (high once presets are made) |
+
+The scripts write their raw results (one JSON file per app, with a sample
+of the files) to `out/results/` (Flatpak) and `out/results-native/` (system
+packages), which are not kept in the repository; `survey.py report` and
+`survey_native.py report` rebuild the observed columns from them.
+
+## Second batch: heavier apps (2026-12-06)
+
+Same method, on 15 larger apps: game launchers, IDEs, photo, video and 3D
+tools. Bottles and Heroic are not in Arch's official repositories, so they
+were measured as Flatpaks only.
+
+**What this batch adds**
+
+1. **Leftovers outside the hidden folders.** The Steam package writes
+   `~/Desktop/steam.desktop` (a shortcut in the user's Desktop folder) and two
+   loose files at the top of the home, `~/.steampath` and `~/.steampid`, next
+   to `~/.steam` and `~/.local/share/Steam`. Scanning only `~/.config`,
+   `~/.cache` and `~/.local/share` would miss them.
+2. **Two more Flatpaks write outside `~/.var/app`.** IntelliJ IDEA and
+   PyCharm leave `~/.java` (Java's user preferences, 20 KB). Bottles and
+   Heroic leave an empty `~/Games`: Flatpak creates it at start because their
+   permissions say `:create`, even if the app writes nothing there.
+3. **One Flatpak may write into another app's folders.** Heroic declares
+   write access to `~/.var/app/com.valvesoftware.Steam`, `~/.steam`,
+   `~/.local/share/lutris` and `~/.local/share/applications`. Those belong to
+   Steam, Lutris or the desktop, never to Heroic, even if Heroic wrote there.
+4. **Shared folders again:** `~/.local/share/pki` (Element),
+   `~/.cache/gstreamer-1.0` (HandBrake), `~/.java` (any Java app, so `likely`
+   at best for one IDE).
+5. **Flatpak runtimes make `~/.var/app` big:** Steam 1.5 GB and Heroic 2 GB
+   after one start (downloaded runtimes and the client itself).
+
+| App | Arch package | As a system package: left in the home | As a Flatpak: left outside `~/.var/app` | `~/.var/app/<id>` | Suggested caution |
+|---|---|---|---|---|---|
+| Steam (`com.valvesoftware.Steam`) | steam (51 %) | `~/.local/share/Steam` (73 MB)<br>`~/.steam`, `~/.steampath`, `~/.steampid`<br>`~/Desktop/steam.desktop` | none | 1.5 GB | high: game installs and saves live in `~/.local/share/Steam` |
+| IntelliJ IDEA (`com.jetbrains.IntelliJ-IDEA-Community`) | intellij-idea-oss | `~/.config/JetBrains`, `~/.cache/JetBrains` (empty until settings are saved) | `~/.java` | 235 MB | high for `~/.config/JetBrains` once used (settings, keymaps) |
+| PyCharm (`com.jetbrains.PyCharm-Community`) | pycharm-community-edition | `~/.config/JetBrains`, `~/.cache/JetBrains` (shared with IntelliJ) | `~/.java` | 235 MB | same as IntelliJ; the folder is shared by all JetBrains IDEs |
+| darktable (`org.darktable.Darktable`) | darktable | `~/.config/darktable` (4 MB: `library.db`, `data.db`)<br>`~/.cache/darktable`, `~/.cache/gmic` | none | 4 MB | high: the photo library database (edits of every photo) |
+| digiKam (`org.kde.digikam`) | digikam | none (stopped at its first-run wizard) | none | 315 KB | high once used (photo database) |
+| FreeCAD (`org.freecad.FreeCAD`) | freecad | `~/.config/FreeCAD`, `~/.local/share/FreeCAD`, `~/.cache/FreeCAD` | none | 2 MB | normal (high once macros or add-ons exist) |
+| Godot (`org.godotengine.Godot`) | godot | `~/.local/share/godot` (1 MB: `projects.cfg`, export templates)<br>`~/.config/godot`, `~/.cache/godot` | none | 3 MB | normal; the projects themselves live elsewhere |
+| Audacity (`org.audacityteam.Audacity`) | audacity | `~/.config/audacity` (45 KB)<br>`~/.local/share/audacity` (macros, plug-ins) | none | 1 MB | normal (high once macros are made) |
+| HandBrake (`fr.handbrake.ghb`) | handbrake | `~/.config/ghb` (632 KB: presets, logs) | none | 3 MB | normal (high once custom presets exist) |
+| Shotcut (`org.shotcut.Shotcut`) | shotcut | `~/.config/Meltytech`, `~/.local/share/Meltytech`, `~/.cache/Meltytech` | none | 2 MB | normal |
+| Prism Launcher (`org.prismlauncher.PrismLauncher`) | prismlauncher | `~/.local/share/PrismLauncher` (31 KB, `instances/` inside) | none | 112 KB | high once used: Minecraft worlds live in `instances/` |
+| RetroArch (`org.libretro.RetroArch`) | retroarch | `~/.config/retroarch` (112 KB) | none | 2 MB | high once used (saves and states) |
+| Element (`im.riot.Riot`) | element-desktop | `~/.config/Element` (1 MB) | none | 5 MB | high: encryption keys of the session |
+| Bottles (`com.usebottles.bottles`) | (AUR only) | not measured | `~/Games` (empty, made by Flatpak) | 2 MB | high once bottles exist (Windows prefixes) |
+| Heroic (`com.heroicgameslauncher.hgl`) | (AUR only) | not measured | `~/Games` (empty, made by Flatpak; `~/Games/Heroic` inside) | 2 GB | high once games are installed |
+
+The Element Flatpak ignored the request to quit: the scripts now kill an app
+10 seconds after SIGTERM, so one app cannot block the survey.
+
+## Third batch: 33 more popular apps (2026-12-07)
+
+Same method, on the next most popular end-user apps of pkgstats (8 % to 53 %
+of Arch machines), leaving out small desktop parts (calculators, file
+managers, system monitors) that are rarely removed on their own.
+
+**What this batch adds**
+
+1. **Autostart entries.** Nextcloud and Remmina put a launcher in
+   `~/.config/autostart/` (`Nextcloud.desktop`, `remmina-applet.desktop`);
+   the Remmina Flatpak does too, outside `~/.var/app`. Left behind, such a
+   file makes the session try to start a removed app at every login. The
+   folder is shared, but each file in it names its app: plumeau can match
+   them file by file, and mark them `likely` when the program they start is
+   gone.
+2. **`~/.gnupg` again.** Kleopatra (package and Flatpak) creates the user's
+   GnuPG keyring there, and the Kontact Flatpak creates it empty. It must
+   never be offered for removal, whoever created it.
+3. **Shared KDE and GNOME places:** `~/.cache/KDE`, `~/.config/kde.org`,
+   `~/.local/share/baloo` (file indexer), `~/.local/share/gvfs-metadata`
+   (Evince), `~/.cache/favicons`, `~/.local/share/user-places.xbel`. Added
+   to the shared list of `survey_native.py`.
+4. **Settings only in dconf, or nothing yet.** Seven packages left nothing of
+   their own after one start (gedit, GNOME Maps, Flameshot, Konversation,
+   Piper, Solaar, pavucontrol): GNOME apps keep their settings in the shared
+   dconf database, and the others wait for a first setting or a device.
+5. **Flatpaks:** apart from Remmina's autostart entry and `~/.gnupg`, all 33
+   stayed in `~/.var/app`, from 42 KB (FontForge) to 536 MB (Tor Browser).
+
+| App (Flathub id) | Arch package | As a system package: left in the home | As a Flatpak: left outside `~/.var/app` | `~/.var/app/<id>` | Suggested caution |
+|---|---|---|---|---|---|
+| `org.pulseaudio.pavucontrol` | pavucontrol | none | none | 2 MB | normal |
+| `org.kde.gwenview` | gwenview | none | none | 313 KB | normal |
+| `org.gnome.Evince` | evince | none | none | 47 KB | normal |
+| `org.pwmt.zathura` | zathura | `~/.local/share/zathura` | none | 2 MB | normal (bookmarks: high once used) |
+| `org.torproject.torbrowser-launcher` | torbrowser-launcher | `~/.cache/torbrowser`<br>`~/.config/torbrowser`<br>`~/.local/share/torbrowser` | none | 536 MB | high once used (Tor Browser profile, bookmarks) |
+| `org.remmina.Remmina` | remmina | `~/.cache/remmina`<br>`~/.config/autostart/remmina-applet.desktop`<br>`~/.config/remmina`<br>`~/.local/share/remmina` | `~/.config/autostart/remmina-applet.desktop` | 53 KB | high: saved connections, may hold passwords |
+| `org.xfce.mousepad` | mousepad | `~/.config/Mousepad`<br>`~/.local/share/Mousepad` | none | 51 KB | normal |
+| `org.fontforge.FontForge` | fontforge | `~/.config/fontforge` | none | 42 KB | normal |
+| `org.gnome.TextEditor` | gnome-text-editor | `~/.local/share/org.gnome.TextEditor` | none | 2 MB | normal (unsaved drafts: high) |
+| `org.kde.kleopatra` | kleopatra | `~/.local/state/kleopatrastaterc` | `~/.gnupg` (1 KB) | 308 KB | normal; `~/.gnupg` holds the user's keys and must never be offered |
+| `org.kde.elisa` | elisa | `~/.cache/elisa`<br>`~/.config/elisarc`<br>`~/.local/share/elisa` | none | 3 MB | normal |
+| `org.gnome.Epiphany` | epiphany | `~/.cache/epiphany`<br>`~/.config/epiphany`<br>`~/.local/share/epiphany` | none | 126 MB | high: browser profile |
+| `org.kde.ktorrent` | ktorrent | `~/.config/ktorrent_infowidgetrc`<br>`~/.config/ktorrentrc`<br>`~/.local/share/ktorrent`<br>`~/.local/state/ktorrentstaterc` | none | 311 KB | normal (high once torrents are added) |
+| `com.github.xournalpp.xournalpp` | xournalpp | `~/.config/xournalpp` | none | 57 KB | normal |
+| `dev.zed.Zed` | zed | `~/.cache/zed`<br>`~/.config/zed`<br>`~/.local/share/zed` | none | 76 KB | normal (high once settings are saved) |
+| `org.kde.konversation` | konversation | none | none | 304 KB | normal |
+| `org.gnome.Maps` | gnome-maps | none | none | 4 MB | normal |
+| `org.flameshot.Flameshot` | flameshot | none | none | 304 KB | normal |
+| `org.gnome.gedit` | gedit | none | none | 47 KB | normal |
+| `io.github.pwr_solaar.solaar` | solaar | none | none | 46 KB | normal |
+| `org.kde.akregator` | akregator | `~/.cache/akregator`<br>`~/.config/akregatorrc`<br>`~/.local/share/akregator`<br>`~/.local/share/phishingurl`<br>`~/.local/state/UserFeedback.org.kde.akregator` | none | 5 MB | high: feed archive |
+| `org.kde.falkon` | falkon | `~/.cache/falkon`<br>`~/.config/falkon`<br>`~/.local/share/falkon` | none | 6 MB | high: browser profile |
+| `org.gnome.Totem` | totem | `~/.cache/totem`<br>`~/.config/totem`<br>`~/.local/share/totem` | none | 3 MB | normal |
+| `org.openrgb.OpenRGB` | openrgb | `~/.config/OpenRGB`<br>`~/.config/autostart` (empty) | none | 179 KB | normal (high once lighting profiles exist) |
+| `org.kde.haruna` | haruna | `~/.local/share/haruna` | none | 2 MB | normal |
+| `org.kde.kdevelop` | kdevelop | `~/.cache/kdevduchain`<br>`~/.config/katevirc`<br>`~/.config/kdeveloprc`<br>`~/.local/share/kdevelop`<br>`~/.local/share/kdevscratchpad`<br>`~/.local/state/kdevelopstaterc` | none | 57 MB | normal; `kdevduchain` is a cache |
+| `org.kde.ghostwriter` | ghostwriter | `~/.cache/ghostwriter`<br>`~/.local/share/ghostwriter` | none | 2 MB | normal (high: drafts) |
+| `org.kde.neochat` | neochat | `~/.config/neochatrc` | none | 2 MB | high: session and encryption keys once logged in |
+| `org.kde.kontact` | kontact | `~/.cache/kontact`<br>`~/.config/kontactrc`<br>`~/.local/state/kontactstaterc` | `~/.gnupg` (0 B), empty, made by Flatpak at start | 4 MB | high once used: mail and calendars live in Akonadi |
+| `org.freedesktop.Piper` | piper | none | none | 46 KB | normal |
+| `org.kicad.KiCad` | kicad | `~/.cache/kicad`<br>`~/.config/kicad`<br>`~/.local/share/kicad` | none | 93 KB | normal (high once libraries are added) |
+| `org.musicbrainz.Picard` | picard | `~/.cache/MusicBrainz`<br>`~/.config/MusicBrainz`<br>`~/.local/share/MusicBrainz` | none | 2 MB | normal |
+| `com.nextcloud.desktopclient.nextcloud` | nextcloud-client | `~/.cache/Nextcloud`<br>`~/.config/Nextcloud`<br>`~/.config/autostart/Nextcloud.desktop` | none | 3 MB | high: sync settings; the synced files live elsewhere |
+
+## Limits
+
+- **One launch, no use.** No login, no file opened, no extension or game
+  installed. Folders that come with real use (Lutris' `~/Games`, VS Code
+  extensions) are missing or only "declared".
+- **Arch packages, not Debian.** Debian builds are usually the same upstream
+  code and use the same folders, but this was not measured. VS Code differs:
+  the Arch package `code` is the open-source build (`.vscode-oss`), Microsoft's
+  `.deb` is expected to use `~/.vscode` like the Flatpak.
+- **No graphics card.** Apps run on Xvfb. The Signal Flatpak never got past
+  its first window. As packages, Signal and VS Code needed `--no-sandbox`
+  (Electron's own sandbox cannot start under Docker's default isolation); this
+  does not change where they write.
+- **Results vary a little between runs.** Okular wrote `okularrc` in one
+  run and not in the next; Kdenlive created `~/.local/share/kdenlive` on its
+  first run only. A definition should list a path once it has been seen.
+- **First-run wizards.** digiKam stops at a setup wizard and writes nothing
+  until it is completed; JetBrains IDEs create empty folders until a setting
+  is saved. Steam only bootstrapped its client (73 MB) in 90 seconds.
+- KDE desktop parts (Dolphin, Konsole…) were not measured.
+
+## How the survey stays isolated
+
+Everything runs in `docker run --rm` containers. The Flatpak survey runs as
+an ordinary user, never root, with three Docker options that let bubblewrap
+(Flatpak's sandbox) start; no `--privileged`. The package survey keeps Docker's
+default isolation: root inside the container only for pacman, the app runs as
+an ordinary user. Downloads are cached in Docker volumes between runs, one per
+app running at the same time (`--jobs`), so two containers never write to the
+same cache; `survey.py cleanup` and `survey_native.py cleanup` remove the
+images, the base images and all these volumes.
+
+## Running it again
+
+Needs Docker and a few GB of free disk. From this folder:
+
+    ./survey.py apps --top 30          # pick the apps (pkgstats + Flathub)
+    ./survey.py run org.gimp.GIMP      # Flatpak, one or more Flathub ids
+    ./survey_native.py run gimp        # Arch package, one or more names
+    ./survey.py run ID1 ID2 ID3 --jobs 3   # three apps at the same time
+    ./survey.py report                 # Markdown tables from out/
+    ./survey_native.py report
+    ./survey.py cleanup && ./survey_native.py cleanup
+
+`--jobs N` runs N apps at once, each in its own container with its own cache
+volume. Count about 4 GB of free disk and 1 to 2 GB of memory per job; the
+first run of each slot downloads the runtimes again. Measured: 3 Arch packages
+in 49 s with `--jobs 3`, 2 min 13 s one after the other, same leftovers.

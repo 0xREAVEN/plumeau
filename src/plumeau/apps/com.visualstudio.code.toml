@@ -1,0 +1,32 @@
+schema = 1
+id = "com.visualstudio.code"
+name = "Visual Studio Code"
+commands = ["code"]
+
+[packages]
+# Microsoft's own build. The open-source builds (Code - OSS, VSCodium) use
+# other folders (.vscode-oss) and need definitions of their own.
+deb = ["code"]
+flatpak = ["com.visualstudio.code"]
+
+# Seen on Debian 13 (Microsoft's .deb): settings, keybindings, snippets,
+# local history of edited files.
+[[paths]]
+path = "{config}/Code"
+kind = "profile"
+
+# Seen on Debian 13 and from the Flatpak, outside ~/.var/app: installed
+# extensions.
+[[paths]]
+path = "{home}/.vscode"
+kind = "extensions"
+
+# Seen on Debian 13 and from the Flatpak, outside ~/.var/app: a small
+# database of shared state (sharedStorage).
+[[paths]]
+path = "{home}/.vscode-shared"
+kind = "state"
+
+# Not listed: ~/.copilot (also used by GitHub's Copilot command-line tool),
+# {cache}/Microsoft (other Microsoft developer tools), {data}/pki (shared
+# certificates).

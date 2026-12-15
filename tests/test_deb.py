@@ -1,0 +1,143 @@
+import os
+import subprocess
+from datetime import date, datetime
+from pathlib import Path
+
+import pytest
+
+from plumeau import deb
+from plumeau.model import Caution, Confidence
+
+# Tests never run the real dpkg-query command nor read the real /etc: a fake
+# dpkg-query prints conffiles that live in a temporary folder.
+
+
+def fake_dpkg_query(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, output: str
+) -> None:
+    """Put a fake dpkg-query first and alone on the PATH, printing output."""
+    command = tmp_path / "bin" / "dpkg-query"
+    command.parent.mkdir()
+    (tmp_path / "output").write_text(output)
+    command.write_text(f"#!/bin/sh\n/bin/cat {tmp_path / 'output'}\n")
+    command.chmod(0o755)
+    monkeypatch.setenv("PATH", str(command.parent))
+
+
+def make_file(path: Path, size: int) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("x" * size)
+    return path
+
+
+def test_conffile_of_removed_package_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vlcrc = make_file(tmp_path / "etc" / "vlc" / "vlcrc", 48)
+    noon = datetime(2026, 3, 12, 12).timestamp()
+    os.utime(vlcrc, (noon, noon))
+    # "obsolete" is a flag dpkg may add after the checksum.
+    fake_dpkg_query(
+        tmp_path, monkeypatch, f"vlc config-files\n {vlcrc} 5d41 obsolete\n"
+    )
+
+    [residue] = deb.scan()
+
+    assert residue.path == vlcrc
+    assert residue.size == 48
+    assert residue.origin == "vlc"
+    assert residue.confidence is Confidence.CERTAIN
+    assert residue.caution is Caution.NORMAL
+    assert residue.backend == "deb"
+    assert residue.modified == date(2026, 3, 12)
+    assert residue.needs_root is True
+
+
+def test_conffiles_of_installed_package_are_not_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    adduser = make_file(tmp_path / "etc" / "adduser.conf", 10)
+    fake_dpkg_query(tmp_path, monkeypatch, f"adduser installed\n {adduser} 4869\n\n")
+
+    assert deb.scan() == []
+
+
+def test_file_claimed_by_installed_package_is_not_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The conffile moved from old-tool (removed) to new-tool (installed):
+    # deleting it would break new-tool.
+    shared = make_file(tmp_path / "etc" / "tool.conf", 10)
+    fake_dpkg_query(
+        tmp_path,
+        monkeypatch,
+        f"new-tool installed\n {shared} aaaa\nold-tool config-files\n {shared} bbbb\n",
+    )
+
+    assert deb.scan() == []
+
+
+def test_file_listed_by_two_removed_packages_is_reported_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shared = make_file(tmp_path / "etc" / "libfoo.conf", 10)
+    fake_dpkg_query(
+        tmp_path,
+        monkeypatch,
+        f"libfoo config-files\n {shared} aaaa\nlibfoo config-files\n {shared} aaaa\n",
+    )
+
+    assert [r.path for r in deb.scan()] == [shared]
+
+
+def test_missing_files_and_links_are_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    link = tmp_path / "etc" / "link.conf"
+    link.parent.mkdir()
+    link.symlink_to(make_file(tmp_path / "elsewhere", 10))
+    missing = tmp_path / "etc" / "deleted.conf"
+    fake_dpkg_query(
+        tmp_path, monkeypatch, f"vlc config-files\n {link} aaaa\n {missing} bbbb\n"
+    )
+
+    assert deb.scan() == []
+
+
+def test_nothing_is_reported_without_dpkg(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On Bazzite there is no dpkg: nothing confirms a removal, so no guess.
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    assert deb.packages() is None
+    assert deb.scan() == []
+
+
+def test_failing_dpkg_query_stops_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    command = tmp_path / "bin" / "dpkg-query"
+    command.parent.mkdir()
+    command.write_text("#!/bin/sh\nexit 1\n")
+    command.chmod(0o755)
+    monkeypatch.setenv("PATH", str(command.parent))
+
+    with pytest.raises(subprocess.CalledProcessError):
+        deb.scan()
+
+
+def test_scan_changes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Safety rule 1: the scan is read only.
+    vlcrc = make_file(tmp_path / "etc" / "vlc" / "vlcrc", 48)
+    fake_dpkg_query(tmp_path, monkeypatch, f"vlc config-files\n {vlcrc} 5d41\n")
+
+    def snapshot() -> dict[Path, tuple[int, int]]:
+        return {
+            path: (path.lstat().st_size, path.lstat().st_mtime_ns)
+            for path in tmp_path.rglob("*")
+        }
+
+    before = snapshot()
+    deb.scan()
+    assert snapshot() == before
