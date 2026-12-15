@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- A feather duster ("plumeau" in French). -->
+  <rect x="58" y="62" width="12" height="58" rx="6" fill="#865e3c"/>
+  <rect x="54" y="58" width="20" height="10" rx="4" fill="#5e5c64"/>
+  <path d="M64 60 C30 56 14 30 22 8 C34 26 44 34 64 38 C84 34 94 26 106 8 C114 30 98 56 64 60 Z" fill="#c061cb"/>
+  <path d="M64 58 C44 50 36 30 44 6 C52 24 58 30 64 34 C70 30 76 24 84 6 C92 30 84 50 64 58 Z" fill="#dc8add"/>
+  <path d="M64 54 C56 44 56 24 64 4 C72 24 72 44 64 54 Z" fill="#f0c3f2"/>
+</svg>

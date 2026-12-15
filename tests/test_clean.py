@@ -106,6 +106,7 @@ def test_clean_reports_what_could_not_be_trashed(
 def fake_pkexec(
     monkeypatch: pytest.MonkeyPatch, code: int, out: str = "", err: str = ""
 ) -> list[list[str]]:
+    monkeypatch.delenv("APPIMAGE", raising=False)  # tests may run in one
     commands = []
 
     def run(command: list[str], **_kwargs: Any) -> Any:
@@ -153,3 +154,19 @@ def test_missing_pkexec_says_what_to_install(monkeypatch: pytest.MonkeyPatch) ->
     errors, _backup = clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
 
     assert "sudo apt install pkexec" in errors[0]
+
+
+def test_inside_an_appimage_root_starts_the_appimage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    commands = fake_pkexec(monkeypatch, 0, "/var/backups/plumeau/a.tar.gz\n")
+    monkeypatch.setenv("APPIMAGE", "/home/a/Plumeau.AppImage")
+
+    clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
+
+    assert commands[0] == [
+        "pkexec",
+        "/home/a/Plumeau.AppImage",
+        "--system",
+        "/etc/vlc/vlcrc",
+    ]

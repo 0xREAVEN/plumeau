@@ -80,6 +80,10 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     if not system:
         return errors, None
     command = ["pkexec", sys.executable, "-m", "plumeau.system", *system]
+    if "APPIMAGE" in os.environ:
+        # Inside an AppImage, sys.executable is in a folder that only the
+        # user can open, not root: root starts the AppImage file instead.
+        command = ["pkexec", os.environ["APPIMAGE"], "--system", *system]
     try:
         result = subprocess.run(command, check=False, capture_output=True, text=True)
     except FileNotFoundError:

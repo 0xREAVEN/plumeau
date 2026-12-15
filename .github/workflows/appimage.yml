@@ -1,0 +1,23 @@
+name: AppImage
+
+# Build the AppImage from dev, so that the latest one can be downloaded
+# from the Actions tab (Artifacts, at the bottom of a run).
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - uses: actions/checkout@v7
+      - run: packaging/appimage/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Plumeau-x86_64.AppImage
+          path: dist/Plumeau-x86_64.AppImage

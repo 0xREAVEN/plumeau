@@ -25,3 +25,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files go to the trash and system files are backed up in
   `/var/backups/plumeau` before being deleted, with the administrator
   password asked through pkexec. `--dry-run` shows what would be done.
+- AppImage: one file with Python, GTK 4 and libadwaita inside, built by
+  `packaging/appimage/build.sh` and by CI on every push to `dev`.
