@@ -31,8 +31,10 @@ def trash(path: Path) -> None:
     """
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
     files, info = data / "Trash" / "files", data / "Trash" / "info"
-    files.mkdir(parents=True, exist_ok=True)
-    info.mkdir(parents=True, exist_ok=True)
+    # 0o700: only the user may read the trash, as the specification asks.
+    (data / "Trash").mkdir(mode=0o700, parents=True, exist_ok=True)
+    files.mkdir(exist_ok=True)
+    info.mkdir(exist_ok=True)
 
     # Find a free name: "vlc", then "vlc.2", "vlc.3"... Creating the info
     # file with O_EXCL fails if it exists, so two programs trashing at the
@@ -40,7 +42,8 @@ def trash(path: Path) -> None:
     for number in count(1):
         name = path.name if number == 1 else f"{path.name}.{number}"
         info_file = info / f"{name}.trashinfo"
-        if (files / name).exists():
+        # lexists: a broken symbolic link in the trash also takes the name.
+        if os.path.lexists(files / name):
             continue
         try:
             descriptor = os.open(info_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
@@ -83,20 +86,22 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     # user's own site-packages and the current folder, so that only
     # plumeau's installed code runs.
     command = ["pkexec", sys.executable, "-I", "-m", "plumeau.system", *system]
-    if "APPIMAGE" in os.environ:
-        # Inside an AppImage, sys.executable is in a folder that only the
+    if os.environ.get("PLUMEAU_APPIMAGE"):
+        # Inside our AppImage, sys.executable is in a folder that only the
         # user can open, not root: root starts the AppImage file instead.
-        command = ["pkexec", os.environ["APPIMAGE"], "--system", *system]
+        # Our AppRun sets this variable. APPIMAGE itself is not used: it
+        # may come from another AppImage, e.g. a terminal, that started us.
+        command = ["pkexec", os.environ["PLUMEAU_APPIMAGE"], "--system", *system]
     try:
         result = subprocess.run(command, check=False, capture_output=True, text=True)
     except FileNotFoundError:
         errors.append(_("pkexec is missing. On Debian: sudo apt install pkexec"))
         return errors, None
-    if result.returncode in (126, 127):
-        # pkexec's codes for "dialog closed" and "not authorized".
+    if result.returncode == 126:
+        # pkexec's code for "the password dialog was closed".
         errors.append(_("Administrator password not given: system files kept."))
     elif result.returncode != 0:
-        errors.append(result.stderr.strip())
+        errors.append(result.stderr.strip() or f"pkexec: exit code {result.returncode}")
     else:
         # plumeau.system prints the path of the backup, and only that.
         return errors, Path(result.stdout.strip())

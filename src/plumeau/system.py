@@ -10,7 +10,6 @@ code never gets administrator rights, and cannot add a path to delete.
 """
 
 import os
-import shutil
 import sys
 import tarfile
 from datetime import datetime
@@ -37,11 +36,9 @@ def backup_and_remove(paths: list[Path], backups: Path) -> Path:
     with open(descriptor, "wb") as file, tarfile.open(fileobj=file, mode="w:gz") as tar:
         for path in paths:
             tar.add(path)
+    # unlink() deletes a file or a link, never a folder and its content.
     for path in paths:
-        if path.is_dir() and not path.is_symlink():
-            shutil.rmtree(path)
-        else:
-            path.unlink()
+        path.unlink()
     return archive
 
 

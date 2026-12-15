@@ -5,6 +5,7 @@ the app does not remove that folder (unless asked with --delete-data), so
 a folder there whose app is no longer installed is a leftover.
 """
 
+import re
 import shutil
 import subprocess
 from datetime import date
@@ -13,10 +14,24 @@ from pathlib import Path
 from plumeau import _
 from plumeau.model import Caution, Confidence, Residue
 
+# What Flatpak accepts as an app ID: at least three parts separated by
+# periods, e.g. "org.videolan.VLC". A folder with another kind of name was
+# not created by Flatpak.
+APP_ID = re.compile(r"[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*){2,}", re.ASCII)
+
+# Files that exist only inside a container (Docker, Podman, Distrobox,
+# Toolbox). There, the home folder is often the real one, but "flatpak
+# list" only knows the apps of the container: every app of the real system
+# would look uninstalled.
+CONTAINER_MARKS = [Path("/run/.containerenv"), Path("/.dockerenv")]
+
 
 def installed_apps() -> set[str] | None:
-    """Return the IDs of the installed Flatpak apps, None without Flatpak."""
-    if shutil.which("flatpak") is None:
+    """Return the IDs of the installed Flatpak apps, None if we cannot know.
+
+    We cannot know without Flatpak, nor inside a container.
+    """
+    if shutil.which("flatpak") is None or any(m.exists() for m in CONTAINER_MARKS):
         return None
     # check=True: if the command fails we stop with an error, rather than
     # believe that no app is installed and report all data as leftovers.
@@ -39,8 +54,13 @@ def scan() -> list[Residue]:
         return []
     residues = []
     for folder in sorted(app_data.iterdir()):
-        # Skip installed apps, stray files and symbolic links.
-        if folder.name in installed or not folder.is_dir(follow_symlinks=False):
+        # Skip installed apps, stray files, symbolic links, and folders
+        # that Flatpak cannot have created (safety rule 4: never guess).
+        if (
+            folder.name in installed
+            or not folder.is_dir(follow_symlinks=False)
+            or not APP_ID.fullmatch(folder.name)
+        ):
             continue
         size, modified = _measure(folder)
         residues.append(
