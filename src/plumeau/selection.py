@@ -1,12 +1,11 @@
 """What to pre-select, and how to sum up a selection.
 
 This module knows nothing about GTK, so that every interface (the window
-today, "plumeau clean" tomorrow) follows the same rules, and so that the
+and "plumeau clean") follows the same rules, and so that the
 tests can check them without a screen.
 """
 
 from plumeau import _, plugins
-from plumeau.cli import human_size
 from plumeau.model import Caution, Confidence, Residue
 
 
@@ -31,3 +30,12 @@ def summary(selected: list[Residue], total: int) -> str:
     return _("Selected: {count} of {total}, {size}").format(
         count=len(selected), total=total, size=size
     )
+
+
+def human_size(size: float) -> str:
+    """Return a size in bytes as text, e.g. 48213 -> "48.2 kB"."""
+    for unit in ["B", "kB", "MB"]:
+        if size < 1000:
+            return f"{size} B" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1000
+    return f"{size:.1f} GB"

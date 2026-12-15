@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Plugins: each package manager is a plugin found through the `plumeau.backends`
   entry point group, so that others can publish their own. `--disable` skips one.
 - `plumeau-gtk`: a GTK 4 window that scans, explains each leftover and lets you
-  tick what to remove. Preview only: it removes nothing yet.
+  tick what to remove.
   Modern libadwaita look: total size at the top, size per origin, coloured
   confidence tags, dark theme.
+- `plumeau clean` and the Remove button: a summary, a confirmation, then home
+  files go to the trash and system files are backed up in
+  `/var/backups/plumeau` before being deleted, with the administrator
+  password asked through pkexec. `--dry-run` shows what would be done.

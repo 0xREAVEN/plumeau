@@ -4,8 +4,8 @@
 
 Find and explain files left behind by uninstalled Linux software.
 
-> **Status: early development.** `plumeau scan` works and changes nothing.
-> Removing leftovers (`plumeau clean`) is not written yet.
+> **Status: early development.** Not released yet: try it on a machine
+> you can repair.
 
 ## Goals
 
@@ -27,7 +27,9 @@ another package manager and publish it separately: see
 `plumeau scan --disable <plugin>`.
 
 plumeau never removes anything on its own. Scanning is read-only and
-needs no administrator rights.
+needs no administrator rights. When you remove leftovers, files of your
+home go to the trash, and system files (in `/etc`) are first saved in an
+archive in `/var/backups/plumeau`, which plumeau never deletes.
 
 ## Try it
 
@@ -55,17 +57,24 @@ Then:
 pipx install git+https://github.com/0xREAVEN/plumeau@dev
 plumeau scan          # readable list, grouped by software
 plumeau scan --json   # stable JSON, for scripts
+plumeau clean --dry-run   # what clean would remove, without removing
+plumeau clean         # shows what it will remove, asks, then removes
 ```
+
+`plumeau clean` takes only the leftovers that are certain and hold nothing
+precious, the ones ticked in advance in the window. Name others to take
+them instead: `plumeau clean /etc/vlc/vlcrc`. Removing system files asks
+for your administrator password through pkexec (`sudo apt install pkexec`
+if it is missing).
 
 Update with `pipx install --force git+https://github.com/0xREAVEN/plumeau@dev`,
 remove with `pipx uninstall plumeau`.
 
-### The window (preview)
+### The window
 
-`plumeau-gtk` opens a GTK 4 window: scan, read what each leftover is, and
-tick what you would remove. Only certain items of the built-in plugins are
-ticked in advance. **This preview removes nothing**: the Remove button stays
-disabled until `plumeau clean` exists.
+`plumeau-gtk` opens a GTK 4 window: scan, read what each leftover is, tick
+what to remove, then Remove. Only certain items of the built-in plugins are
+ticked in advance, and a summary asks before anything is removed.
 
 It needs GTK 4 and libadwaita 1.6 or later (Debian 13 has 1.7).
 GTK comes from the system, not from pip, so install it first and give pipx
@@ -91,7 +100,8 @@ so it is good for trying the window, not for real results.
 
 `plumeau scan` exits with code 0 on success, 1 if a plugin fails (nothing
 is printed then, so a partial list is never mistaken for a full one), and 2
-on a usage error.
+on a usage error. `plumeau clean` exits with 1 if anything could not be
+removed.
 
 ## Development
 

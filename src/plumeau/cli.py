@@ -1,12 +1,14 @@
-"""Command line interface: "plumeau scan" and "plumeau scan --json"."""
+"""Command line interface: "plumeau scan" and "plumeau clean"."""
 
 import argparse
 import subprocess
 import sys
 from itertools import groupby
 
-from plumeau import _, plugins
+from plumeau import _, plugins, selection
+from plumeau.clean import clean
 from plumeau.model import Residue, to_json
+from plumeau.selection import human_size
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -18,13 +20,30 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     scan = commands.add_parser("scan", help=_("list leftovers, change nothing"))
     scan.add_argument("--json", action="store_true", help=_("print JSON for scripts"))
-    scan.add_argument(
-        "--disable",
-        action="append",
-        default=[],
-        metavar="PLUGIN",
-        help=_("do not run this plugin (can be repeated)"),
+    remove = commands.add_parser(
+        "clean",
+        help=_("remove leftovers, after showing them and asking"),
+        description=_(
+            "Without PATH, remove the leftovers that are sure and hold nothing "
+            "precious. Files of your home go to the trash; system files are "
+            "backed up in /var/backups/plumeau, then deleted."
+        ),
     )
+    remove.add_argument(
+        "paths", nargs="*", metavar="PATH", help=_("remove only these leftovers")
+    )
+    remove.add_argument(
+        "--dry-run", action="store_true", help=_("show what would be done, do nothing")
+    )
+    remove.add_argument("--yes", action="store_true", help=_("do not ask to confirm"))
+    for command in (scan, remove):
+        command.add_argument(
+            "--disable",
+            action="append",
+            default=[],
+            metavar="PLUGIN",
+            help=_("do not run this plugin (can be repeated)"),
+        )
     args = parser.parse_args(argv)
 
     try:
@@ -37,7 +56,57 @@ def main(argv: list[str] | None = None) -> int:
             print(error.__cause__.stderr.strip(), file=sys.stderr)
         return 1
 
-    print(to_json(residues) if args.json else table(residues))
+    if args.command == "scan":
+        print(to_json(residues) if args.json else table(residues))
+        return 0
+    return clean_command(residues, args.paths, args.dry_run, args.yes)
+
+
+def clean_command(
+    residues: list[Residue], paths: list[str], dry_run: bool, yes: bool
+) -> int:
+    """Show what will be removed, ask, remove, then say what happened."""
+    if paths:
+        # Only what the scan found can be removed, never any path.
+        by_path = {str(r.path): r for r in residues}
+        unknown = [p for p in paths if p not in by_path]
+        if unknown:
+            print(
+                _("plumeau: not a leftover: {path}").format(path=unknown[0]),
+                file=sys.stderr,
+            )
+            return 1
+        selected = [by_path[p] for p in paths]
+    else:
+        # Safety rule 3: only what would be ticked in advance.
+        selected = [r for r in residues if selection.preselected(r)]
+    if not selected:
+        print(_("Nothing to remove."))
+        return 0
+
+    # Safety rule 5: a summary before any action.
+    for r in selected:
+        where = (
+            _("backed up, then deleted (administrator password)")
+            if r.needs_root
+            else _("to the trash")
+        )
+        print(f"  {r.path}  ({human_size(r.size)}) -> {where}")
+    print(selection.summary(selected, len(residues)))
+    if dry_run:
+        return 0
+    if not yes and input(_("Remove? [y/N] ")).strip().lower() not in ("y", "o"):
+        print(_("Nothing removed."))
+        return 0
+
+    errors, backup = clean(selected)
+    if backup is not None:
+        print(_("Backup of the system files: {path}").format(path=backup))
+    for error in errors:
+        print(_("plumeau: not removed: {error}").format(error=error), file=sys.stderr)
+    if errors:
+        return 1
+    print(_("Done."))
     return 0
 
 
@@ -72,12 +141,3 @@ def table(residues: list[Residue]) -> str:
         )
     )
     return "\n".join(lines)
-
-
-def human_size(size: float) -> str:
-    """Return a size in bytes as text, e.g. 48213 -> "48.2 kB"."""
-    for unit in ["B", "kB", "MB"]:
-        if size < 1000:
-            return f"{size} B" if unit == "B" else f"{size:.1f} {unit}"
-        size /= 1000
-    return f"{size:.1f} GB"
