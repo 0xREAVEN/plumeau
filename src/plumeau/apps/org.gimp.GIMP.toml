@@ -1,0 +1,22 @@
+schema = 1
+id = "org.gimp.GIMP"
+name = "GIMP"
+commands = ["gimp", "gimp-3.0"]
+
+[packages]
+deb = ["gimp"]
+flatpak = ["org.gimp.GIMP"]
+
+# Seen on Debian 13 (GIMP 3.0), Arch, and from the Flatpak too, outside
+# ~/.var/app. One subfolder per version (3.0, 2.10): brushes, presets,
+# scripts, settings.
+[[paths]]
+path = "{config}/GIMP"
+kind = "profile"
+
+[[paths]]
+path = "{cache}/gimp"
+kind = "cache"
+
+# Not listed: {cache}/babl, {cache}/gegl-0.4 and {data}/gegl-0.4 belong to
+# the babl and GEGL libraries, which other apps use too.

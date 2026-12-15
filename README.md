@@ -4,8 +4,8 @@
 
 Find and explain files left behind by uninstalled Linux software.
 
-> **Status: early development.** `plumeau scan` works and changes nothing.
-> Removing leftovers (`plumeau clean`) is not written yet.
+> **Status: early development.** Not released yet: try it on a machine
+> you can repair.
 
 ## Goals
 
@@ -27,11 +27,56 @@ another package manager and publish it separately: see
 `plumeau scan --disable <plugin>`.
 
 plumeau never removes anything on its own. Scanning is read-only and
-needs no administrator rights.
+needs no administrator rights. When you remove leftovers, files of your
+home go to the trash, and system files (in `/etc`) are first saved in an
+archive in `/var/backups/plumeau`, which plumeau never deletes.
 
 ## Try it
 
-plumeau is not packaged yet. Install it from the `dev` branch with
+### Debian package
+
+The recommended way on Debian 13. Download `plumeau-deb` from the
+artifacts of the latest
+[CI run](https://github.com/0xREAVEN/plumeau/actions/workflows/ci.yml) on
+`dev` (a zip to unpack), then:
+
+```sh
+sudo apt install ./plumeau_*.deb
+plumeau scan     # the command line
+plumeau-gtk      # the window, also in the applications menu
+```
+
+It is also the safest way to remove system files: the package installs
+the small program that does it as root, `/usr/libexec/plumeau-system`,
+where only root can change it. With pipx or the AppImage alone, root runs
+plumeau from a folder your own account can change, so a program that had
+already taken over your account could become root the next time you type
+your password. Once the package is installed, the pipx and AppImage
+versions use its program too.
+
+To build it yourself, in a Debian 13 container or machine:
+`sudo apt install build-essential debhelper dh-python pybuild-plugin-pyproject python3-all python3-setuptools`,
+then `dpkg-buildpackage -us -uc -b`.
+
+### AppImage
+
+One file with everything inside (Python, GTK 4, libadwaita): nothing to
+install. It runs on Debian 13, Fedora 42 or later and Bazzite (glibc 2.41
+or later). Download `Plumeau-x86_64.AppImage` from the artifacts of the
+latest [AppImage run](https://github.com/0xREAVEN/plumeau/actions/workflows/appimage.yml)
+(a zip to unpack), then:
+
+```sh
+chmod +x Plumeau-x86_64.AppImage
+./Plumeau-x86_64.AppImage          # the window
+./Plumeau-x86_64.AppImage scan     # the command line: scan, clean
+```
+
+To build it yourself: `docker run --rm -v "$PWD:/src" -w /src debian:13 packaging/appimage/build.sh`.
+
+### With pipx
+
+To follow the code as it changes, install it from the `dev` branch with
 [pipx](https://pipx.pypa.io), which puts it in its own environment.
 Requires Python 3.13 or later and Git.
 
@@ -55,17 +100,24 @@ Then:
 pipx install git+https://github.com/0xREAVEN/plumeau@dev
 plumeau scan          # readable list, grouped by software
 plumeau scan --json   # stable JSON, for scripts
+plumeau clean --dry-run   # what clean would remove, without removing
+plumeau clean         # shows what it will remove, asks, then removes
 ```
+
+`plumeau clean` takes only the leftovers that are certain and hold nothing
+precious, the ones ticked in advance in the window. Name others to take
+them instead: `plumeau clean /etc/vlc/vlcrc`. Removing system files asks
+for your administrator password through pkexec (`sudo apt install pkexec`
+if it is missing).
 
 Update with `pipx install --force git+https://github.com/0xREAVEN/plumeau@dev`,
 remove with `pipx uninstall plumeau`.
 
-### The window (preview)
+### The window
 
-`plumeau-gtk` opens a GTK 4 window: scan, read what each leftover is, and
-tick what you would remove. Only certain items of the built-in plugins are
-ticked in advance. **This preview removes nothing**: the Remove button stays
-disabled until `plumeau clean` exists.
+`plumeau-gtk` opens a GTK 4 window: scan, read what each leftover is, tick
+what to remove, then Remove. Only certain items of the built-in plugins are
+ticked in advance, and a summary asks before anything is removed.
 
 It needs GTK 4 and libadwaita 1.6 or later (Debian 13 has 1.7).
 GTK comes from the system, not from pip, so install it first and give pipx
@@ -87,11 +139,14 @@ plumeau-gtk
 
 If `plumeau-gtk` says that GTK or libadwaita is missing, try it in a
 Debian 13 Distrobox instead. There it only sees the container's packages,
-so it is good for trying the window, not for real results.
+and the Flatpak plugin reports nothing (a container cannot tell which apps
+the real system has), so it is good for trying the window, not for real
+results.
 
 `plumeau scan` exits with code 0 on success, 1 if a plugin fails (nothing
 is printed then, so a partial list is never mistaken for a full one), and 2
-on a usage error.
+on a usage error. `plumeau clean` exits with 1 if anything could not be
+removed.
 
 ## Development
 
@@ -111,9 +166,13 @@ Run the same checks as the CI:
 ```sh
 ruff check
 ruff format --check
-mypy src tests
+mypy src tests tools
 pytest
 ```
+
+The CI also runs `tests/integration.sh`, which removes a real package in
+its Debian container and checks that plumeau finds and removes the
+leftover. It refuses to run outside a container.
 
 ### Translations
 

@@ -1,3 +1,4 @@
+import io
 import json
 import subprocess
 from datetime import date
@@ -141,9 +142,139 @@ def test_command_is_required(capsys: pytest.CaptureFixture[str]) -> None:
     assert exit_info.value.code == 2  # argparse's code for a usage error
 
 
-@pytest.mark.parametrize(
-    ("size", "text"),
-    [(0, "0 B"), (999, "999 B"), (48213, "48.2 kB"), (3_100_000_000, "3.1 GB")],
-)
-def test_human_size(size: int, text: str) -> None:
-    assert cli.human_size(size) == text
+# plumeau clean. The removal itself is tested in test_clean.py: here it is
+# replaced by a fake that records what it was asked to remove.
+
+
+def fake_clean(
+    monkeypatch: pytest.MonkeyPatch, errors: list[str] | None = None
+) -> list[list[Residue]]:
+    calls = []
+
+    def run(selected: list[Residue]) -> tuple[list[str], Path | None]:
+        calls.append(selected)
+        return errors or [], Path("/var/backups/plumeau/a.tar.gz")
+
+    monkeypatch.setattr(cli, "clean", run)
+    return calls
+
+
+def two_leftovers(monkeypatch: pytest.MonkeyPatch) -> None:
+    sure = residue("/etc/vlc/vlcrc", "vlc", 48213)
+    unsure = Residue(**{**vars(residue("/etc/b", None)), "confidence": "likely"})
+    fake_backends(monkeypatch, [sure, unsure], [])
+
+
+def test_clean_shows_a_summary_then_removes_after_yes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    two_leftovers(monkeypatch)
+    calls = fake_clean(monkeypatch)
+    monkeypatch.setattr("builtins.input", lambda _prompt: "y")
+
+    assert cli.main(["clean"]) == 0
+
+    # Safety rule 3: only the sure item is taken without being named.
+    assert [r.path for r in calls[0]] == [Path("/etc/vlc/vlcrc")]
+    out = capsys.readouterr().out
+    # Safety rule 5: what, how much and where, before acting.
+    assert (
+        "/etc/vlc/vlcrc  (48.2 kB) -> backed up, then deleted (administrator password)"
+        in out
+    )
+    assert "Selected: 1 of 2, 48.2 kB" in out
+    assert "Backup of the system files: /var/backups/plumeau/a.tar.gz" in out
+
+
+def test_clean_removes_nothing_without_yes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    two_leftovers(monkeypatch)
+    calls = fake_clean(monkeypatch)
+    monkeypatch.setattr("builtins.input", lambda _prompt: "")
+
+    assert cli.main(["clean"]) == 0
+
+    assert calls == []
+    assert "Nothing removed." in capsys.readouterr().out
+
+
+def test_clean_dry_run_removes_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    two_leftovers(monkeypatch)
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["clean", "--dry-run"]) == 0
+
+    assert calls == []
+    assert "/etc/vlc/vlcrc" in capsys.readouterr().out
+
+
+def test_clean_named_paths_include_unsure_items(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    two_leftovers(monkeypatch)
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["clean", "--yes", "/etc/b"]) == 0
+
+    assert [r.path for r in calls[0]] == [Path("/etc/b")]
+
+
+def test_clean_refuses_a_path_that_is_not_a_leftover(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    two_leftovers(monkeypatch)
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["clean", "--yes", "/etc/passwd"]) == 1
+
+    assert calls == []
+    assert "not a leftover: /etc/passwd" in capsys.readouterr().err
+
+
+def test_clean_reports_failures(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    two_leftovers(monkeypatch)
+    fake_clean(monkeypatch, errors=["/etc/vlc/vlcrc: Permission denied"])
+
+    assert cli.main(["clean", "--yes"]) == 1
+
+    assert "not removed: /etc/vlc/vlcrc: Permission denied" in capsys.readouterr().err
+
+
+def test_clean_with_nothing_sure_removes_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake_backends(monkeypatch, [], [])
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["clean", "--yes"]) == 0
+
+    assert calls == []
+    assert capsys.readouterr().out == "Nothing to remove.\n"
+
+
+def test_clean_without_an_answer_removes_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # E.g. "plumeau clean" in a script, with no keyboard to answer.
+    two_leftovers(monkeypatch)
+    calls = fake_clean(monkeypatch)
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+
+    assert cli.main(["clean"]) == 0
+
+    assert calls == []
+    assert "Nothing removed." in capsys.readouterr().out
+
+
+def test_clean_takes_a_path_given_twice_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    two_leftovers(monkeypatch)
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["clean", "--yes", "/etc/b", "/etc/b"]) == 0
+
+    assert [r.path for r in calls[0]] == [Path("/etc/b")]

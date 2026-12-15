@@ -1,8 +1,10 @@
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from plumeau.model import Caution, Confidence, Residue
-from plumeau.selection import preselected, summary
+from plumeau.selection import human_size, preselected, summary
 
 
 def residue(
@@ -53,3 +55,11 @@ def test_summary_counts_the_selection_and_its_size() -> None:
 
 def test_summary_of_an_empty_selection() -> None:
     assert summary([], 3) == "Selected: 0 of 3, 0 B"
+
+
+@pytest.mark.parametrize(
+    ("size", "text"),
+    [(0, "0 B"), (999, "999 B"), (48213, "48.2 kB"), (3_100_000_000, "3.1 GB")],
+)
+def test_human_size(size: int, text: str) -> None:
+    assert human_size(size) == text

@@ -1,0 +1,122 @@
+"""Remove the leftovers the user selected. Only this module removes files.
+
+Two cases (safety rules 6 and 7):
+
+- Files of the user, e.g. in ~/.var/app, go to the trash, as with "Move to
+  Trash" in the file manager: the user can get them back.
+- System files, e.g. in /etc, need administrator rights. They are handed
+  to "plumeau.system", run as root through pkexec, which asks for the
+  password at that moment only, backs them up, then deletes them.
+
+Without the Debian package, root runs plumeau from where it is installed
+(a pipx folder, an AppImage), which the user's account can change: a
+program that had already taken over that account could then become root
+at the next password. With the package, root runs /usr/libexec/plumeau-system.
+"""
+
+import os
+import subprocess
+import sys
+from datetime import datetime
+from itertools import count
+from pathlib import Path
+from urllib.parse import quote
+
+from plumeau import _
+from plumeau.model import Residue
+
+# The program that the Debian package installs to remove system files as
+# root (see packaging/deb/plumeau-system).
+HELPER = Path("/usr/libexec/plumeau-system")
+
+
+def trash(path: Path) -> None:
+    """Move a file or folder to the user's trash.
+
+    Follows the freedesktop.org trash specification, the one GNOME and KDE
+    use: the item goes to Trash/files, and a small Trash/info file
+    remembers where it came from, so that "Restore" works.
+    Raise OSError if it cannot be moved (it is then left untouched).
+    """
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    files, info = data / "Trash" / "files", data / "Trash" / "info"
+    # 0o700: only the user may read the trash, as the specification asks.
+    (data / "Trash").mkdir(mode=0o700, parents=True, exist_ok=True)
+    files.mkdir(exist_ok=True)
+    info.mkdir(exist_ok=True)
+
+    # Find a free name: "vlc", then "vlc.2", "vlc.3"... Creating the info
+    # file with O_EXCL fails if it exists, so two programs trashing at the
+    # same time cannot pick the same name.
+    for number in count(1):
+        name = path.name if number == 1 else f"{path.name}.{number}"
+        info_file = info / f"{name}.trashinfo"
+        # lexists: a broken symbolic link in the trash also takes the name.
+        if os.path.lexists(files / name):
+            continue
+        try:
+            descriptor = os.open(info_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+            break
+        except FileExistsError:
+            continue
+    with os.fdopen(descriptor, "w") as stream:
+        stream.write(
+            "[Trash Info]\n"
+            f"Path={quote(str(path))}\n"
+            f"DeletionDate={datetime.now():%Y-%m-%dT%H:%M:%S}\n"
+        )
+    try:
+        # A rename moves without copying. It fails if the trash is on
+        # another disk: then we stop rather than delete for good.
+        os.rename(path, files / name)
+    except OSError:
+        info_file.unlink()
+        raise
+
+
+def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
+    """Remove the selected leftovers.
+
+    Return the errors (empty when all went well) and the backup archive
+    of the system files, if there were any.
+    """
+    errors = []
+    for residue in selected:
+        if not residue.needs_root:
+            try:
+                trash(residue.path)
+            except OSError as error:
+                errors.append(f"{residue.path}: {error.strerror or error}")
+
+    system = [str(r.path) for r in selected if r.needs_root]
+    if not system:
+        return errors, None
+    # -I (isolated): as root, Python ignores the PYTHON* variables, the
+    # user's own site-packages and the current folder, so that only
+    # plumeau's installed code runs.
+    command = ["pkexec", sys.executable, "-I", "-m", "plumeau.system", *system]
+    if HELPER.exists():
+        # The safest way, whenever the Debian package is installed, even
+        # if this plumeau comes from pipx or an AppImage: root then runs
+        # only files that root alone can change.
+        command = ["pkexec", str(HELPER), *system]
+    elif os.environ.get("PLUMEAU_APPIMAGE"):
+        # Inside our AppImage, sys.executable is in a folder that only the
+        # user can open, not root: root starts the AppImage file instead.
+        # Our AppRun sets this variable. APPIMAGE itself is not used: it
+        # may come from another AppImage, e.g. a terminal, that started us.
+        command = ["pkexec", os.environ["PLUMEAU_APPIMAGE"], "--system", *system]
+    try:
+        result = subprocess.run(command, check=False, capture_output=True, text=True)
+    except FileNotFoundError:
+        errors.append(_("pkexec is missing. On Debian: sudo apt install pkexec"))
+        return errors, None
+    if result.returncode == 126:
+        # pkexec's code for "the password dialog was closed".
+        errors.append(_("Administrator password not given: system files kept."))
+    elif result.returncode != 0:
+        errors.append(result.stderr.strip() or f"pkexec: exit code {result.returncode}")
+    else:
+        # plumeau.system prints the path of the backup, and only that.
+        return errors, Path(result.stdout.strip())
+    return errors, None

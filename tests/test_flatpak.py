@@ -16,6 +16,8 @@ from plumeau.model import Caution, Confidence
 def fake_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Make the temporary folder the home folder of every test here."""
     monkeypatch.setenv("HOME", str(tmp_path))
+    # The tests themselves may run in a container, as in the CI.
+    monkeypatch.setattr(flatpak, "CONTAINER_MARKS", [])
 
 
 def fake_installed(monkeypatch: pytest.MonkeyPatch, apps: set[str] | None) -> None:
@@ -146,3 +148,29 @@ def test_failing_flatpak_stops_the_scan(
 
     with pytest.raises(subprocess.CalledProcessError):
         flatpak.scan()
+
+
+def test_folder_not_named_like_an_app_is_not_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Flatpak only creates folders named after an app ID. Anything else
+    # was put there by the user or another program: not ours to judge.
+    for name in ["my backup", "notes", "org.videolan", ".hidden.folder.x"]:
+        make_app_data(tmp_path, name)
+    fake_installed(monkeypatch, set())
+
+    assert flatpak.scan() == []
+
+
+def test_inside_a_container_nothing_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # In a Distrobox, the home is the real one but flatpak only lists the
+    # apps of the container: all the real apps would look uninstalled.
+    make_app_data(tmp_path, "org.videolan.VLC")
+    fake_flatpak_command(tmp_path, monkeypatch, "exit 0\n")
+    mark = tmp_path / "containerenv"
+    mark.write_text("")
+    monkeypatch.setattr(flatpak, "CONTAINER_MARKS", [mark])
+
+    assert flatpak.scan() == []

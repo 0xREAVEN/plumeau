@@ -18,6 +18,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Plugins: each package manager is a plugin found through the `plumeau.backends`
   entry point group, so that others can publish their own. `--disable` skips one.
 - `plumeau-gtk`: a GTK 4 window that scans, explains each leftover and lets you
-  tick what to remove. Preview only: it removes nothing yet.
+  tick what to remove.
   Modern libadwaita look: total size at the top, size per origin, coloured
   confidence tags, dark theme.
+- `plumeau clean` and the Remove button: a summary, a confirmation, then home
+  files go to the trash and system files are backed up in
+  `/var/backups/plumeau` before being deleted, with the administrator
+  password asked through pkexec. `--dry-run` shows what would be done.
+- Specification of app definitions (`docs/app-definitions.md`): TOML files that
+  tell which home folders belong to an app, with three examples (Firefox, GIMP,
+  VS Code) checked by the tests. plumeau does not read them yet.
+- AppImage: one file with Python, GTK 4 and libadwaita inside, built by
+  `packaging/appimage/build.sh` and by CI on every push to `dev`.
+
+- Debian package (`debian/`), built, checked by lintian, installed and
+  tested by CI on every push. It installs the window in the applications
+  menu, and `/usr/libexec/plumeau-system` with its polkit action: system
+  files are then removed by a program that only root can change, with a
+  clear password dialog.
+- The tools that build the AppImage are pinned to a version and checked by
+  SHA-256.
+
+### Security
+
+- System files are removed after a new scan as root that runs only plumeau's
+  own plugins: third-party plugin code never runs as root. Python runs in
+  isolated mode (`-I`) there.
+- Root only deletes single files, never a folder and its content.
+- `plumeau clean` no longer trusts the `APPIMAGE` variable, which another
+  AppImage (e.g. a terminal) may have set: root could have started that file.
+- A trash created by plumeau can only be read by its user.
+
+### Fixed
+
+- Flatpak: only folders named like an app ID are reported, and nothing is
+  reported inside a container (Distrobox, Toolbox, Docker), where the apps
+  of the real system cannot be listed.
+- Deb: configuration files with a space in their path are read whole.
+- The window shows names holding `&` or `<` as they are, and no longer
+  stays on "Removing…" if the removal fails unexpectedly.
+- A failed plugin command that captured no output no longer crashes the
+  error report. A failure of pkexec itself is shown as it is.
+- `plumeau clean`: no answer or Ctrl+C at the prompt means no.
