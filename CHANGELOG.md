@@ -17,3 +17,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - French translation of the messages, chosen from the language of the session.
 - Plugins: each package manager is a plugin found through the `plumeau.backends`
   entry point group, so that others can publish their own. `--disable` skips one.
+- `plumeau-gtk`: a GTK 4 window that scans, explains each leftover and lets you
+  tick what to remove. Preview only: it removes nothing yet.

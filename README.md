@@ -60,6 +60,34 @@ plumeau scan --json   # stable JSON, for scripts
 Update with `pipx install --force git+https://github.com/0xREAVEN/plumeau@dev`,
 remove with `pipx uninstall plumeau`.
 
+### The window (preview)
+
+`plumeau-gtk` opens a GTK 4 window: scan, read what each leftover is, and
+tick what you would remove. Only certain items of the built-in plugins are
+ticked in advance. **This preview removes nothing**: the Remove button stays
+disabled until `plumeau clean` exists.
+
+GTK comes from the system, not from pip, so install it first and give pipx
+access to it with `--system-site-packages`. On Debian 13:
+
+```sh
+sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
+pipx install --force --system-site-packages git+https://github.com/0xREAVEN/plumeau@dev
+plumeau-gtk
+```
+
+On Bazzite, use the system Python, which is the one that can see GTK
+(the Homebrew one cannot):
+
+```sh
+pipx install --force --python /usr/bin/python3 --system-site-packages git+https://github.com/0xREAVEN/plumeau@dev
+plumeau-gtk
+```
+
+If `plumeau-gtk` says that GTK or libadwaita is missing, try it in a
+Debian 13 Distrobox instead. There it only sees the container's packages,
+so it is good for trying the window, not for real results.
+
 `plumeau scan` exits with code 0 on success, 1 if a plugin fails (nothing
 is printed then, so a partial list is never mistaken for a full one), and 2
 on a usage error.
