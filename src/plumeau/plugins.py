@@ -63,3 +63,8 @@ def builtin(name: str) -> bool:
     """Tell whether the plugin of this name comes with plumeau itself."""
     own = distribution("plumeau").entry_points.select(group=GROUP)
     return name in own.names
+
+
+def third_party() -> set[str]:
+    """Return the names of the installed plugins that do not come with plumeau."""
+    return {p.name for p in entry_points(group=GROUP) if not builtin(p.name)}

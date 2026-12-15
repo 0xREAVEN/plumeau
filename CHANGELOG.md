@@ -30,3 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   VS Code) checked by the tests. plumeau does not read them yet.
 - AppImage: one file with Python, GTK 4 and libadwaita inside, built by
   `packaging/appimage/build.sh` and by CI on every push to `dev`.
+
+### Security
+
+- System files are removed after a new scan as root that runs only plumeau's
+  own plugins: third-party plugin code never runs as root. Python runs in
+  isolated mode (`-I`) there.

@@ -83,6 +83,9 @@ Install it next to plumeau (`pipx inject plumeau ./plumeau-rpm`), and
 - It never pre-selects what a third-party plugin finds, whatever
   confidence it announces.
 - Users can skip it with `plumeau scan --disable rpm`.
+- It never runs it as root. Before deleting system files, plumeau scans
+  again as root with its own plugins only, so for now a third-party plugin
+  can report files that need root, but plumeau will not remove them.
 
 A plugin is code that runs with the rights of the user. These rules guard
 against mistakes, not against a hostile plugin: install only plugins you

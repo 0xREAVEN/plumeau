@@ -79,7 +79,10 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     system = [str(r.path) for r in selected if r.needs_root]
     if not system:
         return errors, None
-    command = ["pkexec", sys.executable, "-m", "plumeau.system", *system]
+    # -I (isolated): as root, Python ignores the PYTHON* variables, the
+    # user's own site-packages and the current folder, so that only
+    # plumeau's installed code runs.
+    command = ["pkexec", sys.executable, "-I", "-m", "plumeau.system", *system]
     if "APPIMAGE" in os.environ:
         # Inside an AppImage, sys.executable is in a folder that only the
         # user can open, not root: root starts the AppImage file instead.

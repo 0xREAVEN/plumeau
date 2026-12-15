@@ -13,10 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     container: debian:13
     steps:
-      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates gettext git python3-venv
+      # GTK 4, libadwaita and Xvfb (a screen in memory) for the window tests.
+      - run: >-
+          apt-get update && apt-get install -y --no-install-recommends
+          ca-certificates gettext git python3-venv
+          python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb xauth
       - uses: actions/checkout@v7
-      - run: python3 -m venv .venv && .venv/bin/pip install -e . --group dev
+      # --system-site-packages: the venv also sees PyGObject from apt.
+      - run: python3 -m venv --system-site-packages .venv && .venv/bin/pip install -e . --group dev
       - run: .venv/bin/ruff check
       - run: .venv/bin/ruff format --check
       - run: .venv/bin/mypy src tests tools
-      - run: .venv/bin/pytest
+      - run: xvfb-run -a .venv/bin/pytest

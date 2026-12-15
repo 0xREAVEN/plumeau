@@ -76,7 +76,8 @@ def clean_command(
                 file=sys.stderr,
             )
             return 1
-        selected = [by_path[p] for p in paths]
+        # dict.fromkeys drops a path given twice, keeping the order.
+        selected = [by_path[p] for p in dict.fromkeys(paths)]
     else:
         # Safety rule 3: only what would be ticked in advance.
         selected = [r for r in residues if selection.preselected(r)]
@@ -95,7 +96,7 @@ def clean_command(
     print(selection.summary(selected, len(residues)))
     if dry_run:
         return 0
-    if not yes and input(_("Remove? [y/N] ")).strip().lower() not in ("y", "o"):
+    if not yes and not confirmed():
         print(_("Nothing removed."))
         return 0
 
@@ -108,6 +109,16 @@ def clean_command(
         return 1
     print(_("Done."))
     return 0
+
+
+def confirmed() -> bool:
+    """Ask before removing. No answer, e.g. no keyboard in a script, is no."""
+    try:
+        answer = input(_("Remove? [y/N] "))
+    except EOFError:
+        print()
+        return False
+    return answer.strip().lower() in ("y", "o")
 
 
 def table(residues: list[Residue]) -> str:

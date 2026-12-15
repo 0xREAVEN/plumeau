@@ -1,3 +1,4 @@
+import io
 import json
 import subprocess
 from datetime import date
@@ -254,3 +255,26 @@ def test_clean_with_nothing_sure_removes_nothing(
 
     assert calls == []
     assert capsys.readouterr().out == "Nothing to remove.\n"
+
+
+def test_clean_without_an_answer_removes_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # E.g. "plumeau clean" in a script, with no keyboard to answer.
+    two_leftovers(monkeypatch)
+    calls = fake_clean(monkeypatch)
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+
+    assert cli.main(["clean"]) == 0
+
+    assert calls == []
+    assert "Nothing removed." in capsys.readouterr().out
+
+
+def test_clean_takes_a_path_given_twice_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    two_leftovers(monkeypatch)
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["clean", "--yes", "/etc/b", "/etc/b"]) == 0
+
+    assert [r.path for r in calls[0]] == [Path("/etc/b")]
