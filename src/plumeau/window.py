@@ -1,8 +1,7 @@
 """The GTK 4 window: scan, review each leftover, check what to remove.
 
-Removing comes with "plumeau clean" (roadmap phase 1, not written yet).
-Until then this window only shows: the Remove button stays disabled and a
-banner says so. Nothing here changes a file.
+The window removes nothing itself: the Remove button shows a summary,
+asks, then calls plumeau.clean, the same code as "plumeau clean".
 
 GTK widgets are built by plain functions rather than subclasses, which
 keeps the code short and lets mypy check it without GTK's type stubs.
@@ -11,6 +10,7 @@ keeps the code short and lets mypy check it without GTK's type stubs.
 import subprocess
 import threading
 from itertools import groupby
+from pathlib import Path
 from typing import Any
 
 import gi
@@ -22,9 +22,9 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from plumeau import _, plugins
-from plumeau.cli import human_size
+from plumeau.clean import clean
 from plumeau.model import Caution, Confidence, Residue
-from plumeau.selection import preselected, summary
+from plumeau.selection import human_size, preselected, summary
 
 # Unique name of the application on the desktop. A part may not start with
 # a digit, hence the "_" before 0xREAVEN (the Flathub convention).
@@ -92,18 +92,15 @@ class Window:
         self.rescan_button.set_action_name("win.scan")
         header.pack_start(self.rescan_button)
 
-        # Say plainly that this version removes nothing.
-        banner = Adw.Banner(
-            title=_("Preview: this version lists leftovers but removes nothing."),
-            revealed=True,
-        )
-
         # A Stack shows one page at a time: start, scanning, results...
         self.stack = Gtk.Stack(
             transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True
         )
         self.stack.add_named(self.start_page(), "start")
         self.stack.add_named(self.scanning_page(), "scanning")
+        removing = Adw.StatusPage(title=_("Removing…"))
+        removing.set_paintable(Adw.SpinnerPaintable(widget=removing))
+        self.stack.add_named(removing, "removing")
         self.error_page = Adw.StatusPage(
             icon_name="dialog-error-symbolic", title=_("Scan failed")
         )
@@ -114,31 +111,30 @@ class Window:
         self.stack.add_named(self.error_page, "error")
         self.stack.add_named(
             Adw.StatusPage(
-                icon_name="emblem-ok-symbolic",
+                icon_name="object-select-symbolic",
                 title=_("No leftovers found"),
                 description=_("Nothing was left behind by uninstalled software."),
             ),
             "empty",
         )
 
-        # Bottom bar: what is selected, and the (future) Remove button.
+        # Bottom bar: what is selected, and the Remove button.
         self.summary_label = Gtk.Label(xalign=0)
-        remove = Gtk.Button(label=_("Remove…"), sensitive=False)
-        remove.add_css_class("destructive-action")
-        remove.add_css_class("pill")
+        self.remove_button = Gtk.Button(label=_("Remove…"))
+        self.remove_button.add_css_class("destructive-action")
+        self.remove_button.add_css_class("pill")
+        self.remove_button.connect("clicked", lambda _button: self.confirm())
         self.action_bar = Gtk.ActionBar(revealed=False)
         self.action_bar.pack_start(self.summary_label)
-        self.action_bar.pack_end(remove)
-
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        content.append(banner)
-        content.append(self.stack)
+        self.action_bar.pack_end(self.remove_button)
 
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(header)
-        toolbar.set_content(content)
+        toolbar.set_content(self.stack)
         toolbar.add_bottom_bar(self.action_bar)
-        self.window.set_content(toolbar)
+        # Toasts: the short messages that appear at the bottom, e.g. "Done".
+        self.toasts = Adw.ToastOverlay(child=toolbar)
+        self.window.set_content(self.toasts)
 
         # "win.scan" is the action behind the Scan buttons and Ctrl+R.
         self.scan_action = Gio.SimpleAction(name="scan")
@@ -308,9 +304,70 @@ class Window:
         self.checks.append((residue, check))
         return row
 
+    def selected(self) -> list[Residue]:
+        return [residue for residue, check in self.checks if check.get_active()]
+
     def update_summary(self) -> None:
-        selected = [residue for residue, check in self.checks if check.get_active()]
+        selected = self.selected()
         self.summary_label.set_label(summary(selected, len(self.checks)))
+        self.remove_button.set_sensitive(bool(selected))
+
+    def confirm(self) -> None:
+        """Safety rule 5: say what, how much and where, then ask."""
+        selected = self.selected()
+        home = [r for r in selected if not r.needs_root]
+        system = [r for r in selected if r.needs_root]
+        lines = [summary(selected, len(self.checks))]
+        if home:
+            lines.append(_("To the trash: {count}").format(count=len(home)))
+        if system:
+            lines.append(
+                _(
+                    "Backed up in /var/backups/plumeau, then deleted: {count}. "
+                    "Your administrator password will be asked."
+                ).format(count=len(system))
+            )
+        dialog = Adw.AlertDialog(
+            heading=_("Remove the selected leftovers?"), body="\n".join(lines)
+        )
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("remove", _("Remove"))
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_close_response("cancel")
+
+        def answered(_dialog: Any, response: str) -> None:
+            if response == "remove":
+                self.remove(selected)
+
+        dialog.connect("response", answered)
+        dialog.present(self.window)
+
+    def remove(self, selected: list[Residue]) -> None:
+        """Remove in the background, then scan again to show what is left."""
+        self.scan_action.set_enabled(False)
+        self.action_bar.set_revealed(False)
+        self.stack.set_visible_child_name("removing")
+
+        def work() -> None:
+            errors, backup = clean(selected)
+            GLib.idle_add(self.removed, errors, backup)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def removed(self, errors: list[str], backup: Path | None) -> bool:
+        if errors:
+            dialog = Adw.AlertDialog(
+                heading=_("Some leftovers were not removed"), body="\n".join(errors)
+            )
+            dialog.add_response("close", _("Close"))
+            dialog.present(self.window)
+        else:
+            self.toasts.add_toast(Adw.Toast(title=_("Done.")))
+        if backup is not None:
+            message = _("Backup of the system files: {path}").format(path=backup)
+            self.toasts.add_toast(Adw.Toast(title=message, timeout=0))
+        self.scan()
+        return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
     def scan_finished(self) -> None:
         self.scan_action.set_enabled(True)

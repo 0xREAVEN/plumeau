@@ -1,0 +1,96 @@
+"""Remove the leftovers the user selected. Only this module removes files.
+
+Two cases (safety rules 6 and 7):
+
+- Files of the user, e.g. in ~/.var/app, go to the trash, as with "Move to
+  Trash" in the file manager: the user can get them back.
+- System files, e.g. in /etc, need administrator rights. They are handed
+  to "plumeau.system", run as root through pkexec, which asks for the
+  password at that moment only, backs them up, then deletes them.
+"""
+
+import os
+import subprocess
+import sys
+from datetime import datetime
+from itertools import count
+from pathlib import Path
+from urllib.parse import quote
+
+from plumeau import _
+from plumeau.model import Residue
+
+
+def trash(path: Path) -> None:
+    """Move a file or folder to the user's trash.
+
+    Follows the freedesktop.org trash specification, the one GNOME and KDE
+    use: the item goes to Trash/files, and a small Trash/info file
+    remembers where it came from, so that "Restore" works.
+    Raise OSError if it cannot be moved (it is then left untouched).
+    """
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    files, info = data / "Trash" / "files", data / "Trash" / "info"
+    files.mkdir(parents=True, exist_ok=True)
+    info.mkdir(parents=True, exist_ok=True)
+
+    # Find a free name: "vlc", then "vlc.2", "vlc.3"... Creating the info
+    # file with O_EXCL fails if it exists, so two programs trashing at the
+    # same time cannot pick the same name.
+    for number in count(1):
+        name = path.name if number == 1 else f"{path.name}.{number}"
+        info_file = info / f"{name}.trashinfo"
+        if (files / name).exists():
+            continue
+        try:
+            descriptor = os.open(info_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+            break
+        except FileExistsError:
+            continue
+    with os.fdopen(descriptor, "w") as stream:
+        stream.write(
+            "[Trash Info]\n"
+            f"Path={quote(str(path))}\n"
+            f"DeletionDate={datetime.now():%Y-%m-%dT%H:%M:%S}\n"
+        )
+    try:
+        # A rename moves without copying. It fails if the trash is on
+        # another disk: then we stop rather than delete for good.
+        os.rename(path, files / name)
+    except OSError:
+        info_file.unlink()
+        raise
+
+
+def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
+    """Remove the selected leftovers.
+
+    Return the errors (empty when all went well) and the backup archive
+    of the system files, if there were any.
+    """
+    errors = []
+    for residue in selected:
+        if not residue.needs_root:
+            try:
+                trash(residue.path)
+            except OSError as error:
+                errors.append(f"{residue.path}: {error.strerror or error}")
+
+    system = [str(r.path) for r in selected if r.needs_root]
+    if not system:
+        return errors, None
+    command = ["pkexec", sys.executable, "-m", "plumeau.system", *system]
+    try:
+        result = subprocess.run(command, check=False, capture_output=True, text=True)
+    except FileNotFoundError:
+        errors.append(_("pkexec is missing. On Debian: sudo apt install pkexec"))
+        return errors, None
+    if result.returncode in (126, 127):
+        # pkexec's codes for "dialog closed" and "not authorized".
+        errors.append(_("Administrator password not given: system files kept."))
+    elif result.returncode != 0:
+        errors.append(result.stderr.strip())
+    else:
+        # plumeau.system prints the path of the backup, and only that.
+        return errors, Path(result.stdout.strip())
+    return errors, None
