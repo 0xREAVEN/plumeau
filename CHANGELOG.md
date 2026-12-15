@@ -25,3 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files go to the trash and system files are backed up in
   `/var/backups/plumeau` before being deleted, with the administrator
   password asked through pkexec. `--dry-run` shows what would be done.
+- Specification of app definitions (`docs/app-definitions.md`): TOML files that
+  tell which home folders belong to an app, with three examples (Firefox, GIMP,
+  VS Code) checked by the tests. plumeau does not read them yet.
