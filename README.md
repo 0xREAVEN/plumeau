@@ -114,7 +114,9 @@ plumeau-gtk
 
 If `plumeau-gtk` says that GTK or libadwaita is missing, try it in a
 Debian 13 Distrobox instead. There it only sees the container's packages,
-so it is good for trying the window, not for real results.
+and the Flatpak plugin reports nothing (a container cannot tell which apps
+the real system has), so it is good for trying the window, not for real
+results.
 
 `plumeau scan` exits with code 0 on success, 1 if a plugin fails (nothing
 is printed then, so a partial list is never mistaken for a full one), and 2
@@ -139,9 +141,13 @@ Run the same checks as the CI:
 ```sh
 ruff check
 ruff format --check
-mypy src tests
+mypy src tests tools
 pytest
 ```
+
+The CI also runs `tests/integration.sh`, which removes a real package in
+its Debian container and checks that plumeau finds and removes the
+leftover. It refuses to run outside a container.
 
 ### Translations
 

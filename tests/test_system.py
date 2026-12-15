@@ -16,19 +16,19 @@ def test_backup_then_delete(tmp_path: Path) -> None:
     conf = tmp_path / "etc" / "vlcrc"
     conf.parent.mkdir()
     conf.write_text("x")
-    folder = tmp_path / "etc" / "vlc.d"
-    folder.mkdir()
-    (folder / "a").write_text("y")
+    other = tmp_path / "etc" / "vlc.d" / "a"
+    other.parent.mkdir()
+    other.write_text("y")
 
-    archive = system.backup_and_remove([conf, folder], tmp_path / "backups")
+    archive = system.backup_and_remove([conf, other], tmp_path / "backups")
 
     assert not conf.exists()
-    assert not folder.exists()
+    assert not other.exists()
     assert archive.parent == tmp_path / "backups"
     with tarfile.open(archive) as tar:
         names = tar.getnames()
     assert str(conf).lstrip("/") in names
-    assert str(folder / "a").lstrip("/") in names
+    assert str(other).lstrip("/") in names
 
 
 def test_nothing_deleted_if_the_backup_fails(tmp_path: Path) -> None:
@@ -114,3 +114,32 @@ def test_third_party_plugins_never_run_as_root(
 
     assert "not a system leftover" in capsys.readouterr().err
     assert "plumeau_rpm" not in sys.modules
+
+
+def test_root_never_deletes_a_folder(tmp_path: Path) -> None:
+    folder = tmp_path / "etc" / "vlc"
+    folder.mkdir(parents=True)
+    (folder / "vlcrc").write_text("x")
+
+    with pytest.raises(OSError):
+        system.backup_and_remove([folder], tmp_path / "backups")
+
+    assert (folder / "vlcrc").exists()
+
+
+def test_failed_scan_as_root_removes_nothing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def fail(_disabled: set[str]) -> list[Residue]:
+        raise plugins.PluginError("deb: database locked")
+
+    monkeypatch.setattr("os.geteuid", lambda: 0)
+    monkeypatch.setattr(plugins, "scan", fail)
+    monkeypatch.setattr(system, "BACKUPS", tmp_path / "backups")
+
+    assert system.main(["/etc/vlc/vlcrc"]) == 1
+
+    assert "database locked" in capsys.readouterr().err
+    assert not (tmp_path / "backups").exists()

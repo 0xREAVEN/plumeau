@@ -35,7 +35,12 @@ def packages() -> list[tuple[str, str, list[Path]]] | None:
     found: list[tuple[str, str, list[Path]]] = []
     for line in result.stdout.splitlines():
         if line.startswith(" "):
-            found[-1][2].append(Path(line.split()[0]))
+            # The path may hold spaces: remove the optional flag and the
+            # checksum from the end, and keep everything before them.
+            words = line[1:].split(" ")
+            if words[-1] in ("obsolete", "remove-on-upgrade"):
+                words.pop()
+            found[-1][2].append(Path(" ".join(words[:-1])))
         elif line:
             name, status = line.split()
             found.append((name, status, []))

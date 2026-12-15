@@ -1,7 +1,6 @@
 """Command line interface: "plumeau scan" and "plumeau clean"."""
 
 import argparse
-import subprocess
 import sys
 from itertools import groupby
 
@@ -51,9 +50,6 @@ def main(argv: list[str] | None = None) -> int:
     except plugins.PluginError as error:
         # Stop rather than show a partial result.
         print(_("plumeau: scan failed: {error}").format(error=error), file=sys.stderr)
-        if isinstance(error.__cause__, subprocess.CalledProcessError):
-            # What the failed command said, e.g. "dpkg: database locked".
-            print(error.__cause__.stderr.strip(), file=sys.stderr)
         return 1
 
     if args.command == "scan":
@@ -115,7 +111,7 @@ def confirmed() -> bool:
     """Ask before removing. No answer, e.g. no keyboard in a script, is no."""
     try:
         answer = input(_("Remove? [y/N] "))
-    except EOFError:
+    except (EOFError, KeyboardInterrupt):  # no keyboard, or Ctrl+C
         print()
         return False
     return answer.strip().lower() in ("y", "o")

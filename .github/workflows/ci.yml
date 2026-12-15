@@ -17,11 +17,14 @@ jobs:
       - run: >-
           apt-get update && apt-get install -y --no-install-recommends
           ca-certificates gettext git python3-venv
-          python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb xauth
+          python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 xvfb xauth shellcheck
       - uses: actions/checkout@v7
       # --system-site-packages: the venv also sees PyGObject from apt.
       - run: python3 -m venv --system-site-packages .venv && .venv/bin/pip install -e . --group dev
       - run: .venv/bin/ruff check
       - run: .venv/bin/ruff format --check
       - run: .venv/bin/mypy src tests tools
+      - run: shellcheck packaging/appimage/AppRun packaging/appimage/build.sh tests/integration.sh
       - run: xvfb-run -a .venv/bin/pytest
+      # With the real dpkg: remove a package, find and remove its leftover.
+      - run: tests/integration.sh .venv/bin

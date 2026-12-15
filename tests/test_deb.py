@@ -141,3 +141,17 @@ def test_scan_changes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     before = snapshot()
     deb.scan()
     assert snapshot() == before
+
+
+def test_conffile_path_with_spaces_is_read_whole(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Cut at the first space, the path would name another file, "my",
+    # which belongs to nobody we know of.
+    make_file(tmp_path / "etc" / "my", 5)
+    spaced = make_file(tmp_path / "etc" / "my app.conf", 7)
+    fake_dpkg_query(tmp_path, monkeypatch, f"app config-files\n {spaced} 5d41\n")
+
+    [residue] = deb.scan()
+
+    assert residue.path == spaced

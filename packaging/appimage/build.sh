@@ -11,7 +11,7 @@
 # exclude list.
 set -euo pipefail
 
-ARCH=x86_64
+export ARCH=x86_64 # appimagetool reads it too
 LIB=/usr/lib/x86_64-linux-gnu
 OUT="${OUT:-dist}"
 APPDIR="$(mktemp -d)/AppDir"
@@ -99,6 +99,6 @@ curl -fsSL -o /tmp/runtime \
     "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$ARCH"
 chmod +x /tmp/appimagetool
 mkdir -p "$OUT"
-ARCH=$ARCH /tmp/appimagetool --appimage-extract-and-run --no-appstream \
+/tmp/appimagetool --appimage-extract-and-run --no-appstream \
     --runtime-file /tmp/runtime "$APPDIR" "$OUT/Plumeau-$ARCH.AppImage"
 echo "Built $OUT/Plumeau-$ARCH.AppImage"

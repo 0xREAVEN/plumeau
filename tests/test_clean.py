@@ -106,7 +106,7 @@ def test_clean_reports_what_could_not_be_trashed(
 def fake_pkexec(
     monkeypatch: pytest.MonkeyPatch, code: int, out: str = "", err: str = ""
 ) -> list[list[str]]:
-    monkeypatch.delenv("APPIMAGE", raising=False)  # tests may run in one
+    monkeypatch.delenv("PLUMEAU_APPIMAGE", raising=False)  # tests may run in one
     commands = []
 
     def run(command: list[str], **_kwargs: Any) -> Any:
@@ -160,7 +160,7 @@ def test_inside_an_appimage_root_starts_the_appimage(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     commands = fake_pkexec(monkeypatch, 0, "/var/backups/plumeau/a.tar.gz\n")
-    monkeypatch.setenv("APPIMAGE", "/home/a/Plumeau.AppImage")
+    monkeypatch.setenv("PLUMEAU_APPIMAGE", "/home/a/Plumeau.AppImage")
 
     clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
 
@@ -170,3 +170,56 @@ def test_inside_an_appimage_root_starts_the_appimage(
         "--system",
         "/etc/vlc/vlcrc",
     ]
+
+
+def test_another_appimage_is_never_started_as_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # APPIMAGE is inherited, e.g. from a terminal that is itself an
+    # AppImage: root must not start that file.
+    commands = fake_pkexec(monkeypatch, 0, "/var/backups/plumeau/a.tar.gz\n")
+    monkeypatch.setenv("APPIMAGE", "/home/a/Terminal.AppImage")
+
+    clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
+
+    assert "/home/a/Terminal.AppImage" not in commands[0]
+
+
+def test_trash_is_private_and_skips_names_taken_by_broken_links(
+    tmp_path: Path, trash_dir: Path
+) -> None:
+    (trash_dir / "files").mkdir(parents=True)
+    (trash_dir / "files" / "vlcrc").symlink_to(tmp_path / "missing")
+    (trash_dir / "info").mkdir()
+    # An info file without its item, as another program may leave for an
+    # instant: the name is taken too.
+    (trash_dir / "info" / "vlcrc.2.trashinfo").write_text("")
+    (tmp_path / "vlcrc").write_text("x")
+
+    clean.trash(tmp_path / "vlcrc")
+
+    assert (trash_dir / "files" / "vlcrc").is_symlink()
+    assert (trash_dir / "files" / "vlcrc.3").read_text() == "x"
+
+
+def test_new_trash_can_only_be_read_by_the_user(
+    tmp_path: Path, trash_dir: Path
+) -> None:
+    (tmp_path / "vlcrc").write_text("x")
+
+    clean.trash(tmp_path / "vlcrc")
+
+    assert trash_dir.stat().st_mode & 0o777 == 0o700
+
+
+def test_pkexec_own_failure_is_reported_as_it_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 127: pkexec could not ask, e.g. no polkit on this machine, or the
+    # password was wrong. Say what pkexec said, not "password not given".
+    fake_pkexec(monkeypatch, 127, err="Error getting authority\n")
+
+    errors, backup = clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
+
+    assert errors == ["Error getting authority"]
+    assert backup is None

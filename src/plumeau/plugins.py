@@ -10,6 +10,7 @@ pyproject.toml, and any other installed package can add one the same way.
 See docs/plugins.md.
 """
 
+import subprocess
 from importlib.metadata import distribution, entry_points
 
 from plumeau import _
@@ -46,7 +47,13 @@ def scan(disabled: set[str]) -> list[Residue]:
         try:
             found = plugin.load()()
         except Exception as error:  # any failure of a plugin stops the scan
-            raise PluginError(f"{plugin.name}: {error}") from error
+            message = f"{plugin.name}: {error}"
+            # Add what the failed command said, e.g. "dpkg: database locked".
+            if isinstance(error, subprocess.CalledProcessError) and isinstance(
+                error.stderr, str
+            ):
+                message += "\n" + error.stderr.strip()
+            raise PluginError(message) from error
         if not isinstance(found, list) or not all(
             isinstance(r, Residue) and r.backend == plugin.name for r in found
         ):
