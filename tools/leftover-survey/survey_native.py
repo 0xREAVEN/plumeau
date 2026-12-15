@@ -20,12 +20,23 @@ import configparser
 import json
 import os
 import shlex
-import shutil
 import subprocess
 import sys
 from typing import Any
 
-from survey import HOME, LABEL, OUT, cell, human, new_roots, snapshot
+from survey import (
+    HOME,
+    LABEL,
+    OUT,
+    cell,
+    human,
+    in_parallel,
+    low_disk,
+    new_roots,
+    remove_volumes,
+    slot_volume,
+    snapshot,
+)
 
 IMAGE = "plumeau-survey-arch:latest"
 VOLUME = "plumeau-survey-pacman"  # downloaded packages, kept between runs
@@ -75,11 +86,12 @@ def cmd_run(args: argparse.Namespace) -> None:
         )
     RESULTS.mkdir(parents=True, exist_ok=True)
     here = os.path.dirname(os.path.abspath(__file__))
-    for package in args.packages:
-        print(f"== {package}", flush=True)
-        if shutil.disk_usage("/").free < 4 * 2**30:  # keep the host disk safe
-            print("   low disk space: emptying the package cache first")
-            docker("volume", "rm", VOLUME, capture_output=True)
+
+    def work(package: str, slot: int) -> str:
+        volume = slot_volume(VOLUME, slot)
+        if low_disk(args.jobs):
+            print(f"   {package}: low disk space, emptying the package cache first")
+            docker("volume", "rm", "-f", volume, capture_output=True)
         # Default Docker isolation; the container runs as root only for
         # pacman, the app itself runs as the ordinary user "tester".
         result = subprocess.run(
@@ -90,7 +102,7 @@ def cmd_run(args: argparse.Namespace) -> None:
                 "--label",
                 LABEL,
                 "-v",
-                f"{VOLUME}:/var/cache/pacman/pkg",
+                f"{volume}:/var/cache/pacman/pkg",
                 "-v",
                 f"{here}:/survey:ro",
                 IMAGE,
@@ -106,15 +118,16 @@ def cmd_run(args: argparse.Namespace) -> None:
             text=True,
         )
         if result.returncode != 0:
-            print("   FAILED:\n" + "\n".join(result.stderr.splitlines()[-10:]))
-            continue
+            return "   FAILED:\n" + "\n".join(result.stderr.splitlines()[-10:])
         (RESULTS / f"{package}.json").write_text(result.stdout)
         data = json.loads(result.stdout)
-        print(
+        return (
             f"   command: {data['command']}, still running: "
             f"{data['still_running_at_stop']}, leftovers: "
             f"{[item['path'] for item in data['leftovers']]}"
         )
+
+    in_parallel(args.packages, args.jobs, work)
 
 
 # ------------------------------------------- inside the container only ----
@@ -285,11 +298,8 @@ def cmd_report(args: argparse.Namespace) -> None:
 
 def cmd_cleanup(args: argparse.Namespace) -> None:
     """Leave Docker as it was before the survey (base image included)."""
-    for command in (
-        ["image", "rm", IMAGE, "archlinux:latest"],
-        ["volume", "rm", VOLUME],
-    ):
-        subprocess.run(["docker", *command], check=False)
+    subprocess.run(["docker", "image", "rm", IMAGE, "archlinux:latest"], check=False)
+    remove_volumes(VOLUME)
 
 
 def main() -> None:
@@ -298,6 +308,7 @@ def main() -> None:
     run = sub.add_parser("run")
     run.add_argument("packages", nargs="+")
     run.add_argument("--seconds", type=int, default=90)
+    run.add_argument("--jobs", type=int, default=1, help="apps run at the same time")
     inside = sub.add_parser("inside")  # used by `run`, inside the container
     inside.add_argument("package")
     inside.add_argument("--seconds", type=int, default=90)
