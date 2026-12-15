@@ -6,6 +6,7 @@ host keeps nothing. Standard library only.
 
     survey.py apps [--top N]   rank popular apps (pkgstats), match Flathub ids
     survey.py run ID [ID...]   install, launch, uninstall, compare (per app)
+                [--jobs N]     ... N apps at a time, each in its own container
     survey.py report           Markdown table from the results
     survey.py cleanup          remove the Docker image and the runtime cache
 
@@ -23,11 +24,14 @@ import argparse
 import configparser
 import json
 import os
+import queue
 import shutil
 import subprocess
 import sys
 import tarfile
 import urllib.request
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -191,23 +195,57 @@ def ensure_image() -> None:
             stderr=subprocess.DEVNULL,  # the classic builder's deprecation notice
             env={**os.environ, "DOCKER_BUILDKIT": "0"},
         )
-    docker("volume", "create", "--label", LABEL, VOLUME, stdout=subprocess.DEVNULL)
+
+
+def in_parallel(items: list[str], jobs: int, work: Callable[[str, int], str]) -> None:
+    """Call work(item, slot) for every item, `jobs` at a time.
+
+    Each call gets a free slot number, from 1 to `jobs`. A slot owns its own
+    Docker volume (see slot_volume), so two containers never write to the same
+    cache at once. Each app's report is printed in one piece when it is done.
+    """
+    slots: queue.Queue[int] = queue.Queue()
+    for slot in range(1, jobs + 1):
+        slots.put(slot)
+
+    def one(item: str) -> None:
+        slot = slots.get()
+        try:
+            report = work(item, slot)
+        finally:
+            slots.put(slot)
+        print(f"== {item}\n{report}", flush=True)
+
+    with ThreadPoolExecutor(jobs) as pool:
+        list(pool.map(one, items))  # list() re-raises an error from a worker
+
+
+def slot_volume(name: str, slot: int) -> str:
+    # Slot 1 keeps the plain name: the cache of earlier runs is reused.
+    return name if slot == 1 else f"{name}-{slot}"
+
+
+def low_disk(jobs: int) -> bool:
+    """Keep the host disk safe: about 4 GB per app running at the same time."""
+    return shutil.disk_usage("/").free < jobs * 4 * 2**30
 
 
 def cmd_run(args: argparse.Namespace) -> None:
     ensure_image()
     (OUT / "results").mkdir(exist_ok=True)
-    for app_id in args.ids:
-        print(f"== {app_id}", flush=True)
-        if shutil.disk_usage("/").free < 4 * 2**30:  # keep the host disk safe
-            print("   low disk space: removing cached runtimes first")
+
+    def work(app_id: str, slot: int) -> str:
+        volume = slot_volume(VOLUME, slot)
+        docker("volume", "create", "--label", LABEL, volume, stdout=subprocess.DEVNULL)
+        if low_disk(args.jobs):
+            print(f"   {app_id}: low disk space, removing cached runtimes first")
             docker(
                 "run",
                 "--rm",
                 "-u",
                 "tester",
                 "-v",
-                f"{VOLUME}:{FLATPAK_DIR}",
+                f"{volume}:{FLATPAK_DIR}",
                 IMAGE,
                 "flatpak",
                 "uninstall",
@@ -235,7 +273,7 @@ def cmd_run(args: argparse.Namespace) -> None:
                 "--security-opt",
                 "systempaths=unconfined",
                 "-v",
-                f"{VOLUME}:{FLATPAK_DIR}",
+                f"{volume}:{FLATPAK_DIR}",
                 "-v",
                 f"{Path(__file__).resolve()}:/survey.py:ro",
                 IMAGE,
@@ -252,14 +290,15 @@ def cmd_run(args: argparse.Namespace) -> None:
             text=True,
         )
         if result.returncode != 0:
-            print("   FAILED:\n" + "\n".join(result.stderr.splitlines()[-10:]))
-            continue
+            return "   FAILED:\n" + "\n".join(result.stderr.splitlines()[-10:])
         (OUT / "results" / f"{app_id}.json").write_text(result.stdout)
         data = json.loads(result.stdout)
-        print(
+        return (
             f"   still running at stop: {data['still_running_at_stop']}, "
             f"leftovers: {[item['path'] for item in data['leftovers']]}"
         )
+
+    in_parallel(args.ids, args.jobs, work)
 
 
 # ------------------------------------------- inside the container only ----
@@ -512,13 +551,22 @@ def cell(items: list[str]) -> str:
     return "<br>".join(items) or "none"
 
 
+def remove_volumes(name: str) -> None:
+    """Remove the volume `name` and the ones of the other slots (name-2...)."""
+    found = subprocess.run(
+        ["docker", "volume", "ls", "-q", "--filter", f"name={name}"],
+        check=False,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    if found:
+        subprocess.run(["docker", "volume", "rm", *found], check=False)
+
+
 def cmd_cleanup(args: argparse.Namespace) -> None:
     """Leave Docker as it was before the survey (base image included)."""
-    for command in (
-        ["image", "rm", IMAGE, "debian:trixie-slim"],
-        ["volume", "rm", VOLUME],
-    ):
-        subprocess.run(["docker", *command], check=False)
+    subprocess.run(["docker", "image", "rm", IMAGE, "debian:trixie-slim"], check=False)
+    remove_volumes(VOLUME)
 
 
 def main() -> None:
@@ -535,6 +583,7 @@ def main() -> None:
     run = sub.add_parser("run")
     run.add_argument("ids", nargs="+")
     run.add_argument("--seconds", type=int, default=90)
+    run.add_argument("--jobs", type=int, default=1, help="apps run at the same time")
     inside = sub.add_parser("inside")  # used by `run`, inside the container
     inside.add_argument("id")
     inside.add_argument("--seconds", type=int, default=90)

@@ -230,9 +230,10 @@ Everything runs in `docker run --rm` containers. The Flatpak survey runs as
 an ordinary user, never root, with three Docker options that let bubblewrap
 (Flatpak's sandbox) start; no `--privileged`. The package survey keeps Docker's
 default isolation: root inside the container only for pacman, the app runs as
-an ordinary user. Downloads are cached in two Docker volumes between runs;
-`survey.py cleanup` and `survey_native.py cleanup` remove the images, the
-base images and the volumes.
+an ordinary user. Downloads are cached in Docker volumes between runs, one per
+app running at the same time (`--jobs`), so two containers never write to the
+same cache; `survey.py cleanup` and `survey_native.py cleanup` remove the
+images, the base images and all these volumes.
 
 ## Running it again
 
@@ -241,6 +242,12 @@ Needs Docker and a few GB of free disk. From this folder:
     ./survey.py apps --top 30          # pick the apps (pkgstats + Flathub)
     ./survey.py run org.gimp.GIMP      # Flatpak, one or more Flathub ids
     ./survey_native.py run gimp        # Arch package, one or more names
+    ./survey.py run ID1 ID2 ID3 --jobs 3   # three apps at the same time
     ./survey.py report                 # Markdown tables from out/
     ./survey_native.py report
     ./survey.py cleanup && ./survey_native.py cleanup
+
+`--jobs N` runs N apps at once, each in its own container with its own cache
+volume. Count about 4 GB of free disk and 1 to 2 GB of memory per job; the
+first run of each slot downloads the runtimes again. Measured: 3 Arch packages
+in 49 s with `--jobs 3`, 2 min 13 s one after the other, same leftovers.
