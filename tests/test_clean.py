@@ -107,6 +107,8 @@ def fake_pkexec(
     monkeypatch: pytest.MonkeyPatch, code: int, out: str = "", err: str = ""
 ) -> list[list[str]]:
     monkeypatch.delenv("PLUMEAU_APPIMAGE", raising=False)  # tests may run in one
+    # As on a machine without the Debian package, whatever this one has.
+    monkeypatch.setattr(clean, "HELPER", Path("/nonexistent/plumeau-system"))
     commands = []
 
     def run(command: list[str], **_kwargs: Any) -> Any:
@@ -223,3 +225,18 @@ def test_pkexec_own_failure_is_reported_as_it_is(
 
     assert errors == ["Error getting authority"]
     assert backup is None
+
+
+def test_with_the_debian_package_root_runs_its_helper(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Even inside an AppImage: the helper can only be changed by root.
+    commands = fake_pkexec(monkeypatch, 0, "/var/backups/plumeau/a.tar.gz\n")
+    monkeypatch.setenv("PLUMEAU_APPIMAGE", "/home/a/Plumeau.AppImage")
+    helper = tmp_path / "plumeau-system"
+    helper.write_text("")
+    monkeypatch.setattr(clean, "HELPER", helper)
+
+    clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
+
+    assert commands[0] == ["pkexec", str(helper), "/etc/vlc/vlcrc"]

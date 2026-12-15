@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+# How to build the Debian package. "dh" does all the standard steps, and
+# pybuild is its helper for Python projects that have a pyproject.toml.
+export PYBUILD_NAME = plumeau
+# The tests run in the CI, with tools this build does not install.
+export PYBUILD_DISABLE = test
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild

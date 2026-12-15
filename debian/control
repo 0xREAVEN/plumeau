@@ -1,0 +1,35 @@
+Source: plumeau
+Section: admin
+Priority: optional
+Maintainer: 0xREAVEN <47436223+0xREAVEN@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ dh-python,
+ pybuild-plugin-pyproject,
+ python3-all,
+ python3-setuptools,
+Standards-Version: 4.7.2
+Homepage: https://github.com/0xREAVEN/plumeau
+Rules-Requires-Root: no
+
+Package: plumeau
+Architecture: all
+Depends:
+ pkexec,
+ ${misc:Depends},
+ ${python3:Depends},
+Recommends:
+ gir1.2-adw-1,
+ gir1.2-gtk-4.0,
+ python3-gi,
+Description: find and explain files left behind by uninstalled software
+ plumeau scans the system for leftovers of software that is already
+ uninstalled: configuration files of removed Debian packages and data of
+ uninstalled Flatpak apps. It tells what each one was for and how sure it
+ is, and removes only what the user selects.
+ .
+ Files of the home folder go to the trash. System files are saved in an
+ archive in /var/backups/plumeau before they are deleted.
+ .
+ The window (plumeau-gtk) needs the recommended GTK 4 packages; the
+ command line (plumeau) works without them.

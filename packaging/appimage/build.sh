@@ -17,6 +17,14 @@ OUT="${OUT:-dist}"
 APPDIR="$(mktemp -d)/AppDir"
 HERE="$(dirname "$(readlink -f "$0")")"
 
+# Download a file and stop if it is not exactly the one we expect: each
+# tool is pinned to a version, and its SHA-256 checksum proves that the
+# file was not replaced. To update a tool, change its version and checksum.
+fetch() { # fetch <url> <sha256> <destination>
+    curl -fsSL -o "$3" "$1"
+    echo "$2  $3" | sha256sum --check --quiet
+}
+
 apt-get update -qq
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
     ca-certificates curl file patchelf python3 python3-gi python3-pip \
@@ -58,8 +66,8 @@ mkdir -p "$APPDIR/usr/share/icons"
 cp -a /usr/share/icons/Adwaita /usr/share/icons/hicolor "$APPDIR/usr/share/icons/"
 
 # Every shared library these need, except the excluded ones.
-curl -fsSL -o /tmp/excludelist \
-    https://raw.githubusercontent.com/AppImageCommunity/pkg2appimage/master/excludelist
+fetch https://raw.githubusercontent.com/AppImageCommunity/pkg2appimage/15a64c20dc23a0154622ba25829364323903b6b5/excludelist \
+    50db0f894f34b169c47a5cbc0c17dbab61e9edebca5bc8269a1e6ac1bf4bdad9 /tmp/excludelist
 excluded() {
     # Python needs expat, which a minimal system may lack: always ship it.
     [ "$1" != libexpat.so.1 ] &&
@@ -82,21 +90,21 @@ done
 
 # Desktop entry, icon, and the start script.
 cp "$HERE/AppRun" "$APPDIR/AppRun"
-cp "$HERE/io.github._0xREAVEN.Plumeau.desktop" "$APPDIR/"
-cp "$HERE/io.github._0xREAVEN.Plumeau.svg" "$APPDIR/"
+cp "$HERE/../io.github._0xREAVEN.Plumeau.desktop" "$APPDIR/"
+cp "$HERE/../io.github._0xREAVEN.Plumeau.svg" "$APPDIR/"
 # The icon file managers show for the AppImage itself must be a PNG.
-rsvg-convert -w 256 -h 256 -o "$APPDIR/.DirIcon" "$HERE/io.github._0xREAVEN.Plumeau.svg"
+rsvg-convert -w 256 -h 256 -o "$APPDIR/.DirIcon" "$HERE/../io.github._0xREAVEN.Plumeau.svg"
 mkdir -p "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/scalable/apps"
-cp "$HERE/io.github._0xREAVEN.Plumeau.desktop" "$APPDIR/usr/share/applications/"
-cp "$HERE/io.github._0xREAVEN.Plumeau.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/"
+cp "$HERE/../io.github._0xREAVEN.Plumeau.desktop" "$APPDIR/usr/share/applications/"
+cp "$HERE/../io.github._0xREAVEN.Plumeau.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/"
 
 # appimagetool turns the folder into one compressed, runnable file.
 # The runtime is the small program at the start of the file that mounts
 # the rest and starts AppRun.
-curl -fsSL -o /tmp/appimagetool \
-    "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage"
-curl -fsSL -o /tmp/runtime \
-    "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$ARCH"
+fetch "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage" \
+    ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 /tmp/appimagetool
+fetch "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$ARCH" \
+    2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d /tmp/runtime
 chmod +x /tmp/appimagetool
 mkdir -p "$OUT"
 /tmp/appimagetool --appimage-extract-and-run --no-appstream \
