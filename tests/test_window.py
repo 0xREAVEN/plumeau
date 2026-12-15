@@ -1,6 +1,8 @@
 import os
+from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -33,10 +35,16 @@ def residue(path: str, confidence: Confidence, caution: Caution) -> Residue:
 @pytest.fixture
 def win() -> window.Window:
     # Imported here, after plumeau.window has chosen GTK 4 and Adw 1.
-    from gi.repository import Adw
+    from gi.repository import Adw, Gio
 
-    Adw.init()
-    return window.Window(Adw.Application(application_id=window.APP_ID))
+    # NON_UNIQUE: do not look for another running plumeau, which would
+    # need the session bus. register() starts the application without
+    # entering its main loop.
+    app = Adw.Application(
+        application_id=window.APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE
+    )
+    app.register(None)
+    return window.Window(app)
 
 
 def test_results_follow_the_preselection_rule(win: window.Window) -> None:
@@ -70,3 +78,25 @@ def test_no_leftovers_and_errors_have_their_own_page(win: window.Window) -> None
     win.show_error(plugins.PluginError("deb: database locked"))
     assert win.stack.get_visible_child_name() == "error"
     assert win.error_page.get_description() == "deb: database locked"
+
+
+def test_names_are_shown_as_they_are_not_as_markup(win: window.Window) -> None:
+    # "&" and "<" have a meaning in GTK markup: unescaped, the title of
+    # the group would be empty.
+    odd = residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)
+    odd = Residue(**{**vars(odd), "origin": "R&D <tools>"})
+
+    win.show_results([odd])
+
+    page = win.stack.get_child_by_name("results")
+    titles = [w.get_title() for w in inside(page) if hasattr(w, "get_title")]
+    assert "R&D <tools>" in titles
+
+
+def inside(widget: Any) -> Iterator[Any]:
+    """Yield the widget and every widget it holds."""
+    yield widget
+    child = widget.get_first_child()
+    while child is not None:
+        yield from inside(child)
+        child = child.get_next_sibling()

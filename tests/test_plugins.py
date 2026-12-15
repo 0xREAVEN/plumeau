@@ -1,3 +1,4 @@
+import subprocess
 from datetime import date
 from pathlib import Path
 
@@ -132,4 +133,29 @@ def test_plugin_must_return_its_own_residues(
     monkeypatch.setattr(deb, "scan", lambda: result)
 
     with pytest.raises(plugins.PluginError, match="deb did not return its own"):
+        plugins.scan(disabled={"flatpak"})
+
+
+def test_error_of_a_failed_command_holds_what_it_said(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail() -> list[Residue]:
+        raise subprocess.CalledProcessError(2, ["dpkg-query"], stderr="db locked\n")
+
+    monkeypatch.setattr(deb, "scan", fail)
+
+    with pytest.raises(plugins.PluginError, match="deb: .*\ndb locked$"):
+        plugins.scan(disabled={"flatpak"})
+
+
+def test_failed_command_that_kept_no_output_is_still_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A plugin may run a command without capturing its output.
+    def fail() -> list[Residue]:
+        raise subprocess.CalledProcessError(2, ["rpm"])
+
+    monkeypatch.setattr(deb, "scan", fail)
+
+    with pytest.raises(plugins.PluginError, match="deb: Command"):
         plugins.scan(disabled={"flatpak"})

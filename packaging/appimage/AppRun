@@ -9,6 +9,8 @@ HERE="$(dirname "$(readlink -f "$0")")"
 # sitecustomize.py removes LD_LIBRARY_PATH again once Python has started,
 # so that dpkg-query, flatpak and pkexec run with the system's libraries.
 export LD_LIBRARY_PATH="$HERE/usr/lib"
+# Tells "plumeau clean" which file root must start (see clean.py).
+export PLUMEAU_APPIMAGE="${APPIMAGE:-}"
 export GI_TYPELIB_PATH="$HERE/usr/lib/girepository-1.0"
 export GSETTINGS_SCHEMA_DIR="$HERE/usr/share/glib-2.0/schemas"
 export GIO_MODULE_DIR="$HERE/usr/lib/gio/modules"
@@ -22,7 +24,7 @@ export GDK_PIXBUF_MODULE_FILE="$CACHE"
 
 PYTHON="$HERE/usr/bin/python3"
 case "$1" in
-    --system) shift; set -- -m plumeau.system "$@" ;;
+    --system) shift; set -- -I -m plumeau.system "$@" ;;
     scan | clean | -h | --help) set -- -c 'import sys; from plumeau.cli import main; sys.exit(main())' "$@" ;;
     *) set -- -c 'import sys; from plumeau.gui import main; sys.exit(main())' "$@" ;;
 esac

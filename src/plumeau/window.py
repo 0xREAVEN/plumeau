@@ -7,7 +7,6 @@ GTK widgets are built by plain functions rather than subclasses, which
 keeps the code short and lets mypy check it without GTK's type stubs.
 """
 
-import subprocess
 import threading
 from itertools import groupby
 from pathlib import Path
@@ -186,11 +185,7 @@ class Window:
         GLib.idle_add(self.show_results, residues)
 
     def show_error(self, error: Exception) -> bool:
-        message = str(error)
-        if isinstance(error.__cause__, subprocess.CalledProcessError):
-            # What the failed command said, e.g. "dpkg: database locked".
-            message += "\n" + error.__cause__.stderr.strip()
-        self.error_page.set_description(GLib.markup_escape_text(message))
+        self.error_page.set_description(GLib.markup_escape_text(str(error)))
         self.stack.set_visible_child_name("error")
         self.scan_finished()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
@@ -212,8 +207,9 @@ class Window:
         for origin, group in groupby(residues, key=lambda r: r.origin):
             # Safety rule 4: say when the origin is unknown, never guess.
             items = list(group)
+            # The title of a group is read as markup: escape "&" and "<".
             box = Adw.PreferencesGroup(
-                title=origin or _("Unknown origin"),
+                title=GLib.markup_escape_text(origin or _("Unknown origin")),
                 header_suffix=self.size_label(items),
             )
             for residue in items:
@@ -349,7 +345,12 @@ class Window:
         self.stack.set_visible_child_name("removing")
 
         def work() -> None:
-            errors, backup = clean(selected)
+            # Any failure is shown, so that the window never stays on
+            # "Removing…" for ever.
+            try:
+                errors, backup = clean(selected)
+            except Exception as error:  # noqa: BLE001
+                errors, backup = [str(error)], None
             GLib.idle_add(self.removed, errors, backup)
 
         threading.Thread(target=work, daemon=True).start()
@@ -365,7 +366,9 @@ class Window:
             self.toasts.add_toast(Adw.Toast(title=_("Done.")))
         if backup is not None:
             message = _("Backup of the system files: {path}").format(path=backup)
-            self.toasts.add_toast(Adw.Toast(title=message, timeout=0))
+            self.toasts.add_toast(
+                Adw.Toast(title=GLib.markup_escape_text(message), timeout=0)
+            )
         self.scan()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 

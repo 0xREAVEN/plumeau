@@ -36,3 +36,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - System files are removed after a new scan as root that runs only plumeau's
   own plugins: third-party plugin code never runs as root. Python runs in
   isolated mode (`-I`) there.
+- Root only deletes single files, never a folder and its content.
+- `plumeau clean` no longer trusts the `APPIMAGE` variable, which another
+  AppImage (e.g. a terminal) may have set: root could have started that file.
+- A trash created by plumeau can only be read by its user.
+
+### Fixed
+
+- Flatpak: only folders named like an app ID are reported, and nothing is
+  reported inside a container (Distrobox, Toolbox, Docker), where the apps
+  of the real system cannot be listed.
+- Deb: configuration files with a space in their path are read whole.
+- The window shows names holding `&` or `<` as they are, and no longer
+  stays on "Removing…" if the removal fails unexpectedly.
+- A failed plugin command that captured no output no longer crashes the
+  error report. A failure of pkexec itself is shown as it is.
+- `plumeau clean`: no answer or Ctrl+C at the prompt means no.
