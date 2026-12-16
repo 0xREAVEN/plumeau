@@ -201,14 +201,12 @@ for later plugins.
 - The 906 listed paths can explain an unknown folder ("the Arch wiki
   associates `~/.foo` with Foo"), as `uncertain`, never pre-selected.
 - The exclusion list grows: `~/.pki`, and the confidential files above.
-- **Open question for the maintainer**: on Debian, plumeau removes an `rc`
-  package's conffiles one by one. The package's own `postrm` (what
-  `dpkg --purge` runs) also removes its logs, data, generated
-  configuration and secrets, which plumeau leaves behind today. Either
-  plumeau shows these too (but dpkg does not list them, so their origin
-  comes from the package's scripts, not from a database), or the root
-  helper runs `dpkg --purge` after its backup, which follows Debian's own
-  rules (databases are kept unless the user says otherwise).
+- **Decided by the maintainer (2026-12-16)**: on Debian, plumeau keeps
+  removing an `rc` package's conffiles one by one, and does not run
+  `dpkg --purge`, whose `postrm` would delete files the user never saw.
+  The logs, data, generated configuration and secrets a package leaves
+  outside its conffiles will be shown in phase 3, with the app
+  definitions, as `uncertain` and never pre-selected.
 
 ## Limits
 
