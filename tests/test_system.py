@@ -121,10 +121,66 @@ def test_root_never_deletes_a_folder(tmp_path: Path) -> None:
     folder.mkdir(parents=True)
     (folder / "vlcrc").write_text("x")
 
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="not a file"):
         system.backup_and_remove([folder], tmp_path / "backups")
 
     assert (folder / "vlcrc").exists()
+    assert not (tmp_path / "backups").exists()
+
+
+def test_refuses_a_file_in_a_folder_others_can_change(tmp_path: Path) -> None:
+    # Anyone could replace "shared/vlc" by a link to another place between
+    # the scan and the deletion: root must touch nothing there.
+    shared = tmp_path / "shared"
+    (shared / "vlc").mkdir(parents=True)
+    conf = shared / "vlc" / "vlcrc"
+    conf.write_text("x")
+    shared.chmod(0o777)
+
+    with pytest.raises(OSError, match="another user can change"):
+        system.backup_and_remove([conf], tmp_path / "backups")
+
+    assert conf.exists()
+    assert not (tmp_path / "backups").exists()
+
+
+def test_accepts_a_shared_folder_with_the_sticky_bit(tmp_path: Path) -> None:
+    # Like /tmp: writable by all, but nobody may rename what is not theirs.
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    conf = shared / "vlcrc"
+    conf.write_text("x")
+    shared.chmod(0o1777)
+
+    system.backup_and_remove([conf], tmp_path / "backups")
+
+    assert not conf.exists()
+
+
+def test_refuses_a_path_through_a_link(tmp_path: Path) -> None:
+    real = tmp_path / "real"
+    real.mkdir()
+    (real / "vlcrc").write_text("x")
+    (tmp_path / "etc").symlink_to(real)
+
+    with pytest.raises(OSError, match="another user can change"):
+        system.backup_and_remove([tmp_path / "etc" / "vlcrc"], tmp_path / "backups")
+
+    assert (real / "vlcrc").exists()
+
+
+def test_existing_backup_folder_is_closed_again(tmp_path: Path) -> None:
+    # Safety rule 7: the archives may hold secrets, even if someone made
+    # the folder readable by all.
+    backups = tmp_path / "backups"
+    backups.mkdir(mode=0o755)
+    backups.chmod(0o755)
+    conf = tmp_path / "vlcrc"
+    conf.write_text("secret")
+
+    system.backup_and_remove([conf], backups)
+
+    assert backups.stat().st_mode & 0o777 == 0o700
 
 
 def test_failed_scan_as_root_removes_nothing(

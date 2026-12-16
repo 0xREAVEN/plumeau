@@ -38,6 +38,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clear password dialog.
 - The tools that build the AppImage are pinned to a version and checked by
   SHA-256.
+- The `.deb` and the AppImage are downloaded with a `SHA256SUMS` file to
+  check them.
+- README: screenshots, use over SSH and on servers, what plumeau does not
+  do (and which tool does), what it leaves behind and how to remove it,
+  which systems the AppImage needs.
 
 ### Security
 
@@ -48,6 +53,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `plumeau clean` no longer trusts the `APPIMAGE` variable, which another
   AppImage (e.g. a terminal) may have set: root could have started that file.
 - A trash created by plumeau can only be read by its user.
+- As root, plumeau refuses a path that is not a file, or that lies in a
+  folder another account could change or that is a link: such a folder
+  could be swapped for a link to another place between the scan and the
+  deletion.
+- The backup folder `/var/backups/plumeau` is set back to root-only on
+  every removal, even if it already existed with wider rights.
+- `SECURITY.md`: how to report a vulnerability, what plumeau protects and
+  its known limits.
 
 ### Fixed
 
@@ -70,3 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--force-confmiss`. The window keeps these lines in a dialog.
 - An item on another disk than the trash is left in place with a clear
   message, instead of "Invalid cross-device link".
+- After moving items to the trash, plumeau says that they still take disk
+  space until the trash is emptied.
+- The AppImage removes its temporary file even when it is stopped with
+  Ctrl+C or killed.

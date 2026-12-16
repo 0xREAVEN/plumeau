@@ -55,6 +55,8 @@ the Debian package.
   and their specification. Not read by the code yet.
 - `debian/`, `packaging/`: the Debian package (root helper in
   `/usr/libexec`, polkit action) and the AppImage.
+- `SECURITY.md`: how to report a vulnerability, threat model, known
+  limits. Keep it in sync with `system.py` and `clean.py`.
 - `docs/plugins.md`: the public plugin contract. Keep it in sync with
   `plugins.py` and `model.py`.
 - `po/fr.po` + `src/plumeau/locale/fr/LC_MESSAGES/plumeau.mo`: French

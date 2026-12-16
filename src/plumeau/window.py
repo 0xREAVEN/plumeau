@@ -360,7 +360,7 @@ class Window:
     ) -> bool:
         # The backup, how to restore it, how to reinstall: worth keeping on
         # screen until the user closes it, unlike a toast.
-        lines = errors + (notes(selected, backup) if backup is not None else [])
+        lines = errors + notes(selected, backup)
         if lines:
             heading = _("Some leftovers were not removed") if errors else _("Done.")
             dialog = Adw.AlertDialog(heading=heading, body="\n\n".join(lines))
