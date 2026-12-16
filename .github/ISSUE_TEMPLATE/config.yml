@@ -1,0 +1,7 @@
+# What GitHub shows when someone clicks "New issue". A security problem
+# must not be reported in public: point to the private form instead.
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/0xREAVEN/plumeau/security/advisories/new
+    about: Report it privately, never in a public issue (see SECURITY.md).

@@ -5,6 +5,8 @@ and "plumeau clean") follows the same rules, and so that the
 tests can check them without a screen.
 """
 
+from pathlib import Path
+
 from plumeau import _, plugins
 from plumeau.model import Caution, Confidence, Residue
 
@@ -39,3 +41,39 @@ def human_size(size: float) -> str:
             return f"{size} B" if unit == "B" else f"{size:.1f} {unit}"
         size /= 1000
     return f"{size:.1f} GB"
+
+
+def shown_path(path: Path) -> str:
+    """Return a path as it is shown to the user, e.g. "~/.var/app/org.vlc".
+
+    The home folder becomes "~": shorter, and a list pasted in a bug
+    report no longer gives away the user name.
+
+    A file name may hold any byte but "/" and the null byte, including a
+    line break or invisible characters. Shown as they are, those could make
+    one path look like two, or like another (safety rule 2: the user must
+    see the real path). So they are written as escape codes, the way Python
+    writes them: a line break becomes \\n, a byte that is not valid UTF-8
+    becomes \\xff, and a backslash is doubled so that it is never mistaken
+    for the start of a code.
+    """
+    text = str(path)
+    home = str(Path.home())
+    if text == home or text.startswith(home + "/"):
+        text = "~" + text[len(home) :]
+    return "".join(_escape(char) for char in text)
+
+
+def _escape(char: str) -> str:
+    """Return one character of a path in a form that cannot mislead."""
+    # Python reads a byte that is not valid UTF-8 as one of these 128
+    # "surrogate" characters (U+DC80 to U+DCFF), to keep the byte intact.
+    if "\udc80" <= char <= "\udcff":
+        return f"\\x{ord(char) - 0xDC00:02x}"
+    if char == "\\":
+        return "\\\\"
+    # isprintable() is False for line breaks, tabs, terminal codes and
+    # invisible characters such as the one that writes text right to left.
+    if not char.isprintable():
+        return char.encode("unicode_escape").decode("ascii")
+    return char

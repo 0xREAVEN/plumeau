@@ -116,6 +116,23 @@ chmod +x Plumeau-x86_64.AppImage
 
 To build it yourself: `docker run --rm -v "$PWD:/src" -w /src debian:13 packaging/appimage/build.sh`.
 
+Updates: the AppImage knows where it comes from. Once plumeau has GitHub
+releases, an AppImage manager such as
+[Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) or
+[AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate)
+finds the latest release and downloads only what changed. plumeau itself
+never connects to the internet.
+
+### Why there is no Flatpak
+
+A Flatpak app runs in a sandbox: it does not see the system's package
+database (dpkg, rpm), nor the data of other Flatpak apps, nor can it ask
+for the administrator password. A Flatpak plumeau would need a permission
+that lets it run any command outside its sandbox, which removes the point
+of the sandbox. Flathub also does not accept system utilities meant to
+work on the host. So plumeau comes as a Debian package, an AppImage and
+with pipx, which all see the real system.
+
 ### With pipx
 
 To follow the code as it changes, install it from the `dev` branch with
@@ -253,6 +270,12 @@ msgfmt -o src/plumeau/locale/fr/LC_MESSAGES/plumeau.mo po/fr.po
 
 The tests fail if a message is not translated or if the compiled `.mo`
 file is out of date.
+
+## Contributing
+
+Bug reports, app definitions and code are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md). Before pasting plumeau's output in an
+issue, read it: it lists software you installed in the past.
 
 ## Security
 

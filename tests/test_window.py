@@ -100,3 +100,38 @@ def inside(widget: Any) -> Iterator[Any]:
     while child is not None:
         yield from inside(child)
         child = child.get_next_sibling()
+
+
+def test_cancelled_scan_drops_its_result(win: window.Window) -> None:
+    # A big or slow home folder: the user cancels, then the old scan ends.
+    win.scan_number = 1
+    win.cancel_scan()
+    assert win.stack.get_visible_child_name() == "start"
+
+    win.scan_ended(
+        1, win.show_results, [residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)]
+    )
+
+    assert win.stack.get_visible_child_name() == "start"
+    assert win.checks == []
+
+
+def test_scan_that_was_not_cancelled_is_shown(win: window.Window) -> None:
+    win.scan_number = 1
+
+    win.scan_ended(
+        1, win.show_results, [residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)]
+    )
+
+    assert win.stack.get_visible_child_name() == "results"
+
+
+def test_odd_file_names_are_shown_escaped(win: window.Window) -> None:
+    # Safety rule 2: a line break in a name must not show a second path.
+    odd = residue("/etc/a\n/etc/passwd", Confidence.CERTAIN, Caution.NORMAL)
+
+    win.show_results([odd])
+
+    page = win.stack.get_child_by_name("results")
+    subtitles = [w.get_subtitle() for w in inside(page) if hasattr(w, "get_subtitle")]
+    assert "/etc/a\\n/etc/passwd\nvlc was removed" in subtitles

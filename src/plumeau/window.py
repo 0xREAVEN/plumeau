@@ -23,7 +23,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from plumeau import _, plugins
 from plumeau.clean import clean, notes
 from plumeau.model import Caution, Confidence, Residue
-from plumeau.selection import human_size, preselected, summary
+from plumeau.selection import human_size, preselected, shown_path, summary
 
 # Unique name of the application on the desktop. A part may not start with
 # a digit, hence the "_" before 0xREAVEN (the Flathub convention).
@@ -75,6 +75,10 @@ class Window:
     def __init__(self, app: Any) -> None:
         # Each checked item, with the check box that selects it.
         self.checks: list[tuple[Residue, Any]] = []
+        # Number of the current scan. Cancel adds one: the scan that was
+        # running then finds out, when it ends, that its result is no
+        # longer wanted.
+        self.scan_number = 0
 
         self.window = Adw.ApplicationWindow(
             application=app, title="Plumeau", default_width=860, default_height=720
@@ -163,6 +167,12 @@ class Window:
             title=_("Scanning…"), description=_("Nothing is changed.")
         )
         page.set_paintable(Adw.SpinnerPaintable(widget=page))
+        # Measuring a big home folder, or one on a slow or network disk,
+        # can take minutes: let the user give up.
+        cancel = Gtk.Button(label=_("Cancel"), halign=Gtk.Align.CENTER)
+        cancel.add_css_class("pill")
+        cancel.connect("clicked", lambda _button: self.cancel_scan())
+        page.set_child(cancel)
         return page
 
     def scan(self) -> None:
@@ -170,9 +180,12 @@ class Window:
         self.scan_action.set_enabled(False)
         self.action_bar.set_revealed(False)
         self.stack.set_visible_child_name("scanning")
-        threading.Thread(target=self.scan_in_background, daemon=True).start()
+        self.scan_number += 1
+        threading.Thread(
+            target=self.scan_in_background, args=(self.scan_number,), daemon=True
+        ).start()
 
-    def scan_in_background(self) -> None:
+    def scan_in_background(self, number: int) -> None:
         # This runs outside GTK's thread: widgets may only be touched from
         # GTK's thread, so we hand the result over with GLib.idle_add.
         # Any failure is shown as an error, so that a partial list never
@@ -180,9 +193,28 @@ class Window:
         try:
             residues = plugins.scan(set())
         except Exception as error:  # noqa: BLE001
-            GLib.idle_add(self.show_error, error)
+            GLib.idle_add(self.scan_ended, number, self.show_error, error)
             return
-        GLib.idle_add(self.show_results, residues)
+        GLib.idle_add(self.scan_ended, number, self.show_results, residues)
+
+    def scan_ended(self, number: int, show: Any, result: Any) -> bool:
+        """Show the result of a scan, unless it was cancelled meanwhile."""
+        if number == self.scan_number:
+            show(result)
+        return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+
+    def cancel_scan(self) -> None:
+        """Go back to the start page and forget the running scan.
+
+        Python cannot stop a thread from outside: the scan goes on reading
+        in the background until it ends, then its result is dropped. It
+        only reads, so stopping it late changes nothing on the disk.
+        """
+        self.scan_number += 1
+        self.checks = []
+        self.stack.set_visible_child_name("start")
+        self.rescan_button.set_visible(False)
+        self.scan_action.set_enabled(True)
 
     def show_error(self, error: Exception) -> bool:
         self.error_page.set_description(GLib.markup_escape_text(str(error)))
@@ -250,7 +282,7 @@ class Window:
         # Safety rule 2: path, size, origin (the group) and reason, all shown.
         row = Adw.ActionRow(
             title=residue.description,
-            subtitle=f"{residue.path}\n{residue.reason}",
+            subtitle=f"{shown_path(residue.path)}\n{residue.reason}",
             use_markup=False,  # paths are shown as they are, never as markup
             subtitle_lines=0,  # 0: show every line
         )

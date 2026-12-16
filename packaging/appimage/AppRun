@@ -30,7 +30,7 @@ export GDK_PIXBUF_MODULE_FILE="$CACHE"
 PYTHON="$HERE/usr/bin/python3"
 case "$1" in
     --system) shift; set -- -I -m plumeau.system "$@" ;;
-    scan | clean | -h | --help) set -- -c 'import sys; from plumeau.cli import main; sys.exit(main())' "$@" ;;
+    scan | clean | -h | --help | --version) set -- -c 'import sys; from plumeau.cli import main; sys.exit(main())' "$@" ;;
     *) set -- -c 'import sys; from plumeau.gui import main; sys.exit(main())' "$@" ;;
 esac
 status=0

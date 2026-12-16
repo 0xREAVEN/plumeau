@@ -24,4 +24,5 @@ jobs:
           name: Plumeau-x86_64.AppImage
           path: |
             dist/Plumeau-x86_64.AppImage
+            dist/Plumeau-x86_64.AppImage.zsync
             dist/SHA256SUMS

@@ -107,6 +107,14 @@ fetch "https://github.com/AppImage/type2-runtime/releases/download/20251108/runt
     2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d /tmp/runtime
 chmod +x /tmp/appimagetool
 mkdir -p "$OUT"
-/tmp/appimagetool --appimage-extract-and-run --no-appstream \
-    --runtime-file /tmp/runtime "$APPDIR" "$OUT/Plumeau-$ARCH.AppImage"
+# Update information, written inside the AppImage: where to look for a
+# newer one. Tools such as AppImageUpdate or Gear Lever read it, compare
+# with the latest GitHub release, and download only the parts that
+# changed, thanks to the .zsync file that appimagetool writes next to the
+# AppImage. Both files must be attached to each release.
+UPDATE="gh-releases-zsync|0xREAVEN|plumeau|latest|Plumeau-*$ARCH.AppImage.zsync"
+(cd "$OUT" && /tmp/appimagetool --appimage-extract-and-run --no-appstream \
+    --updateinformation "$UPDATE" \
+    --runtime-file /tmp/runtime "$APPDIR" "Plumeau-$ARCH.AppImage")
+[ -f "$OUT/Plumeau-$ARCH.AppImage.zsync" ] || { echo "no .zsync file" >&2; exit 1; }
 echo "Built $OUT/Plumeau-$ARCH.AppImage"

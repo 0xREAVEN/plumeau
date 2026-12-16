@@ -43,6 +43,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README: screenshots, use over SSH and on servers, what plumeau does not
   do (and which tool does), what it leaves behind and how to remove it,
   which systems the AppImage needs.
+- `plumeau --version`, and a Cancel button while the window scans (a big
+  home folder or a slow disk can take minutes). Ctrl+C stops
+  `plumeau scan` quietly.
+- The AppImage carries its update information and comes with a `.zsync`
+  file: AppImage managers (Gear Lever, AppImageUpdate) can update it from
+  the GitHub releases.
+- Issue forms for bug reports and app leftovers, `CONTRIBUTING.md` (how to
+  propose and update app definitions, how to release), and why there is
+  no Flatpak of plumeau in the README.
 
 ### Security
 
@@ -63,6 +72,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its known limits.
 
 ### Fixed
+
+- File names holding a line break, invisible characters or bytes that are
+  not valid UTF-8 are shown escaped (`\n`, `\xff`) in the list, the
+  window and the summary, so that one path can never look like two or like
+  another. They no longer stop the deb scan, and the JSON stays valid
+  UTF-8 (such bytes are written `\udcff`).
+- The home folder is shown as `~`, so a list pasted in a bug report no
+  longer gives away the user name. `plumeau clean` accepts paths written
+  that way. The JSON keeps full paths for scripts.
+- If `dpkg-query` or `flatpak list` print something plumeau does not
+  expect (e.g. a future version), the scan stops with an error instead of
+  misreading it. Their output does not depend on the language.
 
 - Flatpak: only folders named like an app ID are reported, and nothing is
   reported inside a container (Distrobox, Toolbox, Docker), where the apps

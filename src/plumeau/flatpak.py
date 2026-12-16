@@ -40,9 +40,20 @@ def installed_apps() -> set[str] | None:
         ["flatpak", "list", "--app", "--columns=application"],
         capture_output=True,
         text=True,
+        errors="replace",  # an odd byte must not crash: the check below stops
         check=True,
     )
-    return set(result.stdout.split())
+    # The column "application" is never translated and holds only app IDs.
+    # Anything else, e.g. a header or a message from a future Flatpak,
+    # means we misread the list: stop rather than report installed apps
+    # as uninstalled (safety rule 4).
+    apps = set(result.stdout.split())
+    for app in apps:
+        if not APP_ID.fullmatch(app):
+            raise ValueError(
+                _("unexpected output of flatpak list: {line}").format(line=app)
+            )
+    return apps
 
 
 def scan() -> list[Residue]:
