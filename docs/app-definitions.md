@@ -160,6 +160,21 @@ Every definition goes through the same checks when it is read, wherever
 it comes from: one that breaks a rule stops the scan with an error naming
 the file, rather than giving an incomplete list.
 
+## Where the paths come from
+
+Each path in a definition must have been seen on a real installation (the
+[leftover survey](../tools/leftover-survey/FINDINGS.md), or your own
+computer), not only read in a list. Lists written by others, such as the
+Arch wiki page "XDG Base Directory" or xdg-ninja, are good for knowing
+**where to look**, but they can be out of date, and their text has its own license:
+
+- The Arch wiki is under the GNU Free Documentation License, which cannot
+  be mixed with plumeau's GPL. Never copy its tables into this folder,
+  even rewritten by a script. Reading it to know what to check is fine.
+- xdg-ninja is under the MIT license, which can be mixed with the GPL. If
+  data is ever taken from it in bulk, keep its copyright notice: add it to
+  `debian/copyright` and name it in the commit.
+
 ## Checks
 
 `tests/test_app_definitions.py` runs in the CI on every definition

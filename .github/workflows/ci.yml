@@ -47,7 +47,11 @@ jobs:
       - run: apt-get install -y ../plumeau_*.deb
       - run: tests/integration.sh /usr/bin/plumeau /usr/libexec/plumeau-system
       - run: mkdir dist && cp ../plumeau_*.deb dist/
+      # SHA256SUMS lets anyone check the download: sha256sum -c SHA256SUMS
+      - run: cd dist && sha256sum plumeau_*.deb > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: plumeau-deb
-          path: dist/*.deb
+          path: |
+            dist/*.deb
+            dist/SHA256SUMS

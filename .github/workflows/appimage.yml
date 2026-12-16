@@ -17,7 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: packaging/appimage/build.sh
+      # SHA256SUMS lets anyone check the download: sha256sum -c SHA256SUMS
+      - run: cd dist && sha256sum Plumeau-x86_64.AppImage > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: Plumeau-x86_64.AppImage
-          path: dist/Plumeau-x86_64.AppImage
+          path: |
+            dist/Plumeau-x86_64.AppImage
+            dist/SHA256SUMS

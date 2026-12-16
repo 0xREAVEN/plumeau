@@ -75,17 +75,28 @@ def trash(path: Path) -> None:
         raise
 
 
-def notes(selected: list[Residue], backup: Path) -> list[str]:
-    """Return what to tell once system files were backed up, then deleted."""
-    lines = [
-        _("Backup of the system files: {path}").format(path=backup),
-        # tar saved the paths without their leading "/" (etc/vlc/vlcrc):
-        # extracting from "/" puts each file back where it was.
-        _("To put them back: sudo tar -xzf {path} -C /").format(path=backup),
-    ]
-    hint = deb.reinstall_hint([r for r in selected if r.needs_root])
-    if hint:
-        lines.append(hint)
+def notes(selected: list[Residue], backup: Path | None) -> list[str]:
+    """Return what to tell the user once the selection was removed.
+
+    backup is the archive of the system files, or None if there was none.
+    """
+    lines = []
+    if any(not r.needs_root for r in selected):
+        # A file in the trash still takes its space on the disk: say so,
+        # rather than let the user believe the space is already free.
+        lines.append(
+            _("Items moved to the trash still take disk space until you empty it.")
+        )
+    if backup is not None:
+        lines += [
+            _("Backup of the system files: {path}").format(path=backup),
+            # tar saved the paths without their leading "/" (etc/vlc/vlcrc):
+            # extracting from "/" puts each file back where it was.
+            _("To put them back: sudo tar -xzf {path} -C /").format(path=backup),
+        ]
+        hint = deb.reinstall_hint([r for r in selected if r.needs_root])
+        if hint:
+            lines.append(hint)
     return lines
 
 

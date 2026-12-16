@@ -142,6 +142,17 @@ def test_notes_without_deb_files_give_no_apt_command() -> None:
     assert len(clean.notes([other], Path("/b.tar.gz"))) == 2
 
 
+def test_notes_say_the_trash_does_not_free_space_yet() -> None:
+    # Safety rule 5: what the user is told must be true. A trashed folder
+    # still takes its space until the trash is emptied.
+    trashed = residue(Path("/home/a/.var/app/org.videolan.VLC"))
+
+    assert clean.notes([trashed], None) == [
+        "Items moved to the trash still take disk space until you empty it."
+    ]
+    assert clean.notes([residue(Path("/etc/x"), needs_root=True)], None) == []
+
+
 # Safety rule 7: system files go through pkexec, which asks for the password.
 
 

@@ -97,10 +97,10 @@ def clean_command(
         return 0
 
     errors, backup = clean(selected)
-    if backup is not None:
-        print("\n".join(notes(selected, backup)))
     for error in errors:
         print(_("plumeau: not removed: {error}").format(error=error), file=sys.stderr)
+    for line in notes(selected, backup):
+        print(line)
     if errors:
         return 1
     print(_("Done."))

@@ -7,6 +7,8 @@ Find and explain files left behind by uninstalled Linux software.
 > **Status: early development.** Not released yet: try it on a machine
 > you can repair.
 
+![The plumeau window: leftovers grouped by software, with their path, size and why they were found](docs/screenshots/window.png)
+
 ## Goals
 
 plumeau scans your system for leftovers of software you have already
@@ -46,6 +48,26 @@ reminds you of the option that does:
 sudo apt install -o Dpkg::Options::=--force-confmiss <package>
 ```
 
+In the home folder, "removed" means "moved to the trash": the space is
+only freed once you empty it. On a system with snapshots (Btrfs on
+Bazzite or Fedora, Timeshift, Snapper), the files also stay in the
+snapshots taken before, until those are deleted.
+
+### What plumeau does not do
+
+To stay simple and safe, plumeau only looks for what uninstalled software
+left behind. For the rest, your system already has the right tool:
+
+| You want to remove | Use |
+|---|---|
+| Packages nothing needs any more, old kernels | `sudo apt autoremove` |
+| Flatpak runtimes no app uses any more | `flatpak uninstall --unused` |
+| Downloaded packages | `sudo apt clean` |
+| Caches, browser history, logs | BleachBit, or your desktop's settings |
+| Old snapshots or old Bazzite deployments | your snapshot tool, `rpm-ostree cleanup` |
+
+plumeau never removes software that is still installed, nor its files.
+
 ## Try it
 
 ### Debian package
@@ -56,6 +78,7 @@ artifacts of the latest
 `dev` (a zip to unpack), then:
 
 ```sh
+sha256sum -c SHA256SUMS   # checks that the download is intact
 sudo apt install ./plumeau_*.deb
 plumeau scan     # the command line
 plumeau-gtk      # the window, also in the applications menu
@@ -76,12 +99,16 @@ then `dpkg-buildpackage -us -uc -b`.
 ### AppImage
 
 One file with everything inside (Python, GTK 4, libadwaita): nothing to
-install. It runs on Debian 13, Fedora 42 or later and Bazzite (glibc 2.41
-or later). Download `Plumeau-x86_64.AppImage` from the artifacts of the
-latest [AppImage run](https://github.com/0xREAVEN/plumeau/actions/workflows/appimage.yml)
+install. It runs on Debian 13, Fedora 42 or later, Ubuntu 25.04 or later
+and Bazzite (glibc 2.41 or later). It does not start on older systems
+such as Debian 12 or Ubuntu 24.04 LTS: their libraries are too old for
+the GTK and libadwaita versions plumeau needs. Download
+`Plumeau-x86_64.AppImage` from the artifacts of the latest
+[AppImage run](https://github.com/0xREAVEN/plumeau/actions/workflows/appimage.yml)
 (a zip to unpack), then:
 
 ```sh
+sha256sum -c SHA256SUMS            # checks that the download is intact
 chmod +x Plumeau-x86_64.AppImage
 ./Plumeau-x86_64.AppImage          # the window
 ./Plumeau-x86_64.AppImage scan     # the command line: scan, clean
@@ -158,6 +185,30 @@ and the Flatpak plugin reports nothing (a container cannot tell which apps
 the real system has), so it is good for trying the window, not for real
 results.
 
+![Before removing, plumeau says what goes where and asks](docs/screenshots/confirm.png)
+
+### Without a desktop (SSH, servers)
+
+Everything but the window works in a terminal. Over SSH, `plumeau clean`
+asks for your password in the terminal itself (pkexec does it when no
+desktop is there to show a dialog). `sudo plumeau clean` works too.
+Without any terminal, for example from cron, system files cannot be
+removed, as nobody can type the password: use `plumeau scan --json` for
+reports there.
+
+### Removing plumeau
+
+plumeau keeps no settings and no cache. What it leaves behind is what
+you asked for:
+
+- the archives of removed system files in `/var/backups/plumeau`: plumeau
+  never deletes them, as they are your only way back. Once you no longer
+  need them: `sudo rm -r /var/backups/plumeau`;
+- what it moved to the trash, until you empty it.
+
+Then remove plumeau itself: `sudo apt purge plumeau`, `pipx uninstall
+plumeau`, or delete the AppImage file.
+
 `plumeau scan` exits with code 0 on success, 1 if a plugin fails (nothing
 is printed then, so a partial list is never mistaken for a full one), and 2
 on a usage error. `plumeau clean` exits with 1 if anything could not be
@@ -202,6 +253,10 @@ msgfmt -o src/plumeau/locale/fr/LC_MESSAGES/plumeau.mo po/fr.po
 
 The tests fail if a message is not translated or if the compiled `.mo`
 file is out of date.
+
+## Security
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
