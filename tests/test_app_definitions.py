@@ -79,6 +79,41 @@ SHARED = {
         "~/.local/share/user-places.xbel",
         "~/.local/share/user-places.xbel.bak",
         "~/.local/share/user-places.xbel.tbcache",
+        # KDE: the desktop's own settings (declared by 228 Flatpaks), and
+        # places shared by a family of KDE apps (PIM, text editor part).
+        # Kept out of every definition: a definition may miss a family
+        # member that is still installed.
+        "~/.config/kdeglobals",
+        "~/.config/kioslaverc",
+        "~/.config/akonadi",
+        "~/.config/akonadi-firstrunrc",
+        "~/.config/akonadi_contacts_resource_0rc",
+        "~/.config/akonadi_ical_resource_0rc",
+        "~/.config/akonadi_indexing_agentrc",
+        "~/.config/akonadi_maildir_resource_0rc",
+        "~/.config/emaildefaults",
+        "~/.config/emailidentities",
+        "~/.config/katevirc",
+        "~/.config/phishingurlrc",
+        "~/.config/specialmailcollectionsrc",
+        "~/.cache/akonadi_ical_resource_0",
+        "~/.local/share/akonadi",
+        "~/.local/share/akonadi_migration_agent",
+        "~/.local/share/apps",
+        "~/.local/share/contacts",
+        "~/.local/share/local-mail",
+        "~/.local/share/phishingurl",
+        # GNOME: settings live in dconf (above), but its calendar, contacts
+        # and media services keep files shared by several apps.
+        "~/.cache/evolution",
+        "~/.config/evolution",
+        "~/.local/share/evolution",
+        "~/.cache/folks",
+        "~/.local/share/folks",
+        "~/.local/share/grilo-plugins",
+        # Python's plotting library, used by many apps
+        "~/.cache/matplotlib",
+        "~/.config/matplotlib",
         # Flatpak data: the Flatpak plugin handles it.
         "~/.var",
         "~/.gnupg",

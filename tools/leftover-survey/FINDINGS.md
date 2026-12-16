@@ -465,11 +465,19 @@ Desktop+), `~/.bash_history` (KDevelop), `~/.cert` (VPN certificates),
 user may well own: `~/Projects` (GNOME Builder), `~/Applications` (AppImage
 Pool), `~/Games`.
 
-**3. Shared by a family of apps: the place of several definitions.** These
-belong to a group of apps, not to the desktop. A definition may list them,
-and every app of the family must list them too; the rule "a path claimed by
-two definitions is proposed only when both apps are gone"
-([app definitions](../../docs/app-definitions.md)) then protects them:
+**3. Shared by a family of apps.** These belong to a group of apps, not to
+the desktop. The rule "a path claimed by two definitions is proposed only
+when both apps are gone" ([app definitions](../../docs/app-definitions.md))
+would protect them only if every member of the family had a definition: a
+KWrite still installed without one would lose `~/.config/katevirc` when
+Kate is removed. As Alexis pointed out, KDE keeps everything in the home,
+where GNOME keeps most settings in dconf. So the library and service files
+below (KDE PIM, KDE's text editor part, GNOME's calendar, contacts and
+media services, matplotlib) are in the shared list too, never proposed,
+with KDE's desktop-wide `~/.config/kdeglobals` and `~/.config/kioslaverc`.
+The game and IDE families (`~/.minecraft`, `~/.arduino15`, `~/.mozilla`,
+`~/.vscode-oss-shared`) hold the user's data and stay for the
+definitions, with caution `high`:
 
 | Place | Family |
 |---|---|
@@ -493,9 +501,11 @@ belong to the browser, but **a browser folder that holds nothing but
 **What changed in plumeau.** The shared list in
 `tests/test_app_definitions.py` (the one app definitions are checked
 against, safety rule 8) gains the places of groups 1 and 2 that it did not
-have yet: 25 entries, from `~/.cache/flatpak` to `~/Projects`. The survey's
-own list in `survey_native.py` follows, and the package tables are
-regenerated. Groups 3 and 4 need no list: the definitions handle them.
+have yet (25 entries, from `~/.cache/flatpak` to `~/Projects`), and the
+library and service files of group 3 with KDE's desktop settings (32
+entries). The survey's own list in `survey_native.py` follows groups 1 and
+2, and the package tables are regenerated. The rest of group 3 and group 4
+are left to the definitions.
 
 **What declared permissions add.** Of the 935 Flatpaks, 291 (31 %) may
 write to the whole home (`home` or `host`), so their metadata names no
