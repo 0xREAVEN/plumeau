@@ -6,8 +6,8 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | Package | Ran | Left in the home after uninstall (observed) | Also written, shared with other apps |
 |---|---|---|---|
 | akregator | yes | `~/.cache/akregator` (0 B)<br>`~/.config/phishingurlrc` (87 B)<br>`~/.local/share/akregator` (4 KB)<br>`~/.local/share/phishingurl` (3 MB)<br>`~/.local/state/akregatorstaterc` (308 B) | `~/.cache/favicons` (3 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (12 KB)<br>`~/.config/kde.org` (39 B) |
-| amarok | yes | `~/.cache/Amarok-pixmaps.kcache` (1 MB)<br>`~/.cache/amarok` (164 KB)<br>`~/.cache/icon-cache.kcache` (10 MB)<br>`~/.cache/kio_http` (0 B)<br>`~/.config/amarokrc` (1 KB)<br>`~/.local/share/amarok` (190 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (31 KB)<br>`~/.local/share/user-places.xbel` (4 KB)<br>`~/.local/share/user-places.xbel.bak` (4 KB)<br>`~/.local/share/user-places.xbel.tbcache` (0 B) |
-| arduino | yes | `~/.java` (11 KB) | none |
+| amarok | yes | `~/.cache/Amarok-pixmaps.kcache` (1 MB)<br>`~/.cache/amarok` (164 KB)<br>`~/.cache/kio_http` (0 B)<br>`~/.config/amarokrc` (1 KB)<br>`~/.local/share/amarok` (190 KB) | `~/.cache/icon-cache.kcache` (10 MB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (31 KB)<br>`~/.local/share/user-places.xbel` (4 KB)<br>`~/.local/share/user-places.xbel.bak` (4 KB)<br>`~/.local/share/user-places.xbel.tbcache` (0 B) |
+| arduino | yes | none | `~/.java` (11 KB) |
 | audacity | yes | `~/.config/audacity` (43 KB)<br>`~/.local/share/audacity` (0 B) | none |
 | baobab | yes | none | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | bijiben | yes | `~/.cache/bijiben` (3 MB)<br>`~/.cache/evolution` (0 B)<br>`~/.config/evolution` (2 KB)<br>`~/.local/share/bijiben` (0 B)<br>`~/.local/share/evolution` (0 B) | `~/.cache/fontconfig` (53 KB)<br>`~/.config/dconf` (243 B) |
@@ -46,7 +46,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | gimp | yes | `~/.cache/babl` (0 B)<br>`~/.cache/gegl-0.4` (0 B)<br>`~/.cache/gimp` (0 B)<br>`~/.config/GIMP` (285 KB)<br>`~/.local/share/gegl-0.4` (0 B) | `~/.cache/fontconfig` (53 KB)<br>`~/.config/gtk-3.0` (0 B) |
 | gnome-authenticator | yes | `~/.cache/authenticator` (0 B)<br>`~/.local/share/keyrings` (0 B) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/gstreamer-1.0` (1015 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/dconf` (256 B) |
 | gnome-boxes | yes | `~/.cache/gnome-boxes` (0 B)<br>`~/.cache/libvirt` (0 B)<br>`~/.config/gnome-boxes` (83 B)<br>`~/.config/libvirt` (732 B)<br>`~/.local/share/gnome-boxes` (0 B) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/dconf` (284 B) |
-| gnome-builder | yes | `~/.cache/flatpak` (0 B)<br>`~/.cache/font-dirs.xml` (251 B)<br>`~/.config/gnome-builder` (2 B)<br>`~/Projects` (9 MB) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/dconf` (7 KB) |
+| gnome-builder | yes | `~/.cache/font-dirs.xml` (251 B)<br>`~/.config/gnome-builder` (2 B)<br>`~/Projects` (9 MB) | `~/.cache/flatpak` (0 B)<br>`~/.cache/fontconfig` (53 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/dconf` (7 KB) |
 | gnome-calculator | yes | `~/.cache/gnome-calculator` (28 KB) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | gnome-calendar | yes | `~/.cache/evolution` (0 B)<br>`~/.config/evolution` (8 KB)<br>`~/.local/share/evolution` (92 KB) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/dconf` (340 B) |
 | gnome-calls | yes | `~/.cache/evolution` (0 B)<br>`~/.cache/folks` (0 B)<br>`~/.config/calls` (0 B)<br>`~/.config/evolution` (2 KB)<br>`~/.local/share/calls` (16 KB)<br>`~/.local/share/evolution` (92 KB)<br>`~/.local/share/folks` (0 B) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/gstreamer-1.0` (1 MB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/dconf` (523 B) |
@@ -80,7 +80,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | kalk | yes | `~/.cache/kalk` (363 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (35 KB) |
 | kalzium | yes | `~/.local/state/kalziumstaterc` (513 B) | none |
 | kamoso | yes | `~/.cache/kamoso` (681 KB) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/gstreamer-1.0` (1013 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (46 KB) |
-| kasts | yes | `~/.config/KDE` (112 B)<br>`~/.local/share/KDE` (145 KB) | `~/.cache/KDE` (533 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (65 KB) |
+| kasts | yes | none | `~/.cache/KDE` (533 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (65 KB)<br>`~/.config/KDE` (112 B)<br>`~/.local/share/KDE` (145 KB) |
 | kate | yes | `~/.config/kate` (5 KB)<br>`~/.config/kate-externaltoolspluginrc` (26 B)<br>`~/.config/katerc` (650 B)<br>`~/.config/katevirc` (419 B)<br>`~/.local/share/kate` (4 KB)<br>`~/.local/state/katestaterc` (313 B) | `~/.config/kde.org` (437 B) |
 | kdeconnect | yes | `~/.cache/kdeconnect.app` (487 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (56 KB) |
 | kdenlive | yes | `~/.cache/audioCache.kcache` (2 MB)<br>`~/.cache/kdenlive` (750 KB)<br>`~/.config/kdenlive-layoutsrc` (8 KB)<br>`~/.config/kdenliverc` (141 B)<br>`~/.local/share/kdenlive` (0 B)<br>`~/.local/state/kdenlivestaterc` (2 KB) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (53 KB)<br>`~/.local/share/mime` (2 KB)<br>`~/.local/share/user-places.xbel` (5 KB)<br>`~/.local/share/user-places.xbel.bak` (4 KB)<br>`~/.local/share/user-places.xbel.tbcache` (0 B) |
@@ -93,7 +93,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | kleopatra | yes | `~/.local/state/kleopatrastaterc` (37 B) | `~/.gnupg` (0 B) |
 | kmahjongg | yes | none | none |
 | kmines | yes | none | none |
-| kmymoney | yes | `~/.aqbanking` (0 B)<br>`~/.cache/icon-cache.kcache` (10 MB)<br>`~/.config/kmymoney` (13 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
+| kmymoney | yes | `~/.aqbanking` (0 B)<br>`~/.config/kmymoney` (13 KB) | `~/.cache/icon-cache.kcache` (10 MB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | knights | yes | none | none |
 | koko | yes | `~/.local/share/koko` (48 KB) | none |
 | konsole | yes | `~/.config/konsolerc` (53 B)<br>`~/.local/share/konsole` (0 B)<br>`~/.local/state/konsolestaterc` (540 B) | none |
@@ -104,7 +104,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | krename | yes | none | none |
 | krita | yes | `~/.config/kritadisplayrc` (33 B)<br>`~/.config/kritarc` (2 KB)<br>`~/.local/share/krita` (80 MB)<br>`~/.local/share/krita-sysinfo.log` (11 KB)<br>`~/.local/share/krita.log` (434 B) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | ksnip | yes | `~/.config/ksnip` (145 B) | none |
-| kstars | yes | `~/.cache/icon-cache.kcache` (10 MB)<br>`~/.cache/kstars` (0 B)<br>`~/.config/kstars` (0 B)<br>`~/.config/kstarsrc` (1 KB)<br>`~/.local/share/kstars` (5 MB) | `~/.cache/fontconfig` (53 KB) |
+| kstars | yes | `~/.cache/kstars` (0 B)<br>`~/.config/kstars` (0 B)<br>`~/.config/kstarsrc` (1 KB)<br>`~/.local/share/kstars` (5 MB) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/icon-cache.kcache` (10 MB) |
 | ktorrent | yes | `~/.config/ktorrent_infowidgetrc` (47 B)<br>`~/.config/ktorrentrc` (6 KB)<br>`~/.local/share/ktorrent` (8 MB)<br>`~/.local/state/ktorrentstaterc` (286 B) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | kwrite | yes | `~/.config/katevirc` (419 B)<br>`~/.config/kwriterc` (460 B)<br>`~/.local/share/kwrite` (91 B)<br>`~/.local/state/kwritestaterc` (313 B) | `~/.config/kde.org` (437 B) |
 | librepcb | yes | `~/.cache/LibrePCB` (0 B) | none |
@@ -118,7 +118,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | mousai | yes | `~/.local/share/mousai` (36 KB) | `~/.cache/gstreamer-1.0` (174 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | mousepad | yes | `~/.config/Mousepad` (7 KB)<br>`~/.local/share/Mousepad` (0 B) | `~/.config/dconf` (563 B) |
 | mumble | yes | `~/.local/share/Mumble` (136 KB) | none |
-| neochat | yes | `~/.local/share/KDE` (0 B) | `~/.cache/KDE` (916 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (38 KB) |
+| neochat | yes | none | `~/.cache/KDE` (916 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (38 KB)<br>`~/.local/share/KDE` (0 B) |
 | nextcloud-desktop | yes | `~/.cache/Nextcloud` (639 KB)<br>`~/.config/Nextcloud` (10 KB)<br>`~/.config/autostart` (244 B) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (38 KB) |
 | nomacs | yes | `~/.config/nomacs` (26 B)<br>`~/.local/share/nomacs` (0 B) | none |
 | obfuscate | yes | none | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
@@ -143,7 +143,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | retroarch | yes | `~/.config/retroarch` (110 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | rhythmbox | yes | `~/.cache/rhythmbox` (4 KB)<br>`~/.local/share/rhythmbox` (1 KB) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/gstreamer-1.0` (1 MB)<br>`~/.config/dconf` (1 KB)<br>`~/.config/gtk-3.0` (0 B) |
 | scummvm | yes | none | none |
-| seahorse | yes | `~/.local/share/keyrings` (0 B)<br>`~/.ssh` (0 B) | `~/.config/dconf` (253 B)<br>`~/.gnupg` (1 KB) |
+| seahorse | yes | `~/.local/share/keyrings` (0 B) | `~/.config/dconf` (253 B)<br>`~/.gnupg` (1 KB)<br>`~/.ssh` (0 B) |
 | secrets | yes | none | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | shortwave | yes | `~/.cache/Shortwave` (0 B)<br>`~/.local/share/Shortwave` (32 KB) | `~/.cache/gstreamer-1.0` (412 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/dconf` (506 B) |
 | shotcut | yes | `~/.cache/Meltytech` (1023 KB)<br>`~/.config/Meltytech` (4 KB)<br>`~/.local/share/Meltytech` (36 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (35 KB) |

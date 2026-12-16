@@ -75,7 +75,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | gnome-logs | yes | none | `~/.cache/mesa_shader_cache` (2 MB) |
 | gnome-maps | yes | none | none |
 | gnome-mines | yes | none | `~/.cache/mesa_shader_cache` (2 MB) |
-| gnome-music | yes | `~/.cache/gnome-music` (2 MB)<br>`~/.config/dleyna-server-service.conf` (1 KB)<br>`~/.local/share/grilo-plugins` (40 KB) | `~/.cache/gstreamer-1.0` (627 KB)<br>`~/.cache/gtk-4.0` (32 B)<br>`~/.cache/mesa_shader_cache` (2 MB)<br>`~/.cache/tracker3` (9 MB)<br>`~/.config/dconf` (232 B)<br>`~/.config/goa-1.0` (0 B) |
+| gnome-music | yes | `~/.cache/gnome-music` (2 MB)<br>`~/.local/share/grilo-plugins` (40 KB) | `~/.cache/gstreamer-1.0` (627 KB)<br>`~/.cache/gtk-4.0` (32 B)<br>`~/.cache/mesa_shader_cache` (2 MB)<br>`~/.cache/tracker3` (9 MB)<br>`~/.config/dconf` (232 B)<br>`~/.config/dleyna-server-service.conf` (1 KB)<br>`~/.config/goa-1.0` (0 B) |
 | gnome-network-displays | yes | none | `~/.cache/gstreamer-1.0` (206 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
 | gnome-sudoku | yes | `~/.local/share/gnome-sudoku` (0 B) | `~/.cache/mesa_shader_cache` (2 MB) |
 | gnome-text-editor | yes | none | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.config/enchant` (0 B) |
@@ -99,7 +99,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | kalk | yes | `~/.cache/kalk` (341 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
 | kalzium | yes | none | none |
 | kamoso | yes | `~/.cache/kamoso` (0 B) | `~/.cache/gstreamer-1.0` (205 KB) |
-| kasts | yes | `~/.local/share/KDE` (64 KB) | `~/.cache/KDE` (0 B) |
+| kasts | yes | none | `~/.cache/KDE` (0 B)<br>`~/.local/share/KDE` (64 KB) |
 | kate | yes | `~/.config/kate` (5 KB)<br>`~/.config/kate-externaltoolspluginrc` (26 B)<br>`~/.config/katerc` (758 B)<br>`~/.config/katevirc` (419 B)<br>`~/.local/share/kate` (4 KB)<br>`~/.local/state/UserFeedback.org.kde.kate` (437 B)<br>`~/.local/state/katestaterc` (377 B) | none |
 | kde-connect | yes | `~/.cache/kdeconnect.app` (397 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
 | kdenlive | yes | `~/.cache/audioCache.kcache` (2 MB)<br>`~/.cache/kdenlive` (0 B)<br>`~/.config/kdenliverc` (36 B) | `~/.cache/mesa_shader_cache` (2 MB) |
@@ -133,7 +133,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | marble | yes | `~/.cache/marble` (16 KB)<br>`~/.config/marblerc` (4 KB)<br>`~/.local/share/marble` (0 B) | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.config/kde.org` (246 B) |
 | marknote | exited | `~/.cache/marknote` (173 KB) | none |
 | maui-mauikit-pix | yes | `~/.cache/Maui` (772 KB) | none |
-| mediawriter | yes | `~/.cache/fedoraproject.org` (58 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
+| mediawriter | yes | none | `~/.cache/fedoraproject.org` (58 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
 | meld | yes | `~/.local/share/meld` (0 B) | `~/.config/dconf` (320 B)<br>`~/.config/gtk-3.0` (0 B) |
 | merkuro | yes | `~/.cache/merkuro` (0 B) | none |
 | minigalaxy | yes | `~/.cache/minigalaxy` (3 MB)<br>`~/.config/minigalaxy` (32 B)<br>`~/.local/share/minigalaxy` (68 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
@@ -169,7 +169,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | qelectrotech | yes | `~/.config/QElectroTech` (0 B)<br>`~/.local/share/QElectroTech` (25 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
 | qownnotes | yes | `~/.config/PBE` (534 B)<br>`~/.local/share/PBE` (32 KB) | none |
 | qpwgraph | yes | none | none |
-| qrca | yes | `~/.config/KDE` (21 B) | `~/.cache/KDE` (409 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
+| qrca | yes | none | `~/.cache/KDE` (409 KB)<br>`~/.cache/mesa_shader_cache` (2 MB)<br>`~/.config/KDE` (21 B) |
 | quadrapassel | yes | none | `~/.cache/mesa_shader_cache` (2 MB) |
 | qview | yes | `~/.config/qView` (45 B) | none |
 | rawtherapee | yes | `~/.cache/RawTherapee` (0 B)<br>`~/.config/RawTherapee` (8 KB) | none |
@@ -177,7 +177,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | retroarch | yes | `~/.config/retroarch` (111 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
 | rhythmbox | yes | `~/.cache/rhythmbox` (4 KB)<br>`~/.local/share/rhythmbox` (1 KB) | `~/.cache/gstreamer-1.0` (421 KB)<br>`~/.config/dconf` (1 KB)<br>`~/.config/gtk-3.0` (0 B)<br>`~/.local/share/gvfs-metadata` (32 KB) |
 | scummvm | yes | `~/.cache/scummvm` (472 B)<br>`~/.config/scummvm` (29 B)<br>`~/.local/share/scummvm` (0 B) | `~/.cache/mesa_shader_cache` (2 MB) |
-| seahorse | yes | `~/.ssh` (0 B) | `~/.config/dconf` (253 B)<br>`~/.gnupg` (65 KB) |
+| seahorse | yes | none | `~/.config/dconf` (253 B)<br>`~/.gnupg` (65 KB)<br>`~/.ssh` (0 B) |
 | shotcut | yes | `~/.cache/Meltytech` (1 MB)<br>`~/.config/Meltytech` (4 KB)<br>`~/.local/share/Meltytech` (70 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
 | showtime | yes | none | none |
 | simple-scan | yes | `~/.cache/simple-scan` (0 B) | `~/.cache/mesa_shader_cache` (2 MB) |
@@ -190,7 +190,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | thunderbird | yes | `~/.cache/thunderbird` (852 KB)<br>`~/.config/.thunderbird` (0 B)<br>`~/.config/thunderbird` (18 MB)<br>`~/.mozilla` (0 B) | `~/.cache/fontconfig` (3 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
 | tigervnc | yes | `~/.config/tigervnc` (0 B)<br>`~/.local/share/tigervnc` (0 B)<br>`~/.local/state/tigervnc` (0 B) | none |
 | torbrowser-launcher | yes | `~/.cache/torbrowser` (143 MB)<br>`~/.config/torbrowser` (153 B)<br>`~/.local/share/torbrowser` (394 MB) | none |
-| totem | yes | `~/.cache/totem` (0 B)<br>`~/.config/dleyna-server-service.conf` (1 KB)<br>`~/.config/totem` (0 B)<br>`~/.local/share/grilo-plugins` (152 KB)<br>`~/.local/share/totem` (0 B) | `~/.cache/gstreamer-1.0` (637 KB)<br>`~/.cache/mesa_shader_cache` (2 MB)<br>`~/.cache/tracker3` (9 MB)<br>`~/.config/dconf` (428 B)<br>`~/.config/goa-1.0` (0 B)<br>`~/.local/share/gvfs-metadata` (32 KB) |
+| totem | yes | `~/.cache/totem` (0 B)<br>`~/.config/totem` (0 B)<br>`~/.local/share/grilo-plugins` (152 KB)<br>`~/.local/share/totem` (0 B) | `~/.cache/gstreamer-1.0` (637 KB)<br>`~/.cache/mesa_shader_cache` (2 MB)<br>`~/.cache/tracker3` (9 MB)<br>`~/.config/dconf` (428 B)<br>`~/.config/dleyna-server-service.conf` (1 KB)<br>`~/.config/goa-1.0` (0 B)<br>`~/.local/share/gvfs-metadata` (32 KB) |
 | tuba | yes | `~/.cache/tuba` (0 B) | `~/.cache/gstreamer-1.0` (633 KB)<br>`~/.cache/gtk-4.0` (32 B)<br>`~/.cache/mesa_shader_cache` (2 MB) |
 | tuxpaint | yes | `~/.tuxpaint` (8 B) | `~/.cache/fontconfig` (716 B)<br>`~/.cache/mesa_shader_cache` (2 MB) |
 | video-downloader | yes | none | none |

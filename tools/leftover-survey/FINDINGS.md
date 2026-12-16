@@ -432,6 +432,80 @@ This brings the survey to 1005 distinct apps. The tables in
    Bengal Download Manager 502 MB, JetBrains IDEs ~400 MB each, Albion
    Online 407 MB.
 
+## Shared places, measured (2026-12-16)
+
+Which places outside `~/.var/app` are written by **more than one app**?
+`survey.py shared` counts them over the raw results of the fourth to sixth
+batches (934 apps, every format); the full list is in
+[`tables/shared.md`](tables/shared.md). 69 places were written by at least
+two different apps. Sorted by what they are:
+
+**1. Shared by the desktop or a library: never one app's leftover**
+(security rule 8). From the most frequent: `~/.cache/flatpak` (created by
+Flatpak for every app), Mesa's shader caches `~/.cache/mesa_shader_cache`
+(105 apps) and `~/.cache/mesa_shader_cache_db` (68), `~/.cache/fontconfig`
+(43), `~/.config/dconf` (25), `~/.cache/gstreamer-1.0` (21), `~/.java` (20
+Java apps), `~/.cache/qtshadercache-*` (19), `~/.pki` (11, Chromium and
+Electron apps), `~/.cache/gtk-4.0`, `~/.config/autostart` (the folder; each
+file in it names one app), `~/.config/gtk-3.0`, `~/.config/kde.org`,
+`~/.cache/KDE`, `~/.config/KDE`, `~/.local/share/KDE`,
+`~/.cache/icon-cache.kcache`, `~/.cache/ksycoca*`, `~/.config/enchant`
+(spell checker), `~/.local/share/user-places.xbel` (and `.bak`,
+`.tbcache`), `~/.config/goa-1.0` and `~/.config/libaccounts-glib` (online
+accounts), `~/.cache/thumbnails`, `~/.local/share/gvfs-metadata`,
+`~/.cache/tracker3`, `~/.local/share/baloo`, `~/.config/ibus`,
+`~/.config/dleyna-server-service.conf`, `~/.cache/fedoraproject.org`.
+
+**2. The user's own, whoever created them: never proposed.** `~/.gnupg`
+and `~/.ssh` (keys; created by Seahorse, Kleopatra, Merkuro, sshpilot),
+`~/.local/share/keyrings` (passwords), `~/.gitconfig` (GitHub Desktop,
+Desktop+), `~/.bash_history` (KDevelop), `~/.cert` (VPN certificates),
+`~/.icons`, `~/.themes`, `~/.fonts` (SaveDesktop, Pantheon Tweaks),
+`~/.local/share/Trash` (Dolphin), and folders with generic names that the
+user may well own: `~/Projects` (GNOME Builder), `~/Applications` (AppImage
+Pool), `~/Games`.
+
+**3. Shared by a family of apps: the place of several definitions.** These
+belong to a group of apps, not to the desktop. A definition may list them,
+and every app of the family must list them too; the rule "a path claimed by
+two definitions is proposed only when both apps are gone"
+([app definitions](../../docs/app-definitions.md)) then protects them:
+
+| Place | Family |
+|---|---|
+| `~/.cache/evolution`, `~/.config/evolution`, `~/.local/share/evolution` | GNOME's calendar and contacts service: Evolution, GNOME Calendar, Contacts, Geary, Calls, Planify |
+| `~/.cache/folks`, `~/.local/share/folks` | GNOME contacts: Geary, Calls, Contacts |
+| `~/.local/share/grilo-plugins` | GNOME media: Music, Totem |
+| `~/.config/akonadi*`, `~/.local/share/akonadi*`, `~/.local/share/local-mail`, `~/.local/share/contacts`, `~/.local/share/apps`, `~/.config/emaildefaults`, `~/.config/emailidentities`, `~/.config/specialmailcollectionsrc`, `~/.config/phishingurlrc`, `~/.local/share/phishingurl` | KDE's PIM service: Kontact/KMail, Merkuro, Akregator, KMyMoney |
+| `~/.config/katevirc` | KDE's text editor part: Kate, KWrite, KDevelop |
+| `~/.cache/matplotlib`, `~/.config/matplotlib` | Python's plotting library: Pitivi, Graphs, … |
+| `~/.mozilla` | Firefox, Thunderbird, Zotero (and created by AB Download Manager) |
+| `~/.minecraft` | every Minecraft launcher (official, LabyMod, XMCL, Prism…) |
+| `~/.arduino15`, `~/Arduino` | Arduino IDE 1 and 2 |
+| `~/.vscode-oss-shared` | VSCodium and VSCodium Insiders |
+
+**4. One app's folder, created by another.** `~/.config/chromium`,
+`~/.config/vivaldi` (and Chrome, Edge, Brave, Opera folders) are created by
+AB Download Manager and GSConnect for their browser integration. They
+belong to the browser, but **a browser folder that holds nothing but
+`NativeMessagingHosts`** is not a sign that the browser was installed.
+
+**What changed in plumeau.** The shared list in
+`tests/test_app_definitions.py` (the one app definitions are checked
+against, safety rule 8) gains the places of groups 1 and 2 that it did not
+have yet: 25 entries, from `~/.cache/flatpak` to `~/Projects`. The survey's
+own list in `survey_native.py` follows, and the package tables are
+regenerated. Groups 3 and 4 need no list: the definitions handle them.
+
+**What declared permissions add.** Of the 935 Flatpaks, 291 (31 %) may
+write to the whole home (`home` or `host`), so their metadata names no
+path: measuring is the only way to know. The others most often declare
+`~/.config/kdeglobals` (228, KDE's look, read only in practice),
+`~/.local/share/applications` and `~/.local/share/icons` (menu entries),
+`~/.config/dconf`, and **other apps' folders**: Steam (`~/.steam`, 11
+apps; `~/.var/app/com.valvesoftware.Steam`, 10), Bottles, Heroic, Lutris,
+Wine prefixes. Whatever those tools write there belongs to the other app.
+
 ## Limits
 
 - **One launch, no use.** No login, no file opened, no extension or game
@@ -492,6 +566,7 @@ Needs Docker and a few GB of free disk. From this folder:
     ./survey_native.py --distro fedora run gimp   # Fedora package (.rpm)
     ./survey.py run ID1 ID2 ID3 --jobs 3   # three apps at the same time
     ./survey.py report                 # Markdown tables from out/
+    ./survey.py shared                 # places written by several apps
     ./survey_native.py report
     ./survey.py cleanup && ./survey_native.py cleanup   # add --distro for the others
 

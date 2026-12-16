@@ -81,7 +81,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | gthumb | yes | `~/.config/gthumb` (1 KB) | `~/.cache/gstreamer-1.0` (880 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
 | helvum | yes | none | `~/.cache/mesa_shader_cache` (2 MB) |
 | identity | yes | none | `~/.cache/gstreamer-1.0` (920 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
-| impression | yes | `~/.cache/archlinux.org` (6 KB)<br>`~/.cache/db.tar.xz` (172 KB)<br>`~/.cache/endlessos.com` (197 KB)<br>`~/.cache/fedoraproject.org` (593 KB)<br>`~/.cache/manjaro.org` (5 KB)<br>`~/.cache/opensuse.org` (139 KB)<br>`~/.cache/ubuntu.com` (231 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
+| impression | yes | `~/.cache/archlinux.org` (6 KB)<br>`~/.cache/db.tar.xz` (172 KB)<br>`~/.cache/endlessos.com` (197 KB)<br>`~/.cache/manjaro.org` (5 KB)<br>`~/.cache/opensuse.org` (139 KB)<br>`~/.cache/ubuntu.com` (231 KB) | `~/.cache/fedoraproject.org` (593 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
 | iotas | yes | `~/.local/share/iotas` (44 KB) | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.config/dconf` (408 B) |
 | isoimagewriter | yes | none | none |
 | jami-qt | yes | `~/.config/jami` (0 B)<br>`~/.local/share/Jami` (0 B)<br>`~/.local/share/jami` (17 B)<br>`~/Videos/Jami` (0 B) | `~/.cache/mesa_shader_cache` (2 MB) |
@@ -89,7 +89,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | kalk | yes | `~/.cache/kalk` (341 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
 | kalzium | yes | none | none |
 | kamoso | yes | `~/.cache/kamoso` (549 KB) | `~/.cache/gstreamer-1.0` (987 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
-| kasts | yes | `~/.local/share/KDE` (253 KB) | `~/.cache/KDE` (442 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
+| kasts | yes | none | `~/.cache/KDE` (442 KB)<br>`~/.cache/mesa_shader_cache` (2 MB)<br>`~/.local/share/KDE` (253 KB) |
 | kate | yes | `~/.config/kate` (5 KB)<br>`~/.config/kate-externaltoolspluginrc` (26 B)<br>`~/.config/katerc` (758 B)<br>`~/.config/katevirc` (419 B)<br>`~/.local/share/kate` (4 KB)<br>`~/.local/state/UserFeedback.org.kde.kate` (437 B)<br>`~/.local/state/katestaterc` (377 B) | none |
 | kdeconnect | yes | `~/.cache/kdeconnect.app` (397 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
 | kdf | yes | none | none |
@@ -104,7 +104,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | kontainer | yes | `~/.cache/DenysMb` (415 KB)<br>`~/.cache/distrobox` (5 KB)<br>`~/.config/DenysMb` (47 B) | `~/.cache/mesa_shader_cache` (2 MB) |
 | krdc | yes | `~/.local/share/krdc` (420 B) | none |
 | krecorder | yes | `~/.cache/krecorder` (277 KB)<br>`~/.local/state/krecorderstaterc` (27 B) | `~/.cache/mesa_shader_cache` (2 MB) |
-| krename | yes | `~/.cache/icon-cache.kcache` (10 MB) | none |
+| krename | yes | none | `~/.cache/icon-cache.kcache` (10 MB) |
 | ksnip | yes | none | none |
 | kstars | yes | `~/.cache/kstars` (0 B)<br>`~/.config/kstars` (0 B)<br>`~/.config/kstarsrc` (926 B)<br>`~/.local/share/kstars` (5 MB)<br>`~/.local/state/kstarsstaterc` (501 B) | none |
 | lact | yes | none | `~/.cache/mesa_shader_cache` (2 MB) |
@@ -115,7 +115,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | marble | yes | `~/.cache/marble` (16 KB)<br>`~/.config/marblerc` (4 KB)<br>`~/.local/share/marble` (0 B) | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.config/kde.org` (246 B) |
 | marknote | yes | none | none |
 | mediathekview | yes | none | none |
-| mediawriter | yes | `~/.cache/fedoraproject.org` (58 KB) | `~/.cache/mesa_shader_cache` (2 MB) |
+| mediawriter | yes | none | `~/.cache/fedoraproject.org` (58 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
 | merkuro | yes | `~/.cache/akonadi_ical_resource_0` (48 B)<br>`~/.cache/merkuro` (0 B)<br>`~/.config/akonadi` (2 KB)<br>`~/.config/akonadi-firstrunrc` (151 B)<br>`~/.config/akonadi_contacts_resource_0rc` (28 B)<br>`~/.config/akonadi_ical_resource_0rc` (62 B)<br>`~/.config/akonadi_indexing_agentrc` (91 B)<br>`~/.config/akonadi_maildir_resource_0rc` (74 B)<br>`~/.config/emaildefaults` (107 B)<br>`~/.config/emailidentities` (242 B)<br>`~/.config/specialmailcollectionsrc` (66 B)<br>`~/.local/share/akonadi` (2 MB)<br>`~/.local/share/akonadi_migration_agent` (360 B)<br>`~/.local/share/apps` (142 B)<br>`~/.local/share/contacts` (122 B)<br>`~/.local/share/local-mail` (0 B) | `~/.cache/KDE` (404 KB)<br>`~/.cache/mesa_shader_cache` (2 MB) |
 | metadata-cleaner | yes | none | `~/.cache/mesa_shader_cache` (2 MB) |
 | minder | yes | `~/.cache/io.github.phase1geo.minder` (12 KB)<br>`~/.local/share/io.github.phase1geo.minder` (16 B)<br>`~/.local/share/minder` (3 KB) | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.config/dconf` (392 B) |
@@ -156,7 +156,7 @@ batches); see FINDINGS.md for the method, the limits and what it means.
 | rhythmbox | yes | `~/.cache/rhythmbox` (4 KB)<br>`~/.local/share/rhythmbox` (1 KB) | `~/.cache/gstreamer-1.0` (425 KB)<br>`~/.config/dconf` (1 KB)<br>`~/.config/gtk-3.0` (0 B)<br>`~/.local/share/gvfs-metadata` (32 KB) |
 | sable | yes | none | none |
 | scummvm | yes | `~/.cache/scummvm` (450 B)<br>`~/.config/scummvm` (32 B)<br>`~/.local/share/scummvm` (0 B) | `~/.cache/mesa_shader_cache` (2 MB) |
-| seahorse | yes | `~/.ssh` (0 B) | `~/.config/dconf` (253 B)<br>`~/.gnupg` (65 KB) |
+| seahorse | yes | none | `~/.config/dconf` (253 B)<br>`~/.gnupg` (65 KB)<br>`~/.ssh` (0 B) |
 | secrets | yes | none | `~/.cache/mesa_shader_cache` (2 MB) |
 | shortwave | yes | `~/.cache/Shortwave` (0 B)<br>`~/.local/share/Shortwave` (32 KB) | `~/.cache/gstreamer-1.0` (1 MB)<br>`~/.cache/mesa_shader_cache` (2 MB)<br>`~/.config/dconf` (506 B) |
 | showtime | yes | `~/.local/state/showtime` (0 B) | `~/.cache/gstreamer-1.0` (923 KB)<br>`~/.cache/mesa_shader_cache` (2 MB)<br>`~/.config/dconf` (272 B) |

@@ -339,6 +339,20 @@ SHARED = {
     "~/.config/libaccounts-glib",  # KDE online accounts
     "~/.cache/tracker3",  # GNOME file indexer
     "~/.cache/gtk-4.0",
+    "~/.cache/flatpak",  # created by Flatpak itself
+    "~/.cache/icon-cache.kcache",
+    "~/.cache/fedoraproject.org",
+    "~/.config/KDE",
+    "~/.local/share/KDE",
+    "~/.config/dleyna-server-service.conf",
+    "~/.java",  # Java's preferences, shared by every Java app
+    # The user's own files, whoever created them
+    "~/.ssh",
+    "~/.gitconfig",
+    "~/.cert",
+    "~/.icons",
+    "~/.themes",
+    "~/.fonts",
     "~/.local/share/recently-used.xbel",
     "~/.local/share/mime",
     "~/.local/share/applications",
