@@ -25,6 +25,7 @@ from urllib.parse import quote
 
 from plumeau import _, deb
 from plumeau.model import Residue
+from plumeau.selection import shown_path
 
 # The program that the Debian package installs to remove system files as
 # root (see packaging/deb/plumeau-system).
@@ -118,7 +119,7 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
                     # there from another disk would mean copying, then
                     # deleting: we would rather leave the item in place.
                     reason = _("it is on another disk than the trash, left in place")
-                errors.append(f"{residue.path}: {reason}")
+                errors.append(f"{shown_path(residue.path)}: {reason}")
 
     system = [str(r.path) for r in selected if r.needs_root]
     if not system:

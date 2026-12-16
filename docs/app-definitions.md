@@ -175,6 +175,12 @@ Arch wiki page "XDG Base Directory" or xdg-ninja, are good for knowing
   data is ever taken from it in bulk, keep its copyright notice: add it to
   `debian/copyright` and name it in the commit.
 
+Write above the paths, as a comment, where and with which version they
+were seen (`# Seen on Debian 13 (GIMP 3.0)`): when the app changes, the
+next contributor knows what to check again. A path that a newer version
+no longer creates stays listed, as people who used the old version still
+have it. How to propose or fix a definition: [CONTRIBUTING.md](../CONTRIBUTING.md).
+
 ## Checks
 
 `tests/test_app_definitions.py` runs in the CI on every definition

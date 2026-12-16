@@ -61,6 +61,8 @@ the Debian package.
   `plugins.py` and `model.py`.
 - `po/fr.po` + `src/plumeau/locale/fr/LC_MESSAGES/plumeau.mo`: French
   translation.
+- `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/`: how people report bugs
+  (without leaking private data) and propose app definitions.
 - `tools/leftover-survey/`: scripts that measure what real apps leave in
   the home folder, and `FINDINGS.md` with the results. Input for phase 3.
 

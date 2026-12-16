@@ -1,4 +1,5 @@
 import json
+import os
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -51,3 +52,21 @@ def test_empty_scan_still_gives_the_format_version() -> None:
 def test_accented_text_is_not_escaped() -> None:
     residue = replace(VLC_CONFIG, description="Fichier de préférences")
     assert "préférences" in to_json([residue])
+
+
+def test_file_name_that_is_not_utf8_gives_valid_json_and_the_same_bytes() -> None:
+    # The byte 0xff is not valid UTF-8. The JSON must still be valid UTF-8,
+    # and reading it back must give the exact name of the file.
+    odd = Path(os.fsdecode(b"/etc/caf\xff.conf"))
+    text = to_json([replace(VLC_CONFIG, path=odd)])
+
+    text.encode("utf-8")  # raises if a character cannot be written
+    path = json.loads(text)["residues"][0]["path"]
+    assert os.fsencode(path) == b"/etc/caf\xff.conf"
+
+
+def test_line_break_in_a_file_name_stays_inside_its_string() -> None:
+    odd = Path("/etc/a\n/etc/passwd")
+    text = to_json([replace(VLC_CONFIG, path=odd)])
+
+    assert json.loads(text)["residues"][0]["path"] == "/etc/a\n/etc/passwd"

@@ -280,3 +280,67 @@ def test_clean_takes_a_path_given_twice_once(monkeypatch: pytest.MonkeyPatch) ->
     assert cli.main(["clean", "--yes", "/etc/b", "/etc/b"]) == 0
 
     assert [r.path for r in calls[0]] == [Path("/etc/b")]
+
+
+def test_version_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
+    # The first thing a bug report needs.
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["--version"])
+
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.startswith("plumeau ")
+
+
+def test_ctrl_c_during_the_scan_prints_no_result(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A big home folder can take long to measure: Ctrl+C must stop quietly,
+    # without a half-printed list nor a Python error.
+    def interrupted() -> list[Residue]:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(deb, "scan", interrupted)
+
+    assert cli.main(["scan"]) == 130
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "scan cancelled" in captured.err
+
+
+def test_odd_file_names_cannot_fake_a_line_of_the_list(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Safety rule 2: a name holding a line break would otherwise show a
+    # second, invented path.
+    odd = residue("/etc/a\n  /etc/passwd", "a")
+    odd = Residue(**{**vars(odd), "description": "d", "reason": "r"})
+    fake_backends(monkeypatch, [odd], [])
+
+    assert cli.main(["scan"]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1].startswith("  /etc/a\\n  /etc/passwd  (100 B, ")
+    assert "  /etc/passwd" not in [line.split("  (")[0] for line in lines]
+
+
+def test_home_paths_are_shown_with_a_tilde_and_accepted_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A list pasted in a bug report should not give away the user name,
+    # and a path copied from the list must work with "plumeau clean".
+    monkeypatch.setenv("HOME", str(tmp_path))
+    data = residue(
+        f"{tmp_path}/.var/app/org.gnome.Maps", "org.gnome.Maps", backend="flatpak"
+    )
+    data = Residue(**{**vars(data), "description": "d", "reason": "r"})
+    fake_backends(monkeypatch, [], [data])
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["scan"]) == 0
+    out = capsys.readouterr().out
+    assert "~/.var/app/org.gnome.Maps" in out
+    assert str(tmp_path) not in out
+
+    assert cli.main(["clean", "--yes", "~/.var/app/org.gnome.Maps"]) == 0
+    assert calls == [[data]]
