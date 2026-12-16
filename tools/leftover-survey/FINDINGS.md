@@ -1,10 +1,12 @@
 # What apps leave in the home folder after uninstall
 
-Survey of 2026-12-03 to 2026-12-15: 23 popular apps, then 15 heavier ones
-(see [Second batch](#second-batch-heavier-apps-2026-12-06)) and 33 more
-(see [Third batch](#third-batch-33-more-popular-apps-2026-12-07)) and 35
-games and popular apps (see [Fourth batch](#fourth-batch-games-and-popular-apps-2026-12-15)), each
-measured twice,
+Survey of 2026-12-03 to 2026-12-16, **517 apps** in all: 23 popular apps,
+then 15 heavier ones (see [Second batch](#second-batch-heavier-apps-2026-12-06)),
+33 more (see [Third batch](#third-batch-33-more-popular-apps-2026-12-07)),
+35 games and popular apps (see [Fourth batch](#fourth-batch-games-and-popular-apps-2026-12-15))
+and 412 more Flatpaks with Debian and Fedora packages (see
+[Fifth batch](#fifth-batch-412-flatpaks-deb-and-rpm-2026-12-16)). The first
+batches were each measured twice,
 once as a **Flatpak** (`survey.py`) and once as a **system package**
 (`survey_native.py`, pacman in an Arch Linux container). Each app was
 installed, launched once on a virtual screen for 90 seconds without any user
@@ -27,8 +29,10 @@ brackets), keeping end-user apps that also exist on Flathub.
    never touches the home, so every app that ran left its folders behind: 23
    of 23, from a few bytes (Wireshark) to 482 MB (Lutris) and 462 MB
    (Discord). This is plumeau's main target for phase 3.
-2. **Flatpaks almost always stay in `~/.var/app/<id>`**, which plumeau's
-   Flatpak plugin already finds. Only 2 of 23 also write outside: VS Code
+2. **Flatpaks mostly stay in `~/.var/app/<id>`**, which plumeau's
+   Flatpak plugin already finds. Only 2 of these 23 also write outside (but
+   55 of the 447 Flatpaks measured on 2026-12-15/16 do, see the
+   [fifth batch](#fifth-batch-412-flatpaks-deb-and-rpm-2026-12-16)): VS Code
    (`~/.vscode`, `~/.vscode-shared`, `~/.copilot`) and GIMP
    (`~/.config/GIMP`).
 3. **The same app does not use the same folders in both forms.** GIMP uses
@@ -285,6 +289,73 @@ in Arch's official repositories, so the others were measured as Flatpaks only.
 | DBeaver (`io.dbeaver.DBeaverCommunity`) | dbeaver | `~/.local/share/DBeaverData`<br>`~/.eclipse` (2 MB, shared) | none | 2 MB | high once used (saved connections) |
 | Anki (`net.ankiweb.Anki`) | anki | `~/.local/share/Anki2` | none | 327 KB | high once used (decks, reviews) |
 
+## Fifth batch: 412 Flatpaks, deb and rpm (2026-12-16)
+
+The 412 most installed Flathub apps not covered yet (Flathub's popularity
+ranking: all the not yet covered apps among its ~510 most installed), plus, for every app that has one, its **Debian 13
+package** (`.deb`, 77 measured) and its **Fedora package** (`.rpm`, 90
+measured), and 39 more Arch packages. Debian and Fedora are new: the package
+survey now takes `--distro debian` or `--distro fedora`. Debian 13 is
+plumeau's target and Bazzite is built on Fedora, so these two columns matter
+more than the Arch one. Packages were found by the app id in each
+distribution's file lists (Debian's `Contents-amd64`, `dnf repoquery`).
+Everything ran with `--jobs` (4 to 6 apps at a time), about 4 hours in all.
+Two Flatpaks could not be measured (Wine and QGIS publish several branches).
+
+The full per-app tables are generated in [`tables/`](tables/):
+[Flatpak](tables/flatpak.md), [Debian](tables/debian.md),
+[Fedora](tables/fedora.md), [Arch](tables/arch.md).
+
+**What this batch adds**
+
+1. **One Flatpak in eight writes outside `~/.var/app`.** 55 of the 447
+   Flatpaks measured on 2026-12-15/16 left something outside their own
+   folder; for 39 the app wrote it itself (not Flatpak's empty `:create`
+   folders). The biggest: XIVLauncher `~/.xlcore` (723 MB), Arduino IDE
+   `~/.arduino15` (414 MB) and `~/Arduino`, Zotero `~/Zotero` (41 MB, the
+   user's library) and `~/.zotero`, OpenToonz `~/.config/OpenToonz` (26 MB),
+   Dropbox `~/.dropbox` (19 MB), Joplin `~/.config/joplin-desktop` (18 MB) and
+   `~/JoplinBackup`, Stellarium `~/.stellarium`. Others: VSCodium
+   (`~/.vscode-oss`), AnyDesk (`~/.anydesk`), Logseq (`~/.logseq`), Bitwig
+   (`~/.BitwigStudio`), Android Studio (`~/.android`), Podman Desktop
+   (`~/.redhat`), OpenShot (`~/.openshot_qt`), Avidemux (`~/.avidemux6`).
+   The Flatpak plugin alone misses all of them: they need app definitions.
+2. **Flatpaks that create other apps' folders.** AB Download Manager makes
+   `~/.config/google-chrome`, `~/.config/chromium`, `~/.config/vivaldi`,
+   `~/.config/opera`, `~/.config/microsoft-edge`, `~/.config/BraveSoftware`
+   and `~/.mozilla` (for its browser integration) even when no browser is
+   installed. A scan that finds `~/.config/google-chrome` must not conclude
+   that Chrome was installed. Likewise sshpilot creates `~/.ssh`, MangoJuice
+   `~/.config/MangoHud`, Ignition `~/.config/autostart`, Fcitx5
+   `~/.config/ibus`.
+3. **Files that belong to the user, written by an app.** GitHub Desktop
+   writes `~/.gitconfig`; KDevelop (Fedora package) writes `~/.bash_history`.
+   These are never leftovers, whoever created them (safety rule 8).
+4. **More visible folders in the home and in user folders**: `~/Arduino`,
+   `~/Zotero`, `~/bruno`, `~/Warpinator`, `~/Bitwig Studio`,
+   `~/Jellyfin Server Media`, `~/Applications`, `~/PortProton`,
+   `~/Documents/MuseScore4`, `~/Documents/JASP_Sandbox`,
+   `~/Pictures/smplayer_screenshots`, `~/Music|Pictures|Videos/OpenBoard`,
+   `~/Videos/.openshot-tmp`, and PortProton puts a shortcut in `~/Desktop`.
+   User folders hold the user's work: an app definition may point at them,
+   but caution must stay `high`, and only an empty folder may be proposed.
+5. **Debian and Fedora use the same folder names.** For 71 apps measured in
+   both, 35 left exactly the same paths and the others differ by a few files
+   (KDE's `UserFeedback` state files on Fedora, a cache written or not, an
+   app that started on one and not the other), not by folder names. One clear
+   exception: **Thunderbird** uses `~/.thunderbird` on Debian 13 (version
+   140 ESR) but `~/.config/thunderbird` on Fedora and Arch. App definitions
+   can list paths per app rather than per distribution, with such exceptions.
+6. **More shared places**, now in the script's shared list:
+   `~/.cache/mesa_shader_cache_db` (newer Mesa), `~/.cache/qtshadercache-*`,
+   `~/.local/share/Trash` (created by Dolphin: the desktop's trash!),
+   `~/.config/enchant` (spell checker), `~/.config/goa-1.0` (GNOME online
+   accounts), `~/.config/libaccounts-glib`, `~/.cache/tracker3`,
+   `~/.cache/gtk-4.0`, `~/.java` (seven Java apps), `~/.pki`.
+7. **Size after one start**: Mocktail 3.7 GB, LM Studio 2.2 GB, TwintailLauncher
+   1.5 GB, Epic 1.4 GB, PortProton 666 MB, Minecraft 559 MB, Fightcade 431 MB,
+   IntelliJ Ultimate 413 MB, all inside `~/.var/app`.
+
 ## Limits
 
 - **One launch, no use.** No login, no file opened, no extension or game
@@ -305,6 +376,11 @@ in Arch's official repositories, so the others were measured as Flatpaks only.
   until it is completed; JetBrains IDEs create empty folders until a setting
   is saved. Steam only bootstrapped its client (73 MB) in 90 seconds.
 - KDE desktop parts (Dolphin, Konsole…) were not measured.
+- **Fifth batch, one start only, 90 seconds**, like the others. Debian and
+  Fedora packages were only measured where the distribution ships the app
+  in its main repositories (no RPM Fusion, no PPAs, no Debian i386, so
+  `steam-installer` could not be installed). The Debian `libreoffice`
+  metapackage has no menu entry of its own and was skipped.
 - **Fourth batch, network.** It ran in a cloud container whose internet
   access goes through a proxy with its own certificate. The images trusted it;
   inside the Flatpak sandbox it was passed with `flatpak override` (stored in
@@ -323,8 +399,8 @@ in Arch's official repositories, so the others were measured as Flatpaks only.
 Everything runs in `docker run --rm` containers. The Flatpak survey runs as
 an ordinary user, never root, with three Docker options that let bubblewrap
 (Flatpak's sandbox) start; no `--privileged`. The package survey keeps Docker's
-default isolation: root inside the container only for pacman, the app runs as
-an ordinary user. Downloads are cached in Docker volumes between runs, one per
+default isolation: root inside the container only for the package manager
+(pacman, apt or dnf), the app runs as an ordinary user. Downloads are cached in Docker volumes between runs, one per
 app running at the same time (`--jobs`), so two containers never write to the
 same cache; `survey.py cleanup` and `survey_native.py cleanup` remove the
 images, the base images and all these volumes.
@@ -336,10 +412,12 @@ Needs Docker and a few GB of free disk. From this folder:
     ./survey.py apps --top 30          # pick the apps (pkgstats + Flathub)
     ./survey.py run org.gimp.GIMP      # Flatpak, one or more Flathub ids
     ./survey_native.py run gimp        # Arch package, one or more names
+    ./survey_native.py --distro debian run gimp   # Debian 13 package (.deb)
+    ./survey_native.py --distro fedora run gimp   # Fedora package (.rpm)
     ./survey.py run ID1 ID2 ID3 --jobs 3   # three apps at the same time
     ./survey.py report                 # Markdown tables from out/
     ./survey_native.py report
-    ./survey.py cleanup && ./survey_native.py cleanup
+    ./survey.py cleanup && ./survey_native.py cleanup   # add --distro for the others
 
 `--jobs N` runs N apps at once, each in its own container with its own cache
 volume. Count about 4 GB of free disk and 1 to 2 GB of memory per job; the
