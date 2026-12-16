@@ -8,6 +8,7 @@ host keeps nothing. Standard library only.
     survey.py run ID [ID...]   install, launch, uninstall, compare (per app)
                 [--jobs N]     ... N apps at a time, each in its own container
     survey.py report           Markdown table from the results
+    survey.py shared           places written by several apps (all formats)
     survey.py cleanup          remove the Docker image and the runtime cache
 
 How `run` works, for each app, in a fresh container whose home only holds the
@@ -563,6 +564,45 @@ def remove_volumes(name: str) -> None:
         subprocess.run(["docker", "volume", "rm", *found], check=False)
 
 
+# Result folders (see survey_native.py) and the format each one measured
+FORMATS = {
+    "results": "flatpak",
+    "results-native": "arch",
+    "results-deb": "deb",
+    "results-rpm": "rpm",
+}
+
+
+def cmd_shared(args: argparse.Namespace) -> None:
+    """Places outside ~/.var/app written by at least two different apps.
+
+    Reads every result folder (Flatpak, Arch, Debian, Fedora). The same app
+    measured in several formats must not count twice, so the count is the
+    highest number of different apps in any one format.
+    """
+    apps: dict[str, dict[str, set[str]]] = {}  # path -> format -> app names
+    for folder in (OUT / name for name in FORMATS):
+        for file in folder.glob("*.json"):
+            data = json.loads(file.read_text())
+            name = data.get("id") or data["package"]
+            for item in data["leftovers"]:
+                path = item["path"]
+                # hashed names (Qt and KDE caches) count as one place
+                for prefix in ("~/.cache/qtshadercache-", "~/.cache/ksycoca"):
+                    if path.startswith(prefix):
+                        path = prefix + "*"
+                if not path.startswith("~/.var/app/"):
+                    apps.setdefault(path, {}).setdefault(folder.name, set()).add(name)
+    print("| Place | Apps | Formats | Examples |")
+    print("|---|---|---|---|")
+    count = {path: max(map(len, by.values())) for path, by in apps.items()}
+    for path in sorted(count, key=lambda p: (-count[p], p)):
+        if count[path] >= 2:
+            names = sorted(set().union(*apps[path].values()))
+            formats = ", ".join(FORMATS[f] for f in sorted(apps[path]))
+            print(f"| `{path}` | {count[path]} | {formats} | {', '.join(names[:4])} |")
+
+
 def cmd_cleanup(args: argparse.Namespace) -> None:
     """Leave Docker as it was before the survey (base image included)."""
     subprocess.run(["docker", "image", "rm", IMAGE, "debian:trixie-slim"], check=False)
@@ -588,6 +628,7 @@ def main() -> None:
     inside.add_argument("id")
     inside.add_argument("--seconds", type=int, default=90)
     sub.add_parser("report")
+    sub.add_parser("shared")
     sub.add_parser("cleanup")
     args = parser.parse_args()
     if args.command != "inside":
