@@ -1,3 +1,4 @@
+import os
 import subprocess
 from datetime import date
 from pathlib import Path
@@ -293,3 +294,16 @@ def test_with_the_debian_package_root_runs_its_helper(
     clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
 
     assert commands[0] == ["pkexec", str(helper), "/etc/vlc/vlcrc"]
+
+
+def test_trash_takes_a_name_that_is_not_utf8(tmp_path: Path, trash_dir: Path) -> None:
+    # A file name is bytes, and may hold some that are not valid UTF-8
+    # (here 0xff). The trash must take it, and remember its real bytes.
+    item = tmp_path / os.fsdecode(b"caf\xff")
+    item.write_text("x")
+
+    clean.trash(item)
+
+    assert not item.exists()
+    info = (trash_dir / "info" / f"{item.name}.trashinfo").read_text()
+    assert f"Path={tmp_path}/caf%FF\n" in info

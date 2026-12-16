@@ -81,8 +81,9 @@ def clean_command(
                 file=sys.stderr,
             )
             return 1
-        # dict.fromkeys drops a path given twice, keeping the order.
-        selected = [by_path[p] for p in dict.fromkeys(paths)]
+        # dict.fromkeys drops a leftover named twice, keeping the order,
+        # e.g. once as "/home/ada/x" and once as "~/x".
+        selected = list(dict.fromkeys(by_path[p] for p in paths))
     else:
         # Safety rule 3: only what would be ticked in advance.
         selected = [r for r in residues if selection.preselected(r)]

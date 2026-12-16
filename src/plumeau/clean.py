@@ -64,7 +64,9 @@ def trash(path: Path) -> None:
     with os.fdopen(descriptor, "w") as stream:
         stream.write(
             "[Trash Info]\n"
-            f"Path={quote(str(path))}\n"
+            # fsencode: the bytes of the name, even those that are not
+            # valid UTF-8, which quote() could not encode as text.
+            f"Path={quote(os.fsencode(path))}\n"
             f"DeletionDate={datetime.now():%Y-%m-%dT%H:%M:%S}\n"
         )
     try:

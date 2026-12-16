@@ -199,3 +199,37 @@ def test_failed_scan_as_root_removes_nothing(
 
     assert "database locked" in capsys.readouterr().err
     assert not (tmp_path / "backups").exists()
+
+
+def test_a_path_given_twice_is_removed_once(tmp_path: Path) -> None:
+    conf = tmp_path / "vlcrc"
+    conf.write_text("x")
+
+    archive = system.backup_and_remove([conf, conf], tmp_path / "backups")
+
+    assert not conf.exists()
+    with tarfile.open(archive) as tar:
+        assert tar.getnames() == [str(conf).lstrip("/")]
+
+
+def test_failed_deletion_says_where_the_backup_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Safety rule 7: if a file cannot be deleted after the backup (e.g. it
+    # is marked immutable), the files before it are gone: the user must
+    # learn where they are saved.
+    first, second = tmp_path / "a", tmp_path / "b"
+    first.write_text("x")
+    second.write_text("y")
+    unlink = Path.unlink
+
+    def refuse_b(path: Path, missing_ok: bool = False) -> None:
+        if path == second:
+            raise PermissionError(1, "Operation not permitted", str(path))
+        unlink(path, missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", refuse_b)
+
+    with pytest.raises(OSError, match="backup of all of them: .*plumeau-"):
+        system.backup_and_remove([first, second], tmp_path / "backups")
+    assert not first.exists()

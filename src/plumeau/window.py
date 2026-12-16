@@ -217,7 +217,11 @@ class Window:
         self.scan_action.set_enabled(True)
 
     def show_error(self, error: Exception) -> bool:
-        self.error_page.set_description(GLib.markup_escape_text(str(error)))
+        # An error may quote a file name holding bytes that are not valid
+        # UTF-8. GTK only takes valid UTF-8: write those bytes as "\udcff",
+        # or the window would stay on "Scanning…" without a word.
+        text = str(error).encode("utf-8", "backslashreplace").decode("utf-8")
+        self.error_page.set_description(GLib.markup_escape_text(text))
         self.stack.set_visible_child_name("error")
         self.scan_finished()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]

@@ -73,6 +73,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A home item whose name holds bytes that are not valid UTF-8 now goes to
+  the trash, instead of stopping `plumeau clean` with a Python error and
+  leaving an empty file in the trash.
+- If a system file cannot be deleted after the backup, the error says
+  where the backup archive is. A leftover named twice (full path and
+  `~/...`) is removed once.
+- The window shows a scan error that quotes such a name, instead of
+  staying on "Scanning…".
 - File names holding a line break, invisible characters or bytes that are
   not valid UTF-8 are shown escaped (`\n`, `\xff`) in the list, the
   window and the summary, so that one path can never look like two or like
