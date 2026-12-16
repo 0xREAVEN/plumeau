@@ -88,9 +88,13 @@ def test_names_are_shown_as_they_are_not_as_markup(win: window.Window) -> None:
 
     win.show_results([odd])
 
+    # Read what the labels show: libadwaita 1.7 and 1.8 (Fedora 43) do not
+    # store the title the same way, but both must display it as it is.
+    from gi.repository import Gtk
+
     page = win.stack.get_child_by_name("results")
-    titles = [w.get_title() for w in inside(page) if hasattr(w, "get_title")]
-    assert "R&D <tools>" in titles
+    shown = [w.get_text() for w in inside(page) if isinstance(w, Gtk.Label)]
+    assert "R&D <tools>" in shown
 
 
 def inside(widget: Any) -> Iterator[Any]:
