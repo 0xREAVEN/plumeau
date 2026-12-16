@@ -356,6 +356,39 @@ The full per-app tables are generated in [`tables/`](tables/):
    1.5 GB, Epic 1.4 GB, PortProton 666 MB, Minecraft 559 MB, Fightcade 431 MB,
    IntelliJ Ultimate 413 MB, all inside `~/.var/app`.
 
+### KDE Connect and GSConnect (2026-12-16)
+
+Checked because they were suspected of creating many folders. Measured as
+Debian and Fedora packages, starting their background service (the part a
+desktop session starts by itself) for 60 seconds:
+
+- **KDE Connect** (`kdeconnect`, `kde-connect`) leaves `~/.config/kdeconnect`
+  (its certificate and private key, which identify this computer to paired
+  phones) and `~/.cache/kdeconnect.app`. Nothing else.
+- **GSConnect as a package** (`gnome-shell-extension-gsconnect`) leaves
+  `~/.config/gsconnect` (certificate and key) and an empty
+  `~/.cache/gsconnect`.
+- **GSConnect installed by the user** (from extensions.gnome.org or Extension
+  Manager, common on Bazzite) does much more. Its code
+  ([`src/utils/setup.js`](https://github.com/GSConnect/gnome-shell-extension-gsconnect/blob/main/src/utils/setup.js),
+  read on 2026-12-16, not measured: it needs a running GNOME Shell) writes
+  browser-integration files into **ten browser folders**, creating them if
+  needed: `~/.config/chromium`, `google-chrome`, `google-chrome-beta`,
+  `google-chrome-unstable`, `BraveSoftware/Brave-Browser` (and `-Beta`,
+  `-Nightly`), `microsoft-edge-dev`, `microsoft-edge-beta` (each with a
+  `NativeMessagingHosts/` subfolder), and `~/.mozilla` or `~/.config/mozilla`
+  (`native-messaging-hosts/`). It also writes a D-Bus service, two menu
+  entries and two icons under `~/.local/share`, and links in
+  `~/.local/share/nautilus-python/extensions` and
+  `~/.local/share/nemo-python/extensions`. Browser integration is on by
+  default (setting `create-native-messaging-hosts`).
+
+So, like AB Download Manager above, a user-installed GSConnect makes it look
+as if Chrome, Brave or Edge had been installed. For plumeau: a browser folder
+that holds nothing but `NativeMessagingHosts/` is not that browser's
+leftover; the manifest file inside it (`org.gnome.shell.extensions.gsconnect.json`)
+belongs to GSConnect.
+
 ## Limits
 
 - **One launch, no use.** No login, no file opened, no extension or game
