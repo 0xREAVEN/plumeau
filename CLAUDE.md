@@ -61,6 +61,9 @@ the Debian package.
   translation.
 - `tools/leftover-survey/`: scripts that measure what real apps leave in
   the home folder, and `FINDINGS.md` with the results. Input for phase 3.
+- `tools/cross-check/`: the survey checked against the Arch wiki,
+  xdg-ninja, Debian's lists and piuparts, plus a measure of Debian system
+  packages (`FINDINGS.md`).
 
 ## Safety rules
 
