@@ -56,9 +56,18 @@ user-facing messages translated in `po/fr.po`.
 
 ## Releasing (maintainer)
 
-1. Merge `dev` into `main`, update `CHANGELOG.md` and the version.
-2. Create a GitHub release with a `vX.Y.Z` tag.
-3. Attach the files built by the CI from that commit: the `.deb`, the
-   `Plumeau-x86_64.AppImage`, its `Plumeau-x86_64.AppImage.zsync` and the
-   `SHA256SUMS` files. The `.zsync` file is what lets AppImage users
-   update: without it, their update tool finds nothing.
+1. On `dev`, in one pull request: set the version in `pyproject.toml`
+   (`0.1.0`) and in `debian/changelog` (`dch -v 0.1.0`, then
+   `dch -r`), and rename the `[Unreleased]` section of `CHANGELOG.md` to
+   `[0.1.0] - <date>`, with a new empty `[Unreleased]` above it.
+2. Merge `dev` into `main`.
+3. Tag that commit of `main` and push the tag:
+   `git tag -a v0.1.0 -m "plumeau 0.1.0" && git push origin v0.1.0`.
+4. The Release workflow checks that the tag, `pyproject.toml`,
+   `debian/changelog` and `CHANGELOG.md` agree, builds and tests the
+   `.deb` and the AppImage, and prepares a **draft** GitHub release with
+   them, the AppImage's `.zsync` file (without it, AppImage update tools
+   find nothing) and `SHA256SUMS`. Its notes are the changelog section.
+5. Read the draft on GitHub (Releases), then press Publish.
+6. Afterwards, on `dev`: set the next development version
+   (`0.2.0.dev0`, `0.2.0~dev0` in `debian/changelog`).
