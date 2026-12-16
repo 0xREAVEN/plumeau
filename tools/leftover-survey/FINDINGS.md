@@ -1,11 +1,12 @@
 # What apps leave in the home folder after uninstall
 
-Survey of 2026-12-03 to 2026-12-16, **517 apps** in all: 23 popular apps,
+Survey of 2026-12-03 to 2026-12-16, **1005 apps** in all: 23 popular apps,
 then 15 heavier ones (see [Second batch](#second-batch-heavier-apps-2026-12-06)),
 33 more (see [Third batch](#third-batch-33-more-popular-apps-2026-12-07)),
 35 games and popular apps (see [Fourth batch](#fourth-batch-games-and-popular-apps-2026-12-15))
-and 412 more Flatpaks with Debian and Fedora packages (see
-[Fifth batch](#fifth-batch-412-flatpaks-deb-and-rpm-2026-12-16)). The first
+412 more Flatpaks with Debian and Fedora packages (see
+[Fifth batch](#fifth-batch-412-flatpaks-deb-and-rpm-2026-12-16)) and 488
+more (see [Sixth batch](#sixth-batch-488-more-apps-2026-12-16)). The first
 batches were each measured twice,
 once as a **Flatpak** (`survey.py`) and once as a **system package**
 (`survey_native.py`, pacman in an Arch Linux container). Each app was
@@ -388,6 +389,48 @@ as if Chrome, Brave or Edge had been installed. For plumeau: a browser folder
 that holds nothing but `NativeMessagingHosts/` is not that browser's
 leftover; the manifest file inside it (`org.gnome.shell.extensions.gsconnect.json`)
 belongs to GSConnect.
+
+## Sixth batch: 488 more apps (2026-12-16)
+
+The next 490 Flathub apps by popularity (488 measured: TeamSpeak and Baidu
+NetDisk refused their own downloads), with the same method, plus their
+Debian 13 packages (85), Fedora packages (108) and Arch packages (122, all measured).
+This brings the survey to 1005 distinct apps. The tables in
+[`tables/`](tables/) cover this batch too.
+
+**What this batch adds**
+
+1. **The proportion holds: one Flatpak in eleven to twelve writes outside
+   `~/.var/app`** (41 of 488; 30 written by the app itself). Over the 935
+   Flatpaks measured on 2026-12-15/16 that is 96, about one in ten.
+2. **Java apps leave `~/.java`**: Ghidra, NetBeans, Arduino, Weasis, ZAP,
+   jadx, Logisim, Freeplane, TuxGuitar and six JetBrains IDEs (CLion,
+   Rider, RustRover, WebStorm, DataGrip, after IntelliJ and PyCharm). It is
+   Java's own preferences folder, shared by every Java app: never one app's
+   leftover. Next to it, each one has its own folder in the home:
+   `~/.netbeans`, `~/.weasis` (115 MB), `~/.ZAP` (192 MB), `~/.swt`,
+   `~/.gervill`.
+3. **Big own folders in the home**: Synology Drive `~/.SynologyDrive`
+   (489 MB), FlightGear `~/.fgfs` (192 MB, Fedora package), Dungeon Crawl
+   `~/.crawl`, `~/.mongodb` (Compass), `~/.mmex` (Money Manager Ex),
+   `~/.zenmap`, `~/.mempalace`.
+4. **Tools that create folders for the whole desktop.** SaveDesktop makes
+   `~/.themes`, `~/.icons`, `~/.fonts`, `~/.xfce4` and `~/.cinnamon`
+   (Flatpak `:create`); Rewaita and Pantheon Tweaks make `~/.config/gtk-3.0`,
+   `~/.config/gtk-4.0` and `~/.icons`; MenuLibre makes `~/.gnome`. Those
+   belong to the desktop, not to the tool. Seahorse (Passwords and Keys) and
+   Merkuro make `~/.gnupg` and `~/.ssh`: the user's keys, never proposed.
+5. **More user folders**: `~/Projects` (GNOME Builder, 9 MB: a sample
+   project it creates), `~/Audiobooks` (Cozy), `~/Documents/Notes`
+   (Marknote), `~/Music/n-Track`, `~/OnionShare`, `~/Amiberry`, `~/Arduino`.
+6. **Autostart entries** again: StreamController, Vorta, Startup
+   Configuration, PinApp (`~/.config/autostart`).
+7. **Debian and Fedora still agree on folder names** (38 of 67 apps measured
+   in both left exactly the same paths, the rest differ by a file or a
+   cache, not a folder name).
+8. **Biggest in `~/.var/app` after one start**: Wheel Wizard 2.3 GB,
+   Bengal Download Manager 502 MB, JetBrains IDEs ~400 MB each, Albion
+   Online 407 MB.
 
 ## Limits
 
