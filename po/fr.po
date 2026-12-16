@@ -4,134 +4,157 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plumeau\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 16:47+0000\n"
+"POT-Creation-Date: 2026-12-16 22:53+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/plumeau/clean.py:86
-msgid "pkexec is missing. On Debian: sudo apt install pkexec"
-msgstr "pkexec est absent. Sur Debian : sudo apt install pkexec"
-
-#: src/plumeau/clean.py:90
-msgid "Administrator password not given: system files kept."
-msgstr "Mot de passe administrateur non donné : fichiers système conservés."
-
-#: src/plumeau/cli.py:18
-msgid "Find and explain files left behind by uninstalled software."
-msgstr "Trouve et explique les fichiers laissés par les logiciels désinstallés."
-
-#: src/plumeau/cli.py:21
-msgid "list leftovers, change nothing"
-msgstr "lister les résidus, sans rien modifier"
-
-#: src/plumeau/cli.py:22
-msgid "print JSON for scripts"
-msgstr "afficher du JSON pour les scripts"
-
-#: src/plumeau/cli.py:25
-msgid "remove leftovers, after showing them and asking"
-msgstr "supprimer des résidus, après les avoir montrés et avoir demandé"
-
-#: src/plumeau/cli.py:27
-msgid "Without PATH, remove the leftovers that are sure and hold nothing precious. Files of your home go to the trash; system files are backed up in /var/backups/plumeau, then deleted."
-msgstr "Sans PATH, supprime les résidus sûrs qui ne contiennent rien de précieux. Les fichiers de votre dossier personnel vont à la corbeille ; les fichiers système sont sauvegardés dans /var/backups/plumeau, puis supprimés."
-
-#: src/plumeau/cli.py:33
-msgid "remove only these leftovers"
-msgstr "supprimer seulement ces résidus"
-
-#: src/plumeau/cli.py:36
-msgid "show what would be done, do nothing"
-msgstr "montrer ce qui serait fait, sans rien faire"
-
-#: src/plumeau/cli.py:38
-msgid "do not ask to confirm"
-msgstr "ne pas demander de confirmation"
-
-#: src/plumeau/cli.py:45
-msgid "do not run this plugin (can be repeated)"
-msgstr "ne pas lancer ce greffon (option répétable)"
-
-#: src/plumeau/cli.py:53
-#, python-brace-format
-msgid "plumeau: scan failed: {error}"
-msgstr "plumeau : échec du scan : {error}"
-
-#: src/plumeau/cli.py:75
-#, python-brace-format
-msgid "plumeau: not a leftover: {path}"
-msgstr "plumeau : ce n'est pas un résidu : {path}"
-
-#: src/plumeau/cli.py:84
-msgid "Nothing to remove."
-msgstr "Rien à supprimer."
-
-#: src/plumeau/cli.py:90
-msgid "backed up, then deleted (administrator password)"
-msgstr "sauvegardé, puis supprimé (mot de passe administrateur)"
-
-#: src/plumeau/cli.py:92
-msgid "to the trash"
-msgstr "à la corbeille"
-
-#: src/plumeau/cli.py:98
-msgid "Remove? [y/N] "
-msgstr "Supprimer ? [o/N] "
-
-#: src/plumeau/cli.py:99
-msgid "Nothing removed."
-msgstr "Rien n'a été supprimé."
-
-#: src/plumeau/cli.py:104 src/plumeau/window.py:367
+#: src/plumeau/clean.py:81
 #, python-brace-format
 msgid "Backup of the system files: {path}"
 msgstr "Sauvegarde des fichiers système : {path}"
 
-#: src/plumeau/cli.py:106
+#: src/plumeau/clean.py:84
+#, python-brace-format
+msgid "To put them back: sudo tar -xzf {path} -C /"
+msgstr "Pour les remettre : sudo tar -xzf {path} -C /"
+
+#: src/plumeau/clean.py:109
+msgid "it is on another disk than the trash, left in place"
+msgstr "il est sur un autre disque que la corbeille, laissé en place"
+
+#: src/plumeau/clean.py:133
+msgid "pkexec is missing. On Debian: sudo apt install pkexec"
+msgstr "pkexec est absent. Sur Debian : sudo apt install pkexec"
+
+#: src/plumeau/clean.py:137
+msgid "Administrator password not given: system files kept."
+msgstr "Mot de passe administrateur non donné : fichiers système conservés."
+
+#: src/plumeau/cli.py:17
+msgid "Find and explain files left behind by uninstalled software."
+msgstr ""
+"Trouve et explique les fichiers laissés par les logiciels désinstallés."
+
+#: src/plumeau/cli.py:20
+msgid "list leftovers, change nothing"
+msgstr "lister les résidus, sans rien modifier"
+
+#: src/plumeau/cli.py:21
+msgid "print JSON for scripts"
+msgstr "afficher du JSON pour les scripts"
+
+#: src/plumeau/cli.py:24
+msgid "remove leftovers, after showing them and asking"
+msgstr "supprimer des résidus, après les avoir montrés et avoir demandé"
+
+#: src/plumeau/cli.py:26
+msgid ""
+"Without PATH, remove the leftovers that are sure and hold nothing precious. "
+"Files of your home go to the trash; system files are backed up in /var/"
+"backups/plumeau, then deleted."
+msgstr ""
+"Sans PATH, supprime les résidus sûrs qui ne contiennent rien de précieux. "
+"Les fichiers de votre dossier personnel vont à la corbeille ; les fichiers "
+"système sont sauvegardés dans /var/backups/plumeau, puis supprimés."
+
+#: src/plumeau/cli.py:32
+msgid "remove only these leftovers"
+msgstr "supprimer seulement ces résidus"
+
+#: src/plumeau/cli.py:35
+msgid "show what would be done, do nothing"
+msgstr "montrer ce qui serait fait, sans rien faire"
+
+#: src/plumeau/cli.py:37
+msgid "do not ask to confirm"
+msgstr "ne pas demander de confirmation"
+
+#: src/plumeau/cli.py:44
+msgid "do not run this plugin (can be repeated)"
+msgstr "ne pas lancer ce greffon (option répétable)"
+
+#: src/plumeau/cli.py:52
+#, python-brace-format
+msgid "plumeau: scan failed: {error}"
+msgstr "plumeau : échec du scan : {error}"
+
+#: src/plumeau/cli.py:71
+#, python-brace-format
+msgid "plumeau: not a leftover: {path}"
+msgstr "plumeau : ce n'est pas un résidu : {path}"
+
+#: src/plumeau/cli.py:81
+msgid "Nothing to remove."
+msgstr "Rien à supprimer."
+
+#: src/plumeau/cli.py:87
+msgid "backed up, then deleted (administrator password)"
+msgstr "sauvegardé, puis supprimé (mot de passe administrateur)"
+
+#: src/plumeau/cli.py:89
+msgid "to the trash"
+msgstr "à la corbeille"
+
+#: src/plumeau/cli.py:96
+msgid "Nothing removed."
+msgstr "Rien n'a été supprimé."
+
+#: src/plumeau/cli.py:103
 #, python-brace-format
 msgid "plumeau: not removed: {error}"
 msgstr "plumeau : non supprimé : {error}"
 
-#: src/plumeau/cli.py:109 src/plumeau/window.py:365
+#: src/plumeau/cli.py:106 src/plumeau/window.py:365 src/plumeau/window.py:370
 msgid "Done."
 msgstr "Terminé."
 
-#: src/plumeau/cli.py:116
+#: src/plumeau/cli.py:113
+msgid "Remove? [y/N] "
+msgstr "Supprimer ? [o/N] "
+
+#: src/plumeau/cli.py:123
 msgid "No leftovers found."
 msgstr "Aucun résidu trouvé."
 
-#: src/plumeau/cli.py:123 src/plumeau/window.py:216
+#: src/plumeau/cli.py:130 src/plumeau/window.py:212
 msgid "Unknown origin"
 msgstr "Origine inconnue"
 
-#: src/plumeau/cli.py:130 src/plumeau/window.py:283
+#: src/plumeau/cli.py:137 src/plumeau/window.py:279
 #, python-brace-format
 msgid "{name}, third-party plugin"
 msgstr "{name}, greffon tiers"
 
-#: src/plumeau/cli.py:139
+#: src/plumeau/cli.py:146
 #, python-brace-format
 msgid "Leftovers: {count}, total size: {total}"
 msgstr "Résidus : {count}, taille totale : {total}"
 
-#: src/plumeau/deb.py:79
+#: src/plumeau/deb.py:84
 #, python-brace-format
 msgid "Configuration file of the package {name}"
 msgstr "Fichier de configuration du paquet {name}"
 
-#: src/plumeau/deb.py:83
+#: src/plumeau/deb.py:88
 #, python-brace-format
 msgid "Package {name} was removed but its configuration was kept"
 msgstr "Le paquet {name} a été désinstallé mais sa configuration a été gardée"
 
-#: src/plumeau/flatpak.py:51
+#: src/plumeau/deb.py:117
+#, python-brace-format
+msgid ""
+"To install {packages} again and get back the configuration files, use: sudo "
+"apt install -o Dpkg::Options::=--force-confmiss {packages}"
+msgstr "Pour réinstaller {packages} et récupérer les fichiers de configuration : sudo apt install -o Dpkg::Options::=--force-confmiss {packages}"
+
+#: src/plumeau/flatpak.py:79
 #, python-brace-format
 msgid "Data of the Flatpak app {app}"
 msgstr "Données de l'appli Flatpak {app}"
 
-#: src/plumeau/flatpak.py:52
+#: src/plumeau/flatpak.py:80
 #, python-brace-format
 msgid "Flatpak app {app} is no longer installed"
 msgstr "L'appli Flatpak {app} n'est plus installée"
@@ -145,17 +168,17 @@ msgstr "plumeau-gtk a besoin de GTK 4, libadwaita et PyGObject : {error}"
 msgid "On Debian: sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1"
 msgstr "Sur Debian : sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1"
 
-#: src/plumeau/plugins.py:37
+#: src/plumeau/plugins.py:38
 #, python-brace-format
 msgid "two plugins are named {name}"
 msgstr "deux greffons s'appellent {name}"
 
-#: src/plumeau/plugins.py:40
+#: src/plumeau/plugins.py:41
 #, python-brace-format
 msgid "no plugin named {name}"
 msgstr "aucun greffon ne s'appelle {name}"
 
-#: src/plumeau/plugins.py:54
+#: src/plumeau/plugins.py:61
 #, python-brace-format
 msgid "plugin {name} did not return its own leftovers"
 msgstr "le greffon {name} n'a pas renvoyé ses propres résidus"
@@ -165,109 +188,117 @@ msgstr "le greffon {name} n'a pas renvoyé ses propres résidus"
 msgid "Selected: {count} of {total}, {size}"
 msgstr "Sélection : {count} sur {total}, {size}"
 
-#: src/plumeau/window.py:62
+#: src/plumeau/window.py:61
 msgid "certain"
 msgstr "certain"
 
-#: src/plumeau/window.py:63
+#: src/plumeau/window.py:62
 msgid "likely"
 msgstr "probable"
 
-#: src/plumeau/window.py:64
+#: src/plumeau/window.py:63
 msgid "uncertain"
 msgstr "incertain"
 
-#: src/plumeau/window.py:86
+#: src/plumeau/window.py:85
 msgid "Leftovers of uninstalled software"
 msgstr "Restes des logiciels désinstallés"
 
-#: src/plumeau/window.py:90
+#: src/plumeau/window.py:89
 msgid "Scan again"
 msgstr "Relancer l'analyse"
 
-#: src/plumeau/window.py:101
+#: src/plumeau/window.py:100
 msgid "Removing…"
 msgstr "Suppression…"
 
-#: src/plumeau/window.py:105
+#: src/plumeau/window.py:104
 msgid "Scan failed"
 msgstr "L'analyse a échoué"
 
-#: src/plumeau/window.py:107
+#: src/plumeau/window.py:106
 msgid "Try again"
 msgstr "Réessayer"
 
-#: src/plumeau/window.py:115
+#: src/plumeau/window.py:114
 msgid "No leftovers found"
 msgstr "Aucun résidu trouvé"
 
-#: src/plumeau/window.py:116
+#: src/plumeau/window.py:115
 msgid "Nothing was left behind by uninstalled software."
 msgstr "Les logiciels désinstallés n'ont rien laissé derrière eux."
 
-#: src/plumeau/window.py:123
+#: src/plumeau/window.py:122
 msgid "Remove…"
 msgstr "Supprimer…"
 
-#: src/plumeau/window.py:148
+#: src/plumeau/window.py:147
 msgid "Find leftovers"
 msgstr "Chercher les résidus"
 
-#: src/plumeau/window.py:150
-msgid "Look for files left behind by software you uninstalled. Scanning changes nothing and needs no password."
-msgstr "Cherche les fichiers laissés par les logiciels que vous avez désinstallés. L'analyse ne modifie rien et ne demande aucun mot de passe."
+#: src/plumeau/window.py:149
+msgid ""
+"Look for files left behind by software you uninstalled. Scanning changes "
+"nothing and needs no password."
+msgstr ""
+"Cherche les fichiers laissés par les logiciels que vous avez désinstallés. "
+"L'analyse ne modifie rien et ne demande aucun mot de passe."
 
-#: src/plumeau/window.py:154
+#: src/plumeau/window.py:153
 msgid "Scan"
 msgstr "Analyser"
 
-#: src/plumeau/window.py:164
+#: src/plumeau/window.py:163
 msgid "Scanning…"
 msgstr "Analyse en cours…"
 
-#: src/plumeau/window.py:164
+#: src/plumeau/window.py:163
 msgid "Nothing is changed."
 msgstr "Rien n'est modifié."
 
-#: src/plumeau/window.py:235
+#: src/plumeau/window.py:231
 #, python-brace-format
 msgid "Leftovers found: {count}"
 msgstr "Résidus trouvés : {count}"
 
-#: src/plumeau/window.py:268
+#: src/plumeau/window.py:264
 msgid "May hold data you care about"
 msgstr "Peut contenir des données importantes pour vous"
 
-#: src/plumeau/window.py:276
+#: src/plumeau/window.py:272
 msgid "Removing it will need administrator rights"
 msgstr "Sa suppression demandera les droits d'administrateur"
 
-#: src/plumeau/window.py:322
+#: src/plumeau/window.py:318
 #, python-brace-format
 msgid "To the trash: {count}"
 msgstr "À la corbeille : {count}"
 
-#: src/plumeau/window.py:326
+#: src/plumeau/window.py:322
 #, python-brace-format
-msgid "Backed up in /var/backups/plumeau, then deleted: {count}. Your administrator password will be asked."
-msgstr "Sauvegardés dans /var/backups/plumeau, puis supprimés : {count}. Votre mot de passe administrateur sera demandé."
+msgid ""
+"Backed up in /var/backups/plumeau, then deleted: {count}. Your administrator "
+"password will be asked."
+msgstr ""
+"Sauvegardés dans /var/backups/plumeau, puis supprimés : {count}. Votre mot "
+"de passe administrateur sera demandé."
 
-#: src/plumeau/window.py:331
+#: src/plumeau/window.py:327
 msgid "Remove the selected leftovers?"
 msgstr "Supprimer les résidus sélectionnés ?"
 
-#: src/plumeau/window.py:333
+#: src/plumeau/window.py:329
 msgid "Cancel"
 msgstr "Annuler"
 
-#: src/plumeau/window.py:334
+#: src/plumeau/window.py:330
 msgid "Remove"
 msgstr "Supprimer"
 
-#: src/plumeau/window.py:360
+#: src/plumeau/window.py:365
 msgid "Some leftovers were not removed"
 msgstr "Certains résidus n'ont pas été supprimés"
 
-#: src/plumeau/window.py:362
+#: src/plumeau/window.py:367
 msgid "Close"
 msgstr "Fermer"

@@ -97,3 +97,23 @@ def scan() -> list[Residue]:
                 )
             )
     return residues
+
+
+def reinstall_hint(removed: list[Residue]) -> str | None:
+    """Return how to install again the packages whose conffiles were removed.
+
+    dpkg takes a missing conffile for a choice of the administrator: when
+    the package is installed again, it does not put the file back, and the
+    package may then fail without its configuration. The option
+    --force-confmiss tells dpkg to put back the missing files.
+    """
+    # dict.fromkeys drops duplicates and keeps the order.
+    names = " ".join(
+        dict.fromkeys(r.origin for r in removed if r.backend == "deb" and r.origin)
+    )
+    if not names:
+        return None
+    return _(
+        "To install {packages} again and get back the configuration files, use: "
+        "sudo apt install -o Dpkg::Options::=--force-confmiss {packages}"
+    ).format(packages=names)

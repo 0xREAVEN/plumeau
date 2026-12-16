@@ -21,7 +21,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from plumeau import _, plugins
-from plumeau.clean import clean
+from plumeau.clean import clean, notes
 from plumeau.model import Caution, Confidence, Residue
 from plumeau.selection import human_size, preselected, summary
 
@@ -351,24 +351,23 @@ class Window:
                 errors, backup = clean(selected)
             except Exception as error:  # noqa: BLE001
                 errors, backup = [str(error)], None
-            GLib.idle_add(self.removed, errors, backup)
+            GLib.idle_add(self.removed, selected, errors, backup)
 
         threading.Thread(target=work, daemon=True).start()
 
-    def removed(self, errors: list[str], backup: Path | None) -> bool:
-        if errors:
-            dialog = Adw.AlertDialog(
-                heading=_("Some leftovers were not removed"), body="\n".join(errors)
-            )
+    def removed(
+        self, selected: list[Residue], errors: list[str], backup: Path | None
+    ) -> bool:
+        # The backup, how to restore it, how to reinstall: worth keeping on
+        # screen until the user closes it, unlike a toast.
+        lines = errors + (notes(selected, backup) if backup is not None else [])
+        if lines:
+            heading = _("Some leftovers were not removed") if errors else _("Done.")
+            dialog = Adw.AlertDialog(heading=heading, body="\n\n".join(lines))
             dialog.add_response("close", _("Close"))
             dialog.present(self.window)
         else:
             self.toasts.add_toast(Adw.Toast(title=_("Done.")))
-        if backup is not None:
-            message = _("Backup of the system files: {path}").format(path=backup)
-            self.toasts.add_toast(
-                Adw.Toast(title=GLib.markup_escape_text(message), timeout=0)
-            )
         self.scan()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 

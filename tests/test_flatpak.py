@@ -92,6 +92,19 @@ def test_home_without_flatpak_data_gives_nothing(
     assert flatpak.scan() == []
 
 
+def test_home_of_another_user_gives_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # "sudo plumeau scan" may keep HOME: root's flatpak list does not know
+    # the apps the user installed for themselves (safety rule 4).
+    make_app_data(tmp_path, "org.videolan.VLC")
+    fake_installed(monkeypatch, set())
+    someone_else = os.getuid() + 1
+    monkeypatch.setattr("os.getuid", lambda: someone_else)
+
+    assert flatpak.scan() == []
+
+
 def test_stray_files_and_links_are_ignored(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -74,6 +74,10 @@ Install it next to plumeau (`pipx inject plumeau ./plumeau-rpm`), and
 - If you cannot tell for sure, return nothing rather than guess. If a
   command you rely on fails, let the exception go: plumeau stops with an
   error instead of showing an incomplete list.
+- If you look in the home folder, check that it belongs to the user who
+  runs plumeau (`os.getuid()`). Through `sudo` or `su`, root may get the
+  home of a user whose own installed software it cannot list, and would
+  take it all for leftovers. The Flatpak plugin returns nothing then.
 - Choose a name no other plugin uses. plumeau refuses to run two plugins
   with the same name.
 
