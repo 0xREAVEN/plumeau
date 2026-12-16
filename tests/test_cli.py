@@ -184,6 +184,8 @@ def test_clean_shows_a_summary_then_removes_after_yes(
     )
     assert "Selected: 1 of 2, 48.2 kB" in out
     assert "Backup of the system files: /var/backups/plumeau/a.tar.gz" in out
+    assert "sudo tar -xzf /var/backups/plumeau/a.tar.gz -C /" in out
+    assert "Dpkg::Options::=--force-confmiss vlc" in out
 
 
 def test_clean_removes_nothing_without_yes(

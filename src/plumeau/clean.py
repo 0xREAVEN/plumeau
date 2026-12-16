@@ -14,6 +14,7 @@ program that had already taken over that account could then become root
 at the next password. With the package, root runs /usr/libexec/plumeau-system.
 """
 
+import errno
 import os
 import subprocess
 import sys
@@ -22,7 +23,7 @@ from itertools import count
 from pathlib import Path
 from urllib.parse import quote
 
-from plumeau import _
+from plumeau import _, deb
 from plumeau.model import Residue
 
 # The program that the Debian package installs to remove system files as
@@ -74,6 +75,20 @@ def trash(path: Path) -> None:
         raise
 
 
+def notes(selected: list[Residue], backup: Path) -> list[str]:
+    """Return what to tell once system files were backed up, then deleted."""
+    lines = [
+        _("Backup of the system files: {path}").format(path=backup),
+        # tar saved the paths without their leading "/" (etc/vlc/vlcrc):
+        # extracting from "/" puts each file back where it was.
+        _("To put them back: sudo tar -xzf {path} -C /").format(path=backup),
+    ]
+    hint = deb.reinstall_hint([r for r in selected if r.needs_root])
+    if hint:
+        lines.append(hint)
+    return lines
+
+
 def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     """Remove the selected leftovers.
 
@@ -86,7 +101,13 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
             try:
                 trash(residue.path)
             except OSError as error:
-                errors.append(f"{residue.path}: {error.strerror or error}")
+                reason = error.strerror or str(error)
+                if error.errno == errno.EXDEV:
+                    # The trash is in the home folder, on one disk. Moving
+                    # there from another disk would mean copying, then
+                    # deleting: we would rather leave the item in place.
+                    reason = _("it is on another disk than the trash, left in place")
+                errors.append(f"{residue.path}: {reason}")
 
     system = [str(r.path) for r in selected if r.needs_root]
     if not system:

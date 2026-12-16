@@ -60,3 +60,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A failed plugin command that captured no output no longer crashes the
   error report. A failure of pkexec itself is shown as it is.
 - `plumeau clean`: no answer or Ctrl+C at the prompt means no.
+- Flatpak: nothing is reported when plumeau runs as another user than the
+  owner of the home folder (e.g. `sudo` or `su` keeping `HOME`). Root's
+  `flatpak list` does not know the apps that user installed for themselves,
+  which would have looked uninstalled.
+- After removing system files, plumeau says how to restore the backup, and
+  how to install the package again with its configuration files: dpkg does
+  not put back a configuration file that was deleted, unless asked with
+  `--force-confmiss`. The window keeps these lines in a dialog.
+- An item on another disk than the trash is left in place with a clear
+  message, instead of "Invalid cross-device link".

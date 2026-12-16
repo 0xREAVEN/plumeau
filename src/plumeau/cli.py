@@ -5,7 +5,7 @@ import sys
 from itertools import groupby
 
 from plumeau import _, plugins, selection
-from plumeau.clean import clean
+from plumeau.clean import clean, notes
 from plumeau.model import Residue, to_json
 from plumeau.selection import human_size
 
@@ -98,7 +98,7 @@ def clean_command(
 
     errors, backup = clean(selected)
     if backup is not None:
-        print(_("Backup of the system files: {path}").format(path=backup))
+        print("\n".join(notes(selected, backup)))
     for error in errors:
         print(_("plumeau: not removed: {error}").format(error=error), file=sys.stderr)
     if errors:

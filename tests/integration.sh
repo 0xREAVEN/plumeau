@@ -53,4 +53,14 @@ tar -tzf "$archive" | grep -qx etc/nanorc || fail "/etc/nanorc is not in $archiv
 echo "a new scan no longer reports it"
 "$PLUMEAU" scan --json | grep -q /etc/nanorc && fail "/etc/nanorc still reported"
 
+echo "the backup puts the file back, as plumeau says"
+tar -xzf "$archive" -C /
+[ -f /etc/nanorc ] || fail "/etc/nanorc was not restored from $archive"
+rm /etc/nanorc
+
+echo "reinstalling with --force-confmiss gets the file back, as plumeau says"
+apt-get install -y -qq --no-install-recommends \
+    -o Dpkg::Options::=--force-confmiss nano >/dev/null
+[ -f /etc/nanorc ] || fail "/etc/nanorc not back after reinstalling nano"
+
 echo "OK"
