@@ -123,15 +123,14 @@ releases, an AppImage manager such as
 finds the latest release and downloads only what changed. plumeau itself
 never connects to the internet.
 
-### Why there is no Flatpak
+### Flatpak (planned)
 
-A Flatpak app runs in a sandbox: it does not see the system's package
-database (dpkg, rpm), nor the data of other Flatpak apps, nor can it ask
-for the administrator password. A Flatpak plumeau would need a permission
-that lets it run any command outside its sandbox, which removes the point
-of the sandbox. Flathub also does not accept system utilities meant to
-work on the host. So plumeau comes as a Debian package, an AppImage and
-with pipx, which all see the real system.
+A Flatpak of plumeau is planned, but it is not simple. A Flatpak app runs
+in a sandbox: it does not see the system's package database (dpkg, rpm),
+nor the data of other Flatpak apps, nor can it ask for the administrator
+password. A Flatpak plumeau will need to run those commands outside its
+sandbox, a wide permission that Flathub reviews closely. Until then, use
+the Debian package, the AppImage or pipx, which all see the real system.
 
 ### With pipx
 

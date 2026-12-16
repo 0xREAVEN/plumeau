@@ -50,8 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file: AppImage managers (Gear Lever, AppImageUpdate) can update it from
   the GitHub releases.
 - Issue forms for bug reports and app leftovers, `CONTRIBUTING.md` (how to
-  propose and update app definitions, how to release), and why there is
-  no Flatpak of plumeau in the README.
+  propose and update app definitions, how to release), and what a Flatpak
+  of plumeau will need, in the README.
 
 ### Security
 
