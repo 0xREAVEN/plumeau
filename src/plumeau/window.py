@@ -57,12 +57,39 @@ def tag(text: str, style: str | None = None) -> Any:
 
 def confidence_tag(confidence: Confidence) -> Any:
     """Return the confidence as a tag: green when certain, orange when likely."""
-    text, style = {
-        Confidence.CERTAIN: (_("certain"), "success"),
-        Confidence.LIKELY: (_("likely"), "warning"),
-        Confidence.UNCERTAIN: (_("uncertain"), None),
+    style = {
+        Confidence.CERTAIN: "success",
+        Confidence.LIKELY: "warning",
+        Confidence.UNCERTAIN: None,
     }[confidence]
-    return tag(text, style)
+    return tag(confidence_text(confidence), style)
+
+
+def confidence_text(confidence: Confidence) -> str:
+    return {
+        Confidence.CERTAIN: _("certain"),
+        Confidence.LIKELY: _("likely"),
+        Confidence.UNCERTAIN: _("uncertain"),
+    }[confidence]
+
+
+def spoken(residue: Residue) -> str:
+    """Return what a screen reader says about a line, after its title.
+
+    A screen reader (Orca, for blind users) reads the title of a line with
+    its check box, but not the rest: two lines titled "Configuration of
+    vlc" would sound the same. Safety rule 2 applies to them too, so this
+    text holds everything the line shows: path, reason, size, tags.
+    """
+    parts = [shown_path(residue.path), residue.reason, human_size(residue.size)]
+    parts.append(confidence_text(residue.confidence))
+    if residue.caution == Caution.HIGH:
+        parts.append(_("May hold data you care about"))
+    if residue.needs_root:
+        parts.append(_("Removing it will need administrator rights"))
+    if not plugins.builtin(residue.backend):
+        parts.append(_("{name}, third-party plugin").format(name=residue.backend))
+    return ". ".join(parts)
 
 
 class Window:
@@ -175,11 +202,21 @@ class Window:
         page.set_child(cancel)
         return page
 
+    def show_page(self, name: str, sentence: str) -> None:
+        """Show one page of the stack, and say so to screen readers.
+
+        A blind user does not see the page change; the button that had the
+        keyboard focus may even be gone. GTK passes the sentence to the
+        screen reader, which reads it out.
+        """
+        self.stack.set_visible_child_name(name)
+        self.window.announce(sentence, Gtk.AccessibleAnnouncementPriority.MEDIUM)
+
     def scan(self) -> None:
         """Start a scan in the background so that the window stays responsive."""
         self.scan_action.set_enabled(False)
         self.action_bar.set_revealed(False)
-        self.stack.set_visible_child_name("scanning")
+        self.show_page("scanning", _("Scanning…"))
         self.scan_number += 1
         threading.Thread(
             target=self.scan_in_background, args=(self.scan_number,), daemon=True
@@ -212,13 +249,13 @@ class Window:
         """
         self.scan_number += 1
         self.checks = []
-        self.stack.set_visible_child_name("start")
+        self.show_page("start", _("Find leftovers"))
         self.rescan_button.set_visible(False)
         self.scan_action.set_enabled(True)
 
     def show_error(self, error: Exception) -> bool:
         self.error_page.set_description(GLib.markup_escape_text(str(error)))
-        self.stack.set_visible_child_name("error")
+        self.show_page("error", f"{_('Scan failed')}. {error}")
         self.scan_finished()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
@@ -228,7 +265,7 @@ class Window:
         if old is not None:
             self.stack.remove(old)
         if not residues:
-            self.stack.set_visible_child_name("empty")
+            self.show_page("empty", _("No leftovers found"))
             self.scan_finished()
             return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
@@ -249,8 +286,9 @@ class Window:
             page.add(box)
 
         self.stack.add_named(page, "results")
-        self.stack.set_visible_child_name("results")
         self.update_summary()
+        found = _("Leftovers found: {count}").format(count=len(residues))
+        self.show_page("results", f"{found}. {self.summary_label.get_label()}")
         self.action_bar.set_revealed(True)
         self.scan_finished()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
@@ -325,9 +363,14 @@ class Window:
         row.add_suffix(size_and_date)
 
         check = Gtk.CheckButton(active=preselected(residue), valign=Gtk.Align.CENTER)
-        check.connect("toggled", lambda _button: self.update_summary())
         row.add_prefix(check)
         row.set_activatable_widget(check)  # clicking the line ticks the box
+        # libadwaita names the box after the line's title, and points its
+        # description to the subtitle label, which screen readers receive
+        # empty (checked with AT-SPI). Replace that link with our text.
+        check.reset_relation(Gtk.AccessibleRelation.DESCRIBED_BY)
+        check.update_property([Gtk.AccessibleProperty.DESCRIPTION], [spoken(residue)])
+        check.connect("toggled", lambda _button: self.update_summary())
 
         self.checks.append((residue, check))
         return row
@@ -374,7 +417,7 @@ class Window:
         """Remove in the background, then scan again to show what is left."""
         self.scan_action.set_enabled(False)
         self.action_bar.set_revealed(False)
-        self.stack.set_visible_child_name("removing")
+        self.show_page("removing", _("Removing…"))
 
         def work() -> None:
             # Any failure is shown, so that the window never stays on

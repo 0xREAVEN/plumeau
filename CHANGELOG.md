@@ -38,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clear password dialog.
 - The tools that build the AppImage are pinned to a version and checked by
   SHA-256.
+- The AppImage carries the license of each Debian package it contains,
+  with their exact versions and where to find their source code
+  (`usr/share/doc/plumeau/THIRD-PARTY`).
+- Accessibility: a screen reader hears the path, reason, size and tags of
+  each line with its check box, and is told when the window changes page
+  (scanning, results, error). Keyboard use is tested.
 - The `.deb` and the AppImage are downloaded with a `SHA256SUMS` file to
   check them.
 - README: screenshots, use over SSH and on servers, what plumeau does not

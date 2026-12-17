@@ -116,6 +116,12 @@ chmod +x Plumeau-x86_64.AppImage
 
 To build it yourself: `docker run --rm -v "$PWD:/src" -w /src debian:13 packaging/appimage/build.sh`.
 
+The AppImage carries about a hundred Debian packages, each with its own
+free software license. Their license texts, exact versions and where to
+get their source code are inside:
+`./Plumeau-x86_64.AppImage --appimage-extract usr/share/doc` writes them
+to `squashfs-root/usr/share/doc` (start with `plumeau/THIRD-PARTY`).
+
 Updates: the AppImage knows where it comes from. Once plumeau has GitHub
 releases, an AppImage manager such as
 [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) or
