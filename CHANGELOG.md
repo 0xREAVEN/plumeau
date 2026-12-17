@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Residue data model and its versioned JSON output (`format_version` 1).
 - Flatpak backend: finds the data folders of uninstalled Flatpak apps (read only).
 - Deb backend: finds the configuration files of removed packages (dpkg state "rc", read only).
+- Rpm backend, for Fedora and Bazzite (read only): on Bazzite, the changed
+  configuration files of packages removed with `rpm-ostree uninstall`, named
+  by the previous image (certain); on Fedora, the `.rpmsave` and `.rpmnew`
+  copies that no installed package owns (origin unknown, never pre-selected).
 - `plumeau scan` command: readable list grouped by origin, or JSON with `--json`.
 - French translation of the messages, chosen from the language of the session.
 - Plugins: each package manager is a plugin found through the `plumeau.backends`
