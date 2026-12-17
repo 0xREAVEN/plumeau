@@ -31,7 +31,10 @@ The rules are listed in [CLAUDE.md](CLAUDE.md#safety-rules); in short:
   again with the built-in plugins only, refuses any path that is not a
   file, or that lies in a folder another account could change, saves
   everything in `/var/backups/plumeau` (readable by root only), then
-  deletes.
+  deletes. With `--check`, the same program only lists the system
+  leftovers it sees as root (the window asks for it when the user's own
+  scan could not open some folders, such as `/etc/sudoers.d`) and changes
+  nothing; it takes no path from the user.
 - Third-party plugins never run as root.
 
 ## Known limits

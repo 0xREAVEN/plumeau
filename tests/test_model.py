@@ -4,7 +4,7 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from plumeau.model import Caution, Confidence, Residue, to_json
+from plumeau.model import Caution, Confidence, Residue, from_json, to_json
 
 VLC_CONFIG = Residue(
     path=Path("/etc/vlc"),
@@ -70,3 +70,12 @@ def test_line_break_in_a_file_name_stays_inside_its_string() -> None:
     text = to_json([replace(VLC_CONFIG, path=odd)])
 
     assert json.loads(text)["residues"][0]["path"] == "/etc/a\n/etc/passwd"
+
+
+def test_json_is_read_back_as_the_same_residues() -> None:
+    # The window reads what the root helper found this way. A name that
+    # is not valid UTF-8 must come back as the same bytes.
+    odd = replace(VLC_CONFIG, path=Path(os.fsdecode(b"/etc/caf\xff")), origin=None)
+    home = replace(VLC_CONFIG, caution=Caution.HIGH, confidence=Confidence.LIKELY)
+
+    assert from_json(to_json([odd, home])) == [odd, home]

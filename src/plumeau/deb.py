@@ -7,14 +7,17 @@ records the package in the state "config-files", shown as "rc" by
 """
 
 import os
+import shlex
 import shutil
 import stat
 import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 
 from plumeau import _
 from plumeau.model import Caution, Confidence, Residue
+from plumeau.selection import shown_path
 
 # One line per package, "<name> <status>", followed by one line per
 # conffile, " <path> <checksum> [flags]" (the leading space tells them apart).
@@ -112,34 +115,52 @@ def shipped(paths: set[Path]) -> set[Path]:
     return owned
 
 
-def scan() -> list[Residue]:
-    """Return the configuration files that removed packages left behind."""
-    found = packages()
-    # Without dpkg (e.g. on Bazzite), nothing to report (safety rule 4).
-    if found is None:
-        return []
+def left_behind(
+    found: list[tuple[str, str, list[Path]]],
+) -> tuple[dict[Path, tuple[str, os.stat_result]], list[Path]]:
+    """Look at the conffiles of the removed packages.
+
+    Return the ones still there, each with its package and its details,
+    and the ones we may not look at: without administrator rights, a
+    folder such as /etc/sudoers.d cannot be opened, so we cannot tell
+    whether the file is still in it.
+    """
     # A conffile can move from one package to another. Never report a file
     # that a package still installed claims as its own.
     taken = {
         path for _, status, paths in found if status != "config-files" for path in paths
     }
-    candidates: dict[Path, tuple[str, os.stat_result]] = {}
+    there: dict[Path, tuple[str, os.stat_result]] = {}
+    hidden: list[Path] = []
     for name, status, paths in found:
         if status != "config-files":
             continue
         for path in paths:
             # A file listed by two removed packages, e.g. the same library
             # for two architectures, is reported once.
-            if path in taken or path in candidates:
+            if path in taken or path in there or path in hidden:
                 continue
             try:
                 info = path.lstat()
+            except PermissionError:
+                hidden.append(path)
+                continue
             except OSError:
-                continue  # already deleted, or unreadable without root
+                continue  # already deleted
             # Only regular files: a symbolic link may point anywhere, and
             # we never follow links.
             if stat.S_ISREG(info.st_mode):
-                candidates[path] = (name, info)
+                there[path] = (name, info)
+    return there, hidden
+
+
+def scan() -> list[Residue]:
+    """Return the configuration files that removed packages left behind."""
+    found = packages()
+    # Without dpkg (e.g. on Bazzite), nothing to report (safety rule 4).
+    if found is None:
+        return []
+    candidates, _hidden = left_behind(found)
     if not candidates:
         return []
     # Asked only when there is something to report: the list of all the
@@ -153,12 +174,8 @@ def scan() -> list[Residue]:
                     path=path,
                     size=info.st_size,
                     origin=name,
-                    description=_("Configuration file of the package {name}").format(
-                        name=name
-                    ),
-                    reason=_(
-                        "Package {name} was removed but its configuration was kept"
-                    ).format(name=name),
+                    description=description(name),
+                    reason=reason(name),
                     confidence=Confidence.CERTAIN,
                     caution=Caution.NORMAL,
                     backend="deb",
@@ -169,6 +186,56 @@ def scan() -> list[Residue]:
                 )
             )
     return residues
+
+
+def description(name: str) -> str:
+    return _("Configuration file of the package {name}").format(name=name)
+
+
+def reason(name: str) -> str:
+    return _("Package {name} was removed but its configuration was kept").format(
+        name=name
+    )
+
+
+def unchecked() -> list[Path]:
+    """Return the conffiles of removed packages that we may not look at.
+
+    The scan cannot report them, nor say they are gone: say so to the
+    user rather than let a partial list pass for a complete one.
+    """
+    found = packages()
+    if found is None:
+        return []
+    _there, hidden = left_behind(found)
+    if not hidden:
+        return []
+    others = shipped(set(hidden))
+    return [path for path in hidden if path not in others]
+
+
+def unchecked_hint(paths: list[Path]) -> list[str]:
+    """Return what to tell the user about the files we could not check.
+
+    The command to run as root is the one of this plumeau, with its full
+    path: the AppImage file, or the "plumeau" next to the program that is
+    running (plumeau or plumeau-gtk). sudo would not find it alone in
+    ~/.local/bin, where pipx puts it.
+    """
+    if not paths:
+        return []
+    beside = Path(sys.argv[0]).absolute().parent / "plumeau"
+    program = os.environ.get("PLUMEAU_APPIMAGE") or (
+        str(beside) if beside.is_file() else shutil.which("plumeau")
+    )
+    command = f"sudo {shlex.quote(program or 'plumeau')} scan"
+    lines = [
+        _(
+            "Configuration files of removed packages that could not be checked "
+            "without administrator rights: {count}. To check them: {command}"
+        ).format(count=len(paths), command=command)
+    ]
+    return lines + [f"  {shown_path(path)}" for path in paths]
 
 
 def reinstall_hint(removed: list[Residue]) -> str | None:

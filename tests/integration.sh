@@ -117,4 +117,30 @@ if "$@" "$shared" 2>/dev/null; then
 fi
 [ -f "$shared" ] || fail "$shared was deleted"
 
+echo "a conffile in a folder only root can open is mentioned, and root finds it"
+# Like /etc/sudoers.d: a folder that only root may open (0750).
+closed=/etc/plumeau-closed/secret.conf
+tree="$(mktemp -d)"
+mkdir -p "$tree/DEBIAN" "$tree/etc/plumeau-closed"
+chmod 0750 "$tree/etc/plumeau-closed"
+printf x >"$tree$closed"
+printf '%s\n' "$closed" >"$tree/DEBIAN/conffiles"
+printf 'Package: plumeau-closed\nVersion: 1\nArchitecture: all\nMaintainer: t <t@example.com>\nDescription: test\n' \
+    >"$tree/DEBIAN/control"
+dpkg-deb --root-owner-group --build "$tree" /tmp/plumeau-closed.deb >/dev/null
+dpkg --install /tmp/plumeau-closed.deb >/dev/null
+dpkg --remove plumeau-closed >/dev/null
+# As "nobody", an account without administrator rights, with its own home.
+HOME=/tmp setpriv --reuid=65534 --regid=65534 --clear-groups \
+    "$PLUMEAU" scan >/tmp/scan.txt 2>/tmp/err.txt
+grep -qF "$closed" /tmp/scan.txt && fail "$closed reported without being seen"
+grep -qF "could not be checked without administrator rights: 1" /tmp/err.txt ||
+    fail "the unchecked file is not mentioned"
+grep -qxF "  $closed" /tmp/err.txt || fail "$closed is not listed as unchecked"
+grep -qF "To check them: sudo $PLUMEAU scan" /tmp/err.txt ||
+    fail "the command to check them is not the one of this plumeau"
+"$@" --check >/tmp/check.json
+grep -qF "\"path\": \"$closed\"" /tmp/check.json || fail "root --check misses $closed"
+[ -f "$closed" ] || fail "--check changed something"
+
 echo "OK"

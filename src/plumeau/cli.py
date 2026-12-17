@@ -2,11 +2,12 @@
 
 import argparse
 import os
+import subprocess
 import sys
 from itertools import groupby
 from pathlib import Path
 
-from plumeau import _, __version__, plugins, selection
+from plumeau import _, __version__, deb, plugins, selection
 from plumeau.clean import clean, notes
 from plumeau.model import Residue, to_json
 from plumeau.selection import human_size, shown_path
@@ -51,7 +52,11 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         residues = plugins.scan(set(args.disable))
-    except plugins.PluginError as error:
+        # Files we may not look at without administrator rights: the list
+        # is not complete, say so (after the result, on stderr, so that
+        # the JSON on stdout stays as it is).
+        hint = [] if "deb" in args.disable else deb.unchecked_hint(deb.unchecked())
+    except (plugins.PluginError, subprocess.CalledProcessError, ValueError) as error:
         # Stop rather than show a partial result.
         print(_("plumeau: scan failed: {error}").format(error=error), file=sys.stderr)
         return 1
@@ -64,7 +69,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "scan":
             print(to_json(residues) if args.json else table(residues))
+            sys.stdout.flush()
+            for line in hint:
+                print(line, file=sys.stderr)
             return 0
+        for line in hint:
+            print(line, file=sys.stderr)
         return clean_command(residues, args.paths, args.dry_run, args.yes)
     except BrokenPipeError:
         # The reader of our output went away, e.g. "plumeau scan | head":

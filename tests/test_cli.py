@@ -14,6 +14,12 @@ from plumeau.model import Caution, Confidence, Residue
 # Tests never run the real backends: they replace them with fakes.
 
 
+@pytest.fixture(autouse=True)
+def nothing_unchecked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never ask the real dpkg which files could not be checked."""
+    monkeypatch.setattr(deb, "unchecked", list)
+
+
 def residue(
     path: str, origin: str | None, size: int = 100, backend: str = "deb"
 ) -> Residue:
@@ -421,3 +427,24 @@ def test_scan_into_a_closed_pipe_ends_quietly(tmp_path: Path) -> None:
 
     assert result.stdout == "p0\n"
     assert result.stderr == ""
+
+
+def test_files_that_could_not_be_checked_are_mentioned_after_the_list(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A partial list must not pass for a complete one: say what could
+    # not be checked without root, on stderr so that the JSON stays valid.
+    fake_backends(monkeypatch, [residue("/etc/vlc/vlcrc", "vlc")], [])
+    monkeypatch.setattr(deb, "unchecked", lambda: [Path("/etc/sudoers.d/tool")])
+
+    assert cli.main(["scan", "--json"]) == 0
+
+    out, err = capsys.readouterr()
+    assert json.loads(out)["residues"][0]["path"] == "/etc/vlc/vlcrc"
+    assert "could not be checked without administrator rights: 1" in err
+    assert "  /etc/sudoers.d/tool" in err
+
+    # Not asked when the deb plugin is disabled.
+    monkeypatch.setattr(deb, "unchecked", lambda: [Path("/etc/x")])
+    assert cli.main(["scan", "--disable", "deb"]) == 0
+    assert "could not be checked" not in capsys.readouterr().err

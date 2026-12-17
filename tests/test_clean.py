@@ -1,12 +1,13 @@
 import os
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Any, Self
 
 import pytest
 
-from plumeau import clean
-from plumeau.model import Caution, Confidence, Residue
+from plumeau import clean, deb
+from plumeau.model import Caution, Confidence, Residue, to_json
 
 
 def residue(path: Path, needs_root: bool = False) -> Residue:
@@ -343,3 +344,31 @@ def test_ctrl_c_while_root_removes_still_reports_the_backup(
 
     assert errors == []
     assert backup == Path("/var/backups/plumeau/a.tar.gz")
+
+
+def test_check_as_root_asks_pkexec_to_read_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Root writes the texts in English (pkexec gives it no language):
+    # they are written again in the user's language.
+    found = residue(Path("/etc/sudoers.d/vlc"), needs_root=True)
+    commands = fake_pkexec(monkeypatch, 0, to_json([found]))
+
+    residues, problem = clean.check_as_root()
+
+    assert commands[0][-1] == "--check"
+    assert problem == ""
+    assert residues == [
+        replace(found, description=deb.description("vlc"), reason=deb.reason("vlc"))
+    ]
+
+
+def test_check_as_root_without_the_password_goes_on_without(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_pkexec(monkeypatch, 126)
+
+    residues, problem = clean.check_as_root()
+
+    assert residues == []
+    assert problem == "Administrator password not given: those files were not checked."

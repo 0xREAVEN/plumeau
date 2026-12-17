@@ -1,5 +1,6 @@
 import os
 import subprocess
+import sys
 from datetime import date, datetime
 from pathlib import Path
 
@@ -253,3 +254,68 @@ def test_unexpected_dpkg_output_stops_the_scan(
 
     with pytest.raises(ValueError, match="unexpected output of dpkg-query"):
         deb.scan()
+
+
+def refuse_to_look_into(monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
+    """Act as if folder could not be opened, as /etc/sudoers.d without root.
+
+    The tests may run as root, who can open anything: fake the refusal.
+    """
+    lstat = Path.lstat
+
+    def refuse(path: Path) -> os.stat_result:
+        if path.parent == folder:
+            raise PermissionError(13, "Permission denied", str(path))
+        return lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", refuse)
+
+
+def test_files_we_may_not_look_at_are_listed_apart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Without root, plumeau cannot tell whether a conffile in a closed
+    # folder is still there: it is not reported, but listed as unchecked,
+    # so that the list does not pass for complete.
+    closed = tmp_path / "sudoers.d"
+    hidden = make_file(closed / "tool", 10)
+    shared = make_file(closed / "shared", 10)
+    vlcrc = make_file(tmp_path / "vlcrc", 10)
+    fake_dpkg_query(
+        tmp_path,
+        monkeypatch,
+        f"tool config-files\n {hidden} aaaa\n {shared} bbbb\n {vlcrc} cccc\n",
+        # shared is now a file of an installed package: never listed.
+        f"installed\n {shared}\n",
+    )
+    refuse_to_look_into(monkeypatch, closed)
+
+    assert [r.path for r in deb.scan()] == [vlcrc]
+    assert deb.unchecked() == [hidden]
+
+
+def test_unchecked_files_come_with_the_command_that_checks_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The command is the one of this plumeau, given with its full path:
+    # pipx puts it in ~/.local/bin, where sudo does not look. Here the
+    # window, plumeau-gtk, runs: the command is the plumeau beside it.
+    command = tmp_path / "bin" / "plumeau"
+    command.parent.mkdir()
+    command.write_text("")
+    monkeypatch.setattr(sys, "argv", [str(tmp_path / "bin" / "plumeau-gtk")])
+    monkeypatch.setenv("PATH", "/nonexistent")
+    monkeypatch.delenv("PLUMEAU_APPIMAGE", raising=False)
+    path = Path("/etc/sudoers.d/tool")
+
+    assert deb.unchecked_hint([]) == []
+    first = (
+        "Configuration files of removed packages that could not be checked "
+        f"without administrator rights: 1. To check them: sudo {command} scan"
+    )
+    assert deb.unchecked_hint([path]) == [first, "  /etc/sudoers.d/tool"]
+    # In the AppImage: the AppImage file itself.
+    monkeypatch.setenv("PLUMEAU_APPIMAGE", "/home/a/My Apps/Plumeau.AppImage")
+    assert (
+        "sudo '/home/a/My Apps/Plumeau.AppImage' scan" in deb.unchecked_hint([path])[0]
+    )

@@ -7,7 +7,9 @@ GTK widgets are built by plain functions rather than subclasses, which
 keeps the code short and lets mypy check it without GTK's type stubs.
 """
 
+import functools
 import threading
+from collections.abc import Sequence
 from itertools import groupby
 from pathlib import Path
 from typing import Any
@@ -20,8 +22,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from plumeau import _, plugins
-from plumeau.clean import clean, notes
+from plumeau import _, deb, plugins
+from plumeau.clean import check_as_root, clean, notes
 from plumeau.model import Caution, Confidence, Residue
 from plumeau.selection import human_size, preselected, shown_path, summary
 
@@ -44,6 +46,33 @@ CSS = """
 .tag.success { color: @success_color; background: alpha(@success_color, 0.15); }
 .tag.warning { color: @warning_color; background: alpha(@warning_color, 0.15); }
 """
+
+
+def screen_readers_reachable() -> bool:
+    """Tell whether the accessibility bus, where screen readers listen, works.
+
+    Without it (no desktop session bus, e.g. through "ssh -X", or no
+    at-spi2-core installed), GTK 4.18 crashes when asked to announce a
+    sentence: checked in a debian:13 container. Then plumeau announces
+    nothing, as there is no screen reader to hear it anyway.
+    """
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        # The question GTK itself asks to find the accessibility bus.
+        bus.call_sync(
+            "org.a11y.Bus",
+            "/org/a11y/bus",
+            "org.a11y.Bus",
+            "GetAddress",
+            None,
+            GLib.VariantType("(s)"),
+            Gio.DBusCallFlags.NONE,
+            2000,  # milliseconds
+            None,
+        )
+    except GLib.Error:
+        return False
+    return True
 
 
 def tag(text: str, style: str | None = None) -> Any:
@@ -102,6 +131,10 @@ class Window:
     def __init__(self, app: Any) -> None:
         # Each checked item, with the check box that selects it.
         self.checks: list[tuple[Residue, Any]] = []
+        self.screen_readers = screen_readers_reachable()
+        # What the last scan found, and what it could not check.
+        self.residues: list[Residue] = []
+        self.hint: Sequence[str] = ()
         # Number of the current scan. Cancel adds one: the scan that was
         # running then finds out, when it ends, that its result is no
         # longer wanted.
@@ -139,14 +172,10 @@ class Window:
         retry.set_action_name("win.scan")
         self.error_page.set_child(retry)
         self.stack.add_named(self.error_page, "error")
-        self.stack.add_named(
-            Adw.StatusPage(
-                icon_name="object-select-symbolic",
-                title=_("No leftovers found"),
-                description=_("Nothing was left behind by uninstalled software."),
-            ),
-            "empty",
+        self.empty_page = Adw.StatusPage(
+            icon_name="object-select-symbolic", title=_("No leftovers found")
         )
+        self.stack.add_named(self.empty_page, "empty")
 
         # Bottom bar: what is selected, and the Remove button.
         self.summary_label = Gtk.Label(xalign=0)
@@ -210,7 +239,8 @@ class Window:
         screen reader, which reads it out.
         """
         self.stack.set_visible_child_name(name)
-        self.window.announce(sentence, Gtk.AccessibleAnnouncementPriority.MEDIUM)
+        if self.screen_readers:
+            self.window.announce(sentence, Gtk.AccessibleAnnouncementPriority.MEDIUM)
 
     def scan(self) -> None:
         """Start a scan in the background so that the window stays responsive."""
@@ -229,10 +259,13 @@ class Window:
         # passes for a complete one.
         try:
             residues = plugins.scan(set())
+            # What could not be checked without administrator rights.
+            hint = deb.unchecked_hint(deb.unchecked())
         except Exception as error:  # noqa: BLE001
             GLib.idle_add(self.scan_ended, number, self.show_error, error)
             return
-        GLib.idle_add(self.scan_ended, number, self.show_results, residues)
+        show = functools.partial(self.show_results, hint=hint)
+        GLib.idle_add(self.scan_ended, number, show, residues)
 
     def scan_ended(self, number: int, show: Any, result: Any) -> bool:
         """Show the result of a scan, unless it was cancelled meanwhile."""
@@ -263,18 +296,26 @@ class Window:
         self.scan_finished()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
-    def show_results(self, residues: list[Residue]) -> bool:
+    def show_results(self, residues: list[Residue], hint: Sequence[str] = ()) -> bool:
+        """Show the leftovers, and what could not be checked (hint)."""
         self.checks = []
+        self.residues, self.hint = residues, hint
         old = self.stack.get_child_by_name("results")
         if old is not None:
             self.stack.remove(old)
         if not residues:
-            self.show_page("empty", _("No leftovers found"))
+            # "No leftovers" is only sure if every file could be checked.
+            lines = [_("Nothing was left behind by uninstalled software."), *hint]
+            # The description is read as markup: escape "&" and "<".
+            self.empty_page.set_description(GLib.markup_escape_text(lines[0]))
+            self.empty_page.set_child(self.unchecked_box(hint) if hint else None)
+            self.action_bar.set_revealed(False)  # nothing to select
+            self.show_page("empty", ". ".join([_("No leftovers found"), *hint]))
             self.scan_finished()
             return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
         page = Adw.PreferencesPage()
-        page.add(self.overview(residues))
+        page.add(self.overview(residues, hint))
         # Same order as "plumeau scan": by origin, unknown origins last.
         residues = sorted(residues, key=lambda r: (r.origin is None, r.origin or ""))
         for origin, group in groupby(residues, key=lambda r: r.origin):
@@ -297,8 +338,12 @@ class Window:
         self.scan_finished()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
-    def overview(self, residues: list[Residue]) -> Any:
-        """Return the top of the results: how much space the leftovers take."""
+    def overview(self, residues: list[Residue], hint: Sequence[str]) -> Any:
+        """Return the top of the results: how much space the leftovers take.
+
+        Below it, what could not be checked, with the command to check it:
+        selectable, so that it can be copied.
+        """
         total = Gtk.Label(label=human_size(sum(r.size for r in residues)))
         total.add_css_class("title-1")
         count = Gtk.Label(
@@ -308,9 +353,81 @@ class Window:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         box.append(total)
         box.append(count)
+        if hint:
+            box.append(self.unchecked_box(hint))
         group = Adw.PreferencesGroup()
         group.add(box)
         return group
+
+    def unchecked_box(self, hint: Sequence[str]) -> Any:
+        """Say what could not be checked, with a button to check it as root."""
+        label = Gtk.Label(
+            label="\n".join(hint), wrap=True, justify=Gtk.Justification.CENTER
+        )
+        label.add_css_class("warning")
+        button = Gtk.Button(
+            label=_("Check with the administrator password…"),
+            halign=Gtk.Align.CENTER,
+        )
+        button.add_css_class("pill")
+        button.connect("clicked", lambda _button: self.confirm_check())
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=12)
+        box.append(label)
+        box.append(button)
+        return box
+
+    def confirm_check(self) -> None:
+        """Say why the password is needed before asking for it."""
+        dialog = Adw.AlertDialog(
+            heading=_("Check the system files?"),
+            body=_(
+                "Some configuration files of removed packages are in folders "
+                "that only the administrator can open, so plumeau could not "
+                "tell whether they are leftovers. To look into those folders, "
+                "it needs the administrator password. Nothing is changed. "
+                "If you skip this, the other results stay as they are."
+            ),
+        )
+        dialog.add_response("skip", _("Skip"))
+        dialog.add_response("check", _("Check"))
+        dialog.set_response_appearance("check", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_close_response("skip")
+
+        def answered(_dialog: Any, response: str) -> None:
+            if response == "check":
+                self.check_as_root()
+
+        dialog.connect("response", answered)
+        dialog.present(self.window)
+
+    def check_as_root(self) -> None:
+        """Scan as root in the background, then add what it found."""
+        self.scan_action.set_enabled(False)
+        self.action_bar.set_revealed(False)
+        self.show_page("scanning", _("Scanning…"))
+        self.scan_number += 1
+        number = self.scan_number
+
+        def work() -> None:
+            try:
+                result = check_as_root()
+            except Exception as error:  # noqa: BLE001
+                result = ([], str(error))
+            GLib.idle_add(self.scan_ended, number, self.checked, result)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def checked(self, result: tuple[list[Residue], str]) -> bool:
+        """Add what root found. If it failed, go on without it."""
+        found, problem = result
+        if problem:
+            # e.g. the password was not given: keep the results as they were.
+            self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(problem)))
+            return self.show_results(self.residues, self.hint)
+        known = {r.path for r in self.residues}
+        return self.show_results(
+            self.residues + [r for r in found if r.path not in known]
+        )
 
     def size_label(self, residues: list[Residue]) -> Any:
         """Return the total size of a group, shown at the right of its title."""

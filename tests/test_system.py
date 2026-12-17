@@ -2,6 +2,7 @@ import os
 import signal
 import sys
 import tarfile
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import pytest
 from test_plugins import RPM_PLUGIN, install_package
 
 from plumeau import deb, flatpak, plugins, system
-from plumeau.model import Caution, Confidence, Residue
+from plumeau.model import Caution, Confidence, Residue, from_json
 
 # Safety rule 7: system files are backed up before they are deleted.
 
@@ -111,6 +112,40 @@ def test_removes_only_what_a_new_scan_confirms(
     assert system.main([str(conf)]) == 0
     assert capsys.readouterr().out.startswith(str(tmp_path / "backups"))
     assert not conf.exists()
+
+
+def test_check_lists_system_leftovers_and_changes_nothing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # "--check": as root, list what root can see, e.g. in /etc/sudoers.d,
+    # for the window. Read only; home items of root are left out.
+    conf = tmp_path / "sudoers.d" / "tool"
+    conf.parent.mkdir()
+    conf.write_text("x")
+    system_file = Residue(
+        path=conf,
+        size=1,
+        origin="tool",
+        description="",
+        reason="",
+        confidence=Confidence.CERTAIN,
+        caution=Caution.NORMAL,
+        backend="deb",
+        modified=date(2026, 3, 12),
+        needs_root=True,
+    )
+    roots_home = replace(system_file, path=tmp_path / "app", needs_root=False)
+    monkeypatch.setattr("os.geteuid", lambda: 0)
+    monkeypatch.setattr(plugins, "scan", lambda _d: [system_file, roots_home])
+    monkeypatch.setattr(system, "BACKUPS", tmp_path / "backups")
+
+    assert system.main(["--check"]) == 0
+
+    assert from_json(capsys.readouterr().out) == [system_file]
+    assert conf.exists()
+    assert not (tmp_path / "backups").exists()
 
 
 def test_only_root_can_read_the_backup(tmp_path: Path) -> None:

@@ -79,6 +79,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Configuration files of removed packages that cannot be checked without
+  administrator rights (in folders such as `/etc/sudoers.d`) are no longer
+  skipped in silence: the scan lists them, with the command that checks
+  them (the right one for the AppImage, pipx or the Debian package). The
+  window offers a button that explains why the password is needed, checks
+  them as root without changing anything, and goes on without them if the
+  password is not given.
+- The window no longer crashes when no accessibility bus is running
+  (e.g. through `ssh -X`): GTK 4.18 crashed when asked to announce a page
+  change to screen readers.
 - Deb: a configuration file of a removed package that an installed
   package now ships as an ordinary file is no longer reported. dpkg still
   lists it for the removed package; deleting it would break the other one.

@@ -187,6 +187,7 @@ def test_screen_readers_hear_a_third_party_plugin() -> None:
 
 def test_page_changes_are_announced(win: window.Window) -> None:
     # The page changes and the focused button may vanish: say what happened.
+    win.screen_readers = True
     heard: list[str] = []
     win.window.announce = lambda sentence, _priority: heard.append(sentence)
 
@@ -237,3 +238,72 @@ def test_keyboard_reaches_every_box_and_the_remove_button(
         assert check in reached
     assert win.remove_button in reached
     assert win.rescan_button in reached
+
+
+def labels(widget: Any) -> list[str]:
+    """Return the text of every label and button under widget."""
+    found = []
+    child = widget.get_first_child()
+    while child is not None:
+        if hasattr(child, "get_label") and child.get_label():
+            found.append(child.get_label())
+        found += labels(child)
+        child = child.get_next_sibling()
+    return found
+
+
+HINT = ["Could not be checked: 1. To check them: sudo plumeau scan", "  /etc/x"]
+
+
+def test_unchecked_files_offer_a_check_as_root(win: window.Window) -> None:
+    # With nothing found, "No leftovers" is not the whole story: say what
+    # could not be checked, and offer the button that asks the password.
+    win.show_results([], HINT)
+    assert win.stack.get_visible_child_name() == "empty"
+    shown = labels(win.empty_page)
+    assert "\n".join(HINT) in shown
+    assert "Check with the administrator password…" in shown
+
+    # With results too, at the top of the list.
+    win.show_results([residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)], HINT)
+    shown = labels(win.stack.get_child_by_name("results"))
+    assert "Check with the administrator password…" in shown
+
+    # Without anything unchecked, no button.
+    win.show_results([], [])
+    assert "Check with the administrator password…" not in labels(win.empty_page)
+
+
+def test_what_root_finds_is_added_to_the_results(win: window.Window) -> None:
+    mine = residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)
+    hidden = residue("/etc/sudoers.d/tool", Confidence.CERTAIN, Caution.NORMAL)
+    win.show_results([mine], HINT)
+
+    win.checked(([mine, hidden], ""))
+
+    assert [r for r, _check in win.checks] == [mine, hidden]
+    assert win.hint == ()
+
+
+def test_refused_password_keeps_the_results_as_they_were(win: window.Window) -> None:
+    mine = residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)
+    win.show_results([mine], HINT)
+
+    win.checked(([], "Administrator password not given: not checked."))
+
+    assert [r for r, _check in win.checks] == [mine]
+    assert win.hint == HINT
+    assert win.stack.get_visible_child_name() == "results"
+
+
+def test_nothing_is_announced_without_the_accessibility_bus(
+    win: window.Window,
+) -> None:
+    # Without it (e.g. "ssh -X"), GTK 4.18 crashes on announce().
+    win.screen_readers = False
+    heard: list[str] = []
+    win.window.announce = lambda sentence, _priority: heard.append(sentence)
+
+    win.show_results([])
+
+    assert heard == []
