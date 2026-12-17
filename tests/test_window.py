@@ -80,6 +80,15 @@ def test_no_leftovers_and_errors_have_their_own_page(win: window.Window) -> None
     assert win.error_page.get_description() == "deb: database locked"
 
 
+def test_error_quoting_a_name_that_is_not_utf8_is_shown(win: window.Window) -> None:
+    # GTK only takes valid UTF-8: without care, the window would stay on
+    # "Scanning…" without showing the error.
+    win.show_error(ValueError("unexpected output of dpkg-query: caf\udcff"))
+
+    assert win.stack.get_visible_child_name() == "error"
+    assert win.error_page.get_description().endswith("caf\\udcff")
+
+
 def test_names_are_shown_as_they_are_not_as_markup(win: window.Window) -> None:
     # "&" and "<" have a meaning in GTK markup: unescaped, the title of
     # the group would be empty.

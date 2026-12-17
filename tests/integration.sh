@@ -47,11 +47,16 @@ fi
 echo "the root helper backs up, then deletes"
 archive="$("$@" /etc/nanorc)"
 [ ! -e /etc/nanorc ] || fail "/etc/nanorc is still there"
-tar -tzf "$archive" | grep -qx etc/nanorc || fail "/etc/nanorc is not in $archive"
+# Lists are written to a file before grep reads them: with pipefail,
+# "cmd | grep -q" fails when grep stops early and cmd gets SIGPIPE, which
+# could hide a failure or invent one.
+tar -tzf "$archive" >/tmp/list.txt
+grep -qx etc/nanorc /tmp/list.txt || fail "/etc/nanorc is not in $archive"
 [ "$(stat -c %a "$archive")" = 600 ] || fail "the backup can be read by others"
 
 echo "a new scan no longer reports it"
-"$PLUMEAU" scan --json | grep -q /etc/nanorc && fail "/etc/nanorc still reported"
+"$PLUMEAU" scan --json >/tmp/scan.json
+grep -q /etc/nanorc /tmp/scan.json && fail "/etc/nanorc still reported"
 
 echo "the backup puts the file back, as plumeau says"
 tar -xzf "$archive" -C /
@@ -76,7 +81,8 @@ printf 'Package: plumeau-odd\nVersion: 1\nArchitecture: all\nMaintainer: t <t@ex
 dpkg-deb --build "$tree" /tmp/plumeau-odd.deb >/dev/null
 dpkg --install /tmp/plumeau-odd.deb >/dev/null
 dpkg --remove plumeau-odd >/dev/null
-"$PLUMEAU" scan | grep -qF '/etc/plumeau-odd/caf\xff ou\xe9.conf' ||
+"$PLUMEAU" scan >/tmp/scan.txt
+grep -qF '/etc/plumeau-odd/caf\xff ou\xe9.conf' /tmp/scan.txt ||
     fail "the odd name is not shown escaped"
 "$PLUMEAU" scan --json >/tmp/scan.json
 iconv -f UTF-8 -t UTF-8 /tmp/scan.json >/dev/null || fail "the JSON is not valid UTF-8"

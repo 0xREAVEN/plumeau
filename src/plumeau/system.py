@@ -54,6 +54,8 @@ def backup_and_remove(paths: list[Path], backups: Path) -> Path:
 
     Return the archive. If a check or the backup fails, nothing is deleted.
     """
+    # A path given twice would be deleted once, then fail the second time.
+    paths = list(dict.fromkeys(paths))
     for path in paths:
         check_safe(path)
     # 0o700: only root may open the folder, as /etc may hold secrets.
@@ -70,7 +72,11 @@ def backup_and_remove(paths: list[Path], backups: Path) -> Path:
             tar.add(path)
     # unlink() deletes a file or a link, never a folder and its content.
     for path in paths:
-        path.unlink()
+        try:
+            path.unlink()
+        except OSError as error:
+            # Some files may be deleted already: say where they are saved.
+            raise OSError(f"{error} (backup of all of them: {archive})") from error
     return archive
 
 

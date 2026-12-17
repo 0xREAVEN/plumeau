@@ -344,3 +344,21 @@ def test_home_paths_are_shown_with_a_tilde_and_accepted_so(
 
     assert cli.main(["clean", "--yes", "~/.var/app/org.gnome.Maps"]) == 0
     assert calls == [[data]]
+
+
+def test_clean_takes_a_leftover_named_two_ways_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # "/home/ada/x" and "~/x" are the same leftover: removing it twice
+    # would fail the second time.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    data = residue(
+        f"{tmp_path}/.var/app/org.gnome.Maps", "org.gnome.Maps", backend="flatpak"
+    )
+    fake_backends(monkeypatch, [], [data])
+    calls = fake_clean(monkeypatch)
+
+    full, short = f"{tmp_path}/.var/app/org.gnome.Maps", "~/.var/app/org.gnome.Maps"
+    assert cli.main(["clean", "--yes", full, short]) == 0
+
+    assert calls == [[data]]
