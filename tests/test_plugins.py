@@ -4,14 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from plumeau import deb, flatpak, plugins
+from plumeau import deb, flatpak, plugins, rpm
 from plumeau.model import Caution, Confidence, Residue
 
 # Tests never run the real backends: they disable them or replace them
 # with fakes.
 
 # A third-party plugin, as someone could publish it in a package of their own.
-RPM_PLUGIN = """
+PACMAN_PLUGIN = """
 from datetime import date
 from pathlib import Path
 
@@ -21,14 +21,14 @@ from plumeau.model import Caution, Confidence, Residue
 def scan():
     return [
         Residue(
-            path=Path("/etc/foo.conf.rpmsave"),
+            path=Path("/etc/foo.conf.pacsave"),
             size=10,
             origin="foo",
             description="Configuration file of the package foo",
             reason="Package foo was removed but its configuration was kept",
             confidence=Confidence.CERTAIN,
             caution=Caution.NORMAL,
-            backend="rpm",
+            backend="pacman",
             modified=date(2026, 3, 12),
             needs_root=True,
         )
@@ -75,38 +75,44 @@ def residue(backend: str) -> Residue:
 def test_third_party_plugin_is_found_and_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    install_package(tmp_path, monkeypatch, "rpm", RPM_PLUGIN)
+    install_package(tmp_path, monkeypatch, "pacman", PACMAN_PLUGIN)
 
-    [found] = plugins.scan(disabled={"deb", "flatpak"})
+    [found] = plugins.scan(disabled={"deb", "flatpak", "rpm"})
 
-    assert found.path == Path("/etc/foo.conf.rpmsave")
-    assert found.backend == "rpm"
-    assert plugins.builtin("rpm") is False
+    assert found.path == Path("/etc/foo.conf.pacsave")
+    assert found.backend == "pacman"
+    assert plugins.builtin("pacman") is False
 
 
-def test_deb_and_flatpak_are_builtin_plugins(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_deb_flatpak_and_rpm_are_builtin_plugins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(deb, "scan", lambda: [residue("deb")])
     monkeypatch.setattr(flatpak, "scan", lambda: [residue("flatpak")])
+    monkeypatch.setattr(rpm, "scan", lambda: [residue("rpm")])
 
-    assert [r.backend for r in plugins.scan(disabled=set())] == ["deb", "flatpak"]
+    found = plugins.scan(disabled=set())
+
+    assert [r.backend for r in found] == ["deb", "flatpak", "rpm"]
     assert plugins.builtin("deb") is True
     assert plugins.builtin("flatpak") is True
+    assert plugins.builtin("rpm") is True
 
 
 def test_plugin_cannot_take_the_name_of_another(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Otherwise a third-party plugin could pass itself off as a built-in one.
-    install_package(tmp_path, monkeypatch, "deb", RPM_PLUGIN)
+    install_package(tmp_path, monkeypatch, "deb", PACMAN_PLUGIN)
 
     with pytest.raises(plugins.PluginError, match="two plugins are named deb"):
-        plugins.scan(disabled={"deb", "flatpak"})
+        plugins.scan(disabled={"deb", "flatpak", "rpm"})
 
 
 def test_disabling_an_unknown_plugin_is_an_error() -> None:
     # A typo must not leave the plugin the user wanted to disable running.
     with pytest.raises(plugins.PluginError, match="no plugin named debb"):
-        plugins.scan(disabled={"debb", "deb", "flatpak"})
+        plugins.scan(disabled={"debb", "deb", "flatpak", "rpm"})
 
 
 def test_failing_plugin_stops_the_scan(monkeypatch: pytest.MonkeyPatch) -> None:

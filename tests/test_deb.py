@@ -155,3 +155,46 @@ def test_conffile_path_with_spaces_is_read_whole(
     [residue] = deb.scan()
 
     assert residue.path == spaced
+
+
+def test_conffile_path_that_is_not_utf8_names_the_real_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A file name is bytes, not always valid UTF-8 (here the byte 0xff).
+    # Failing on it would hide every other leftover; changing it would
+    # name another file.
+    folder = os.fsencode(tmp_path / "etc")
+    os.makedirs(folder)
+    odd = folder + b"/caf\xff.conf"
+    with open(odd, "wb") as file:
+        file.write(b"x")
+    command = tmp_path / "bin" / "dpkg-query"
+    command.parent.mkdir()
+    (tmp_path / "output").write_bytes(b"app config-files\n " + odd + b" 5d41\n")
+    command.write_text(f"#!/bin/sh\n/bin/cat {tmp_path / 'output'}\n")
+    command.chmod(0o755)
+    monkeypatch.setenv("PATH", str(command.parent))
+
+    [residue] = deb.scan()
+
+    assert os.fsencode(residue.path) == odd
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        "vlc config-files extra\n",  # a third column
+        "vlc removed\n",  # a state dpkg does not have
+        " /etc/vlc/vlcrc 5d41\n",  # a conffile before any package
+        "vlc config-files\n vlcrc 5d41\n",  # a conffile that is not a full path
+    ],
+)
+def test_unexpected_dpkg_output_stops_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, output: str
+) -> None:
+    # A future dpkg may print something else: stop rather than misread it
+    # (safety rule 4, and a partial result never passes for a complete one).
+    fake_dpkg_query(tmp_path, monkeypatch, output)
+
+    with pytest.raises(ValueError, match="unexpected output of dpkg-query"):
+        deb.scan()

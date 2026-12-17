@@ -100,6 +100,59 @@ def test_clean_reports_what_could_not_be_trashed(
     assert backup is None
 
 
+def test_item_on_another_disk_stays_and_says_why(
+    tmp_path: Path, trash_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    item = tmp_path / "vlcrc"
+    item.write_text("x")
+
+    def cross_device(*_args: Any) -> None:
+        raise OSError(18, "Invalid cross-device link")
+
+    monkeypatch.setattr("os.rename", cross_device)
+
+    errors, _backup = clean.clean([residue(item)])
+
+    assert errors == [f"{item}: it is on another disk than the trash, left in place"]
+    assert item.exists()
+
+
+def test_notes_say_how_to_restore_and_reinstall() -> None:
+    backup = Path("/var/backups/plumeau/a.tar.gz")
+    selected = [
+        residue(Path("/etc/vlc/vlcrc"), needs_root=True),
+        residue(Path("/etc/vlc/other"), needs_root=True),
+    ]
+
+    assert clean.notes(selected, backup) == [
+        f"Backup of the system files: {backup}",
+        f"To put them back: sudo tar -xzf {backup} -C /",
+        (
+            "To install vlc again and get back the configuration files, use: "
+            "sudo apt install -o Dpkg::Options::=--force-confmiss vlc"
+        ),
+    ]
+
+
+def test_notes_without_deb_files_give_no_apt_command() -> None:
+    other = Residue(
+        **{**vars(residue(Path("/etc/x"), needs_root=True)), "backend": "other"}
+    )
+
+    assert len(clean.notes([other], Path("/b.tar.gz"))) == 2
+
+
+def test_notes_say_the_trash_does_not_free_space_yet() -> None:
+    # Safety rule 5: what the user is told must be true. A trashed folder
+    # still takes its space until the trash is emptied.
+    trashed = residue(Path("/home/a/.var/app/org.videolan.VLC"))
+
+    assert clean.notes([trashed], None) == [
+        "Items moved to the trash still take disk space until you empty it."
+    ]
+    assert clean.notes([residue(Path("/etc/x"), needs_root=True)], None) == []
+
+
 # Safety rule 7: system files go through pkexec, which asks for the password.
 
 

@@ -92,6 +92,19 @@ def test_home_without_flatpak_data_gives_nothing(
     assert flatpak.scan() == []
 
 
+def test_home_of_another_user_gives_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # "sudo plumeau scan" may keep HOME: root's flatpak list does not know
+    # the apps the user installed for themselves (safety rule 4).
+    make_app_data(tmp_path, "org.videolan.VLC")
+    fake_installed(monkeypatch, set())
+    someone_else = os.getuid() + 1
+    monkeypatch.setattr("os.getuid", lambda: someone_else)
+
+    assert flatpak.scan() == []
+
+
 def test_stray_files_and_links_are_ignored(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -174,3 +187,16 @@ def test_inside_a_container_nothing_is_reported(
     monkeypatch.setattr(flatpak, "CONTAINER_MARKS", [mark])
 
     assert flatpak.scan() == []
+
+
+def test_unexpected_flatpak_output_stops_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A header or a message from a future Flatpak is not an app ID: taken
+    # as one, the real apps would look uninstalled.
+    fake_flatpak_command(
+        tmp_path, monkeypatch, "printf 'Application ID\\norg.videolan.VLC\\n'"
+    )
+
+    with pytest.raises(ValueError, match="unexpected output of flatpak list"):
+        flatpak.installed_apps()

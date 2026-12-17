@@ -1,0 +1,75 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds the Debian package and the AppImage
+# from that commit and prepares a GitHub release with them, as a draft:
+# nothing is public until the maintainer reads it and presses Publish.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - run: >-
+          apt-get update && apt-get install -y --no-install-recommends
+          build-essential ca-certificates debhelper dh-python git lintian
+          pybuild-plugin-pyproject python3-all python3-setuptools
+      - uses: actions/checkout@v7
+      # The tag, the Python version, the Debian version and the changelog
+      # must all name the same version, or nothing is built.
+      - run: |
+          version="${GITHUB_REF_NAME#v}"
+          python3 -c 'import sys, tomllib; v = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]; sys.exit(v != sys.argv[1] and f"pyproject.toml says {v}")' "$version"
+          test "$(dpkg-parsechangelog -S Version)" = "$version" || { echo "debian/changelog is not at $version"; exit 1; }
+          grep -q "^## \[$version\]" CHANGELOG.md || { echo "CHANGELOG.md has no [$version] section"; exit 1; }
+      - run: dpkg-buildpackage -us -uc -b
+      - run: lintian --fail-on error ../plumeau_*.deb
+      - run: apt-get install -y ../plumeau_*.deb
+      - run: tests/integration.sh /usr/bin/plumeau /usr/libexec/plumeau-system
+      - run: mkdir dist && cp ../plumeau_*.deb dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: dist/*.deb
+
+  appimage:
+    runs-on: ubuntu-latest
+    container: debian:13
+    steps:
+      - uses: actions/checkout@v7
+      - run: packaging/appimage/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: |
+            dist/Plumeau-x86_64.AppImage
+            dist/Plumeau-x86_64.AppImage.zsync
+
+  # Only this job may write to the repository, and only to make the draft.
+  draft:
+    needs: [deb, appimage]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: cd dist && sha256sum -- * > SHA256SUMS
+      # The release notes are the section of CHANGELOG.md for this version.
+      - run: >-
+          awk -v v="${GITHUB_REF_NAME#v}"
+          '/^## \[/ { show = index($0, "[" v "]") > 0; next } show'
+          CHANGELOG.md > notes.md
+      - run: >-
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag
+          --title "plumeau ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -14,6 +14,7 @@ program that had already taken over that account could then become root
 at the next password. With the package, root runs /usr/libexec/plumeau-system.
 """
 
+import errno
 import os
 import subprocess
 import sys
@@ -22,8 +23,9 @@ from itertools import count
 from pathlib import Path
 from urllib.parse import quote
 
-from plumeau import _
+from plumeau import _, deb
 from plumeau.model import Residue
+from plumeau.selection import shown_path
 
 # The program that the Debian package installs to remove system files as
 # root (see packaging/deb/plumeau-system).
@@ -74,6 +76,31 @@ def trash(path: Path) -> None:
         raise
 
 
+def notes(selected: list[Residue], backup: Path | None) -> list[str]:
+    """Return what to tell the user once the selection was removed.
+
+    backup is the archive of the system files, or None if there was none.
+    """
+    lines = []
+    if any(not r.needs_root for r in selected):
+        # A file in the trash still takes its space on the disk: say so,
+        # rather than let the user believe the space is already free.
+        lines.append(
+            _("Items moved to the trash still take disk space until you empty it.")
+        )
+    if backup is not None:
+        lines += [
+            _("Backup of the system files: {path}").format(path=backup),
+            # tar saved the paths without their leading "/" (etc/vlc/vlcrc):
+            # extracting from "/" puts each file back where it was.
+            _("To put them back: sudo tar -xzf {path} -C /").format(path=backup),
+        ]
+        hint = deb.reinstall_hint([r for r in selected if r.needs_root])
+        if hint:
+            lines.append(hint)
+    return lines
+
+
 def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     """Remove the selected leftovers.
 
@@ -86,7 +113,13 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
             try:
                 trash(residue.path)
             except OSError as error:
-                errors.append(f"{residue.path}: {error.strerror or error}")
+                reason = error.strerror or str(error)
+                if error.errno == errno.EXDEV:
+                    # The trash is in the home folder, on one disk. Moving
+                    # there from another disk would mean copying, then
+                    # deleting: we would rather leave the item in place.
+                    reason = _("it is on another disk than the trash, left in place")
+                errors.append(f"{shown_path(residue.path)}: {reason}")
 
     system = [str(r.path) for r in selected if r.needs_root]
     if not system:

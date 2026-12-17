@@ -10,6 +10,7 @@ code never gets administrator rights, and cannot add a path to delete.
 """
 
 import os
+import stat
 import sys
 import tarfile
 from datetime import datetime
@@ -22,13 +23,44 @@ from plumeau import plugins
 BACKUPS = Path("/var/backups/plumeau")
 
 
+def check_safe(path: Path) -> None:
+    """Raise OSError unless path is a file that only root can swap.
+
+    Between the scan and the deletion, someone could replace a folder on
+    the way, e.g. /etc/vlc, by a link to another place: root would then
+    back up and delete a file of that other place. That is only possible
+    if another user may write in one of the folders on the way. So every
+    folder from / down to the file must belong to root (or to us, for
+    the tests) and be writable by its owner only. A folder like /tmp,
+    writable by all, is accepted only with its "sticky" bit, which
+    forbids renaming what belongs to someone else.
+    """
+    # lstat looks at the link itself, never at what it points to.
+    if not stat.S_ISREG(path.lstat().st_mode) and not path.is_symlink():
+        raise OSError(f"not a file: {path}")
+    for folder in path.parents:
+        info = folder.lstat()
+        shared = info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+        if (
+            stat.S_ISLNK(info.st_mode)
+            or info.st_uid not in (0, os.geteuid())
+            or (shared and not info.st_mode & stat.S_ISVTX)
+        ):
+            raise OSError(f"{folder} is a link, or another user can change it")
+
+
 def backup_and_remove(paths: list[Path], backups: Path) -> Path:
     """Put the paths in a new archive in backups, then delete them.
 
-    Return the archive. If the backup fails, nothing is deleted.
+    Return the archive. If a check or the backup fails, nothing is deleted.
     """
+    for path in paths:
+        check_safe(path)
     # 0o700: only root may open the folder, as /etc may hold secrets.
     backups.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # mkdir leaves a folder that already exists as it is: set its rights
+    # again, in case someone opened it to everyone.
+    backups.chmod(0o700)
     archive = backups / f"plumeau-{datetime.now():%Y%m%d-%H%M%S}.tar.gz"
     # O_EXCL refuses to overwrite an archive that already exists; 0o600:
     # only root may read it, whatever the rights of the folder.

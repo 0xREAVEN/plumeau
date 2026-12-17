@@ -4,10 +4,10 @@ import argparse
 import sys
 from itertools import groupby
 
-from plumeau import _, plugins, selection
-from plumeau.clean import clean
+from plumeau import _, __version__, plugins, selection
+from plumeau.clean import clean, notes
 from plumeau.model import Residue, to_json
-from plumeau.selection import human_size
+from plumeau.selection import human_size, shown_path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -16,6 +16,8 @@ def main(argv: list[str] | None = None) -> int:
         prog="plumeau",
         description=_("Find and explain files left behind by uninstalled software."),
     )
+    # The first thing to ask in a bug report: which version?
+    parser.add_argument("--version", action="version", version=f"plumeau {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     scan = commands.add_parser("scan", help=_("list leftovers, change nothing"))
     scan.add_argument("--json", action="store_true", help=_("print JSON for scripts"))
@@ -51,6 +53,11 @@ def main(argv: list[str] | None = None) -> int:
         # Stop rather than show a partial result.
         print(_("plumeau: scan failed: {error}").format(error=error), file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        # Ctrl+C during a long scan (a big or slow home folder): stop
+        # quietly, print nothing, and return the usual code for Ctrl+C.
+        print(_("plumeau: scan cancelled"), file=sys.stderr)
+        return 130
 
     if args.command == "scan":
         print(to_json(residues) if args.json else table(residues))
@@ -63,8 +70,10 @@ def clean_command(
 ) -> int:
     """Show what will be removed, ask, remove, then say what happened."""
     if paths:
-        # Only what the scan found can be removed, never any path.
+        # Only what the scan found can be removed, never any path. A path
+        # may be given as it is, or as plumeau shows it ("~/...").
         by_path = {str(r.path): r for r in residues}
+        by_path |= {shown_path(r.path): r for r in residues}
         unknown = [p for p in paths if p not in by_path]
         if unknown:
             print(
@@ -88,7 +97,7 @@ def clean_command(
             if r.needs_root
             else _("to the trash")
         )
-        print(f"  {r.path}  ({human_size(r.size)}) -> {where}")
+        print(f"  {shown_path(r.path)}  ({human_size(r.size)}) -> {where}")
     print(selection.summary(selected, len(residues)))
     if dry_run:
         return 0
@@ -97,10 +106,10 @@ def clean_command(
         return 0
 
     errors, backup = clean(selected)
-    if backup is not None:
-        print(_("Backup of the system files: {path}").format(path=backup))
     for error in errors:
         print(_("plumeau: not removed: {error}").format(error=error), file=sys.stderr)
+    for line in notes(selected, backup):
+        print(line)
     if errors:
         return 1
     print(_("Done."))
@@ -137,7 +146,7 @@ def table(residues: list[Residue]) -> str:
                 else _("{name}, third-party plugin").format(name=r.backend)
             )
             details = f"{human_size(r.size)}, {r.confidence}, {r.modified}, {found_by}"
-            lines.append(f"  {r.path}  ({details})")
+            lines.append(f"  {shown_path(r.path)}  ({details})")
             lines.append(f"    {r.description}")
             lines.append(f"    {r.reason}")
         lines.append("")

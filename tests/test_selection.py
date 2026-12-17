@@ -1,10 +1,11 @@
+import os
 from datetime import date
 from pathlib import Path
 
 import pytest
 
 from plumeau.model import Caution, Confidence, Residue
-from plumeau.selection import human_size, preselected, summary
+from plumeau.selection import human_size, preselected, shown_path, summary
 
 
 def residue(
@@ -45,7 +46,7 @@ def test_precious_item_is_not_preselected() -> None:
 
 
 def test_item_of_a_third_party_plugin_is_never_preselected() -> None:
-    assert not preselected(residue(backend="rpm"))
+    assert not preselected(residue(backend="pacman"))
 
 
 def test_summary_counts_the_selection_and_its_size() -> None:
@@ -63,3 +64,37 @@ def test_summary_of_an_empty_selection() -> None:
 )
 def test_human_size(size: int, text: str) -> None:
     assert human_size(size) == text
+
+
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [
+        (b"/etc/vlc/vlcrc", "/etc/vlc/vlcrc"),
+        (b"/etc/my app.conf", "/etc/my app.conf"),  # a space is fine
+        ("/etc/préférences".encode(), "/etc/préférences"),  # so are accents
+        # Safety rule 2: a line break must not make one path look like two.
+        (b"/etc/a\n/etc/passwd", "/etc/a\\n/etc/passwd"),
+        (b"/etc/a\tb", "/etc/a\\tb"),
+        (b"/etc/a\x1b[2Jb", "/etc/a\\x1b[2Jb"),  # a code that clears the terminal
+        # Writes the rest right to left: "/etc/a<U+202E>fnoc.exe" looks
+        # like "/etc/aexe.conf".
+        ("/etc/a\u202efnoc.exe".encode(), "/etc/a\\u202efnoc.exe"),
+        (b"/etc/caf\xff.conf", "/etc/caf\\xff.conf"),  # not valid UTF-8
+        # A real backslash is doubled, so it cannot pass for an escape code.
+        (b"/etc/a\\nb", "/etc/a\\\\nb"),
+    ],
+)
+def test_paths_are_shown_so_that_they_cannot_mislead(name: bytes, shown: str) -> None:
+    assert shown_path(Path(os.fsdecode(name))) == shown
+
+
+def test_home_folder_is_shown_as_a_tilde(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Shorter, and a list pasted in a bug report hides the user name.
+    monkeypatch.setenv("HOME", str(tmp_path / "alexis"))
+
+    assert shown_path(tmp_path / "alexis" / ".var" / "app") == "~/.var/app"
+    assert shown_path(tmp_path / "alexis") == "~"
+    # Only the home folder itself, not a folder whose name starts the same.
+    assert shown_path(tmp_path / "alexis2") == f"{tmp_path}/alexis2"
