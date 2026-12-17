@@ -24,7 +24,7 @@ jobs:
       - run: .venv/bin/ruff check
       - run: .venv/bin/ruff format --check
       - run: .venv/bin/mypy src tests tools
-      - run: shellcheck packaging/appimage/AppRun packaging/appimage/build.sh tests/integration.sh tests/integration-rpm.sh
+      - run: shellcheck packaging/appimage/AppRun packaging/appimage/build.sh tests/integration.sh tests/integration-rpm.sh tools/cross-check/system_inside.sh
       - run: xvfb-run -a .venv/bin/pytest
       # With the real dpkg: remove a package, find and remove its leftover.
       - run: tests/integration.sh .venv/bin/plumeau .venv/bin/python -I -m plumeau.system
