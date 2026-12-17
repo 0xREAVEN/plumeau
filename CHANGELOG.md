@@ -79,6 +79,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Deb: a configuration file of a removed package that an installed
+  package now ships as an ordinary file is no longer reported. dpkg still
+  lists it for the removed package; deleting it would break the other one.
+- Deb: a configuration file flagged both `obsolete` and
+  `remove-on-upgrade` by dpkg is read correctly.
+- Flatpak: a subfolder that cannot be read stops the scan with an error,
+  instead of being left out of the size shown before removing.
+- `plumeau scan | head` no longer ends with a Python error.
+- `plumeau clean` accepts a folder typed with a trailing `/` (as the Tab
+  key writes it), and a path typed as it really is always names that
+  file, never another one shown the same way.
+- Ctrl+C while system files are being removed no longer stops halfway:
+  the root helper finishes, and `plumeau clean` still gives the path of
+  the backup. In the AppImage, Ctrl+C keeps plumeau's exit code.
+- The AppImage no longer asks root to start another AppImage (such as a
+  terminal) whose variables it inherited when started from an extracted
+  folder.
+- Sizes just under a unit are written `1.0 MB`, not `1000.0 kB`.
 - A home item whose name holds bytes that are not valid UTF-8 now goes to
   the trash, instead of stopping `plumeau clean` with a Python error and
   leaving an empty file in the trash.

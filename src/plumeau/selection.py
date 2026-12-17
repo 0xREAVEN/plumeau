@@ -37,7 +37,9 @@ def summary(selected: list[Residue], total: int) -> str:
 def human_size(size: float) -> str:
     """Return a size in bytes as text, e.g. 48213 -> "48.2 kB"."""
     for unit in ["B", "kB", "MB"]:
-        if size < 1000:
+        # Compare the size as it will be written: 999.96 kB would be
+        # written "1000.0 kB", so it is "1.0 MB".
+        if round(size, 1) < 1000:
             return f"{size} B" if unit == "B" else f"{size:.1f} {unit}"
         size /= 1000
     return f"{size:.1f} GB"

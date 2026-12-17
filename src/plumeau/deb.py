@@ -6,6 +6,7 @@ records the package in the state "config-files", shown as "rc" by
 "dpkg -l". Those files are leftovers until the package is purged.
 """
 
+import os
 import shutil
 import stat
 import subprocess
@@ -57,7 +58,8 @@ def packages() -> list[tuple[str, str, list[Path]]] | None:
             # The path may hold spaces: remove the optional flag and the
             # checksum from the end, and keep everything before them.
             words = line[1:].split(" ")
-            if words[-1] in ("obsolete", "remove-on-upgrade"):
+            # dpkg may write both flags, "obsolete" then "remove-on-upgrade".
+            while words[-1] in ("obsolete", "remove-on-upgrade"):
                 words.pop()
             if len(words) < 2 or not words[0].startswith("/"):
                 raise ValueError(
@@ -74,6 +76,42 @@ def packages() -> list[tuple[str, str, list[Path]]] | None:
     return found
 
 
+def shipped(paths: set[Path]) -> set[Path]:
+    """Return those of paths that a package not removed ships as its own file.
+
+    A package can take over a conffile of a removed package and ship it as
+    a plain file, not a conffile: dpkg still lists it among the conffiles
+    of the removed package, but the file now belongs to the other one, and
+    deleting it would break it. (Checked with a real dpkg 1.22.)
+    """
+    # ${db-fsys:Files} lists every file of a package, one per line, each
+    # after a space, like ${Conffiles}. One call for all packages.
+    result = subprocess.run(
+        ["dpkg-query", "--show", "--showformat=${db:Status-Status}\n${db-fsys:Files}"],
+        capture_output=True,
+        text=True,
+        errors="surrogateescape",
+        check=True,
+    )
+    # Compare text, not Path objects: the list may hold 300 000 files,
+    # and making a Path of each one would take a while.
+    names = {str(path) for path in paths}
+    owned = set()
+    status = ""
+    for line in result.stdout.split("\n"):
+        if line.startswith(" "):
+            # A removed package still lists its own conffiles: skip it.
+            if status != "config-files" and line[1:] in names:
+                owned.add(Path(line[1:]))
+        elif line:
+            if line not in STATUSES:
+                raise ValueError(
+                    _("unexpected output of dpkg-query: {line}").format(line=line)
+                )
+            status = line
+    return owned
+
+
 def scan() -> list[Residue]:
     """Return the configuration files that removed packages left behind."""
     found = packages()
@@ -85,24 +123,31 @@ def scan() -> list[Residue]:
     taken = {
         path for _, status, paths in found if status != "config-files" for path in paths
     }
-    residues = []
+    candidates: dict[Path, tuple[str, os.stat_result]] = {}
     for name, status, paths in found:
         if status != "config-files":
             continue
         for path in paths:
-            if path in taken:
+            # A file listed by two removed packages, e.g. the same library
+            # for two architectures, is reported once.
+            if path in taken or path in candidates:
                 continue
-            # Also avoids reporting twice a file listed by two removed
-            # packages, e.g. the same library for two architectures.
-            taken.add(path)
             try:
                 info = path.lstat()
             except OSError:
                 continue  # already deleted, or unreadable without root
             # Only regular files: a symbolic link may point anywhere, and
             # we never follow links.
-            if not stat.S_ISREG(info.st_mode):
-                continue
+            if stat.S_ISREG(info.st_mode):
+                candidates[path] = (name, info)
+    if not candidates:
+        return []
+    # Asked only when there is something to report: the list of all the
+    # files of all the packages is long.
+    others = shipped(set(candidates))
+    residues = []
+    for path, (name, info) in candidates.items():
+        if path not in others:
             residues.append(
                 Residue(
                     path=path,

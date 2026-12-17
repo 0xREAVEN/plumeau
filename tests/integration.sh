@@ -89,4 +89,32 @@ iconv -f UTF-8 -t UTF-8 /tmp/scan.json >/dev/null || fail "the JSON is not valid
 "$@" "$odd" >/dev/null
 [ ! -e "$odd" ] || fail "the file with an odd name is still there"
 
+echo "a conffile that an installed package now ships as a plain file is kept"
+# plumeau-old ships /etc/plumeau-shared.conf as a conffile and is removed;
+# plumeau-new then ships the same file, but not as a conffile. dpkg still
+# lists it as a conffile of plumeau-old, yet it belongs to plumeau-new.
+shared=/etc/plumeau-shared.conf
+for name in plumeau-old plumeau-new; do
+    tree="$(mktemp -d)"
+    mkdir -p "$tree/DEBIAN" "$tree/etc"
+    printf '%s\n' "$name" >"$tree$shared"
+    printf 'Package: %s\nVersion: 1\nArchitecture: all\nMaintainer: t <t@example.com>\nDescription: test\n' \
+        "$name" >"$tree/DEBIAN/control"
+    if [ "$name" = plumeau-old ]; then
+        printf '%s\n' "$shared" >"$tree/DEBIAN/conffiles"
+    fi
+    dpkg-deb --build "$tree" "/tmp/$name.deb" >/dev/null
+done
+dpkg --install /tmp/plumeau-old.deb >/dev/null
+dpkg --remove plumeau-old >/dev/null
+dpkg --install /tmp/plumeau-new.deb >/dev/null
+dpkg-query --show --showformat='${Conffiles}' plumeau-old >/tmp/list.txt
+grep -qF " $shared " /tmp/list.txt || fail "dpkg no longer lists $shared for plumeau-old"
+"$PLUMEAU" scan --json >/tmp/scan.json
+grep -qF "$shared" /tmp/scan.json && fail "$shared of plumeau-new is reported"
+if "$@" "$shared" 2>/dev/null; then
+    fail "the root helper accepted $shared"
+fi
+[ -f "$shared" ] || fail "$shared was deleted"
+
 echo "OK"

@@ -13,13 +13,27 @@ from plumeau.model import Caution, Confidence
 
 
 def fake_dpkg_query(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, output: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    output: str | bytes,
+    files: str = "",
 ) -> None:
-    """Put a fake dpkg-query first and alone on the PATH, printing output."""
+    """Put a fake dpkg-query first and alone on the PATH.
+
+    It prints output (states and conffiles), or files when asked for the
+    files of every package (${db-fsys:Files}).
+    """
     command = tmp_path / "bin" / "dpkg-query"
     command.parent.mkdir()
-    (tmp_path / "output").write_text(output)
-    command.write_text(f"#!/bin/sh\n/bin/cat {tmp_path / 'output'}\n")
+    # Bytes: for file names that are not valid UTF-8.
+    data = output if isinstance(output, bytes) else output.encode()
+    (tmp_path / "output").write_bytes(data)
+    (tmp_path / "files").write_text(files)
+    command.write_text(
+        "#!/bin/sh\n"
+        f'case "$*" in *db-fsys:Files*) /bin/cat {tmp_path / "files"} ;;\n'
+        f"*) /bin/cat {tmp_path / 'output'} ;; esac\n"
+    )
     command.chmod(0o755)
     monkeypatch.setenv("PATH", str(command.parent))
 
@@ -75,6 +89,52 @@ def test_file_claimed_by_installed_package_is_not_reported(
     )
 
     assert deb.scan() == []
+
+
+def test_file_now_shipped_by_installed_package_is_not_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Seen with a real dpkg: new-tool ships tool.conf as a plain file, not
+    # a conffile, yet dpkg still lists it as a conffile of old-tool.
+    # Deleting it would break new-tool.
+    shared = make_file(tmp_path / "etc" / "tool.conf", 10)
+    other = make_file(tmp_path / "etc" / "other.conf", 10)
+    fake_dpkg_query(
+        tmp_path,
+        monkeypatch,
+        f"old-tool config-files\n {shared} bbbb\n {other} cccc\nnew-tool installed\n\n",
+        # old-tool still lists its conffiles: they must not count.
+        f"config-files\n {other}\ninstalled\n /etc\n {shared}\n",
+    )
+
+    assert [r.path for r in deb.scan()] == [other]
+
+
+def test_unexpected_file_list_stops_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vlcrc = make_file(tmp_path / "etc" / "vlcrc", 10)
+    fake_dpkg_query(
+        tmp_path, monkeypatch, f"vlc config-files\n {vlcrc} 5d41\n", "weird\n"
+    )
+
+    with pytest.raises(ValueError, match="weird"):
+        deb.scan()
+
+
+def test_conffile_with_both_flags_is_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # dpkg writes "obsolete" then "remove-on-upgrade" when both apply
+    # (lib/dpkg/dump.c, w_conffiles).
+    vlcrc = make_file(tmp_path / "etc" / "vlcrc", 10)
+    fake_dpkg_query(
+        tmp_path,
+        monkeypatch,
+        f"vlc config-files\n {vlcrc} 5d41 obsolete remove-on-upgrade\n",
+    )
+
+    assert [r.path for r in deb.scan()] == [vlcrc]
 
 
 def test_file_listed_by_two_removed_packages_is_reported_once(
@@ -168,12 +228,7 @@ def test_conffile_path_that_is_not_utf8_names_the_real_file(
     odd = folder + b"/caf\xff.conf"
     with open(odd, "wb") as file:
         file.write(b"x")
-    command = tmp_path / "bin" / "dpkg-query"
-    command.parent.mkdir()
-    (tmp_path / "output").write_bytes(b"app config-files\n " + odd + b" 5d41\n")
-    command.write_text(f"#!/bin/sh\n/bin/cat {tmp_path / 'output'}\n")
-    command.chmod(0o755)
-    monkeypatch.setenv("PATH", str(command.parent))
+    fake_dpkg_query(tmp_path, monkeypatch, b"app config-files\n " + odd + b" 5d41\n")
 
     [residue] = deb.scan()
 

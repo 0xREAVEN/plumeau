@@ -142,16 +142,29 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
         # may come from another AppImage, e.g. a terminal, that started us.
         command = ["pkexec", os.environ["PLUMEAU_APPIMAGE"], "--system", *system]
     try:
-        result = subprocess.run(command, check=False, capture_output=True, text=True)
+        process = subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
     except FileNotFoundError:
         errors.append(_("pkexec is missing. On Debian: sudo apt install pkexec"))
         return errors, None
-    if result.returncode == 126:
+    with process:
+        try:
+            stdout, stderr = process.communicate()
+        except KeyboardInterrupt:
+            # Ctrl+C in the terminal reaches pkexec too: at the password
+            # prompt it gives up; once the backup is made, the root
+            # helper ignores it and finishes the deletions. Either way, wait for
+            # the end and say what happened, rather than leave the user
+            # without the path of the backup. (Python cannot stop a
+            # program that runs as root anyway.)
+            stdout, stderr = process.communicate()
+    if process.returncode == 126:
         # pkexec's code for "the password dialog was closed".
         errors.append(_("Administrator password not given: system files kept."))
-    elif result.returncode != 0:
-        errors.append(result.stderr.strip() or f"pkexec: exit code {result.returncode}")
+    elif process.returncode != 0:
+        errors.append(stderr.strip() or f"pkexec: exit code {process.returncode}")
     else:
         # plumeau.system prints the path of the backup, and only that.
-        return errors, Path(result.stdout.strip())
+        return errors, Path(stdout.strip())
     return errors, None

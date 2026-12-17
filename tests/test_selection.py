@@ -60,7 +60,14 @@ def test_summary_of_an_empty_selection() -> None:
 
 @pytest.mark.parametrize(
     ("size", "text"),
-    [(0, "0 B"), (999, "999 B"), (48213, "48.2 kB"), (3_100_000_000, "3.1 GB")],
+    [
+        (0, "0 B"),
+        (999, "999 B"),
+        (48213, "48.2 kB"),
+        (999_960, "1.0 MB"),  # not "1000.0 kB"
+        (999_960_000, "1.0 GB"),
+        (3_100_000_000, "3.1 GB"),
+    ],
 )
 def test_human_size(size: int, text: str) -> None:
     assert human_size(size) == text

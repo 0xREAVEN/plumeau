@@ -1,3 +1,5 @@
+import os
+import signal
 import sys
 import tarfile
 from datetime import date
@@ -29,6 +31,31 @@ def test_backup_then_delete(tmp_path: Path) -> None:
         names = tar.getnames()
     assert str(conf).lstrip("/") in names
     assert str(other).lstrip("/") in names
+
+
+def test_ctrl_c_does_not_stop_the_deletions_halfway(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Ctrl+C in the terminal reaches the root helper too. Once the backup
+    # is made, stopping would leave some files deleted and the archive
+    # never named: the helper finishes instead.
+    first, second = tmp_path / "a", tmp_path / "b"
+    first.write_text("x")
+    second.write_text("y")
+    unlink = Path.unlink
+
+    def unlink_then_ctrl_c(path: Path) -> None:
+        unlink(path)
+        os.kill(os.getpid(), signal.SIGINT)
+
+    monkeypatch.setattr(Path, "unlink", unlink_then_ctrl_c)
+
+    system.backup_and_remove([first, second], tmp_path / "backups")
+
+    assert not first.exists()
+    assert not second.exists()
+    # Ctrl+C works again afterwards.
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
 
 
 def test_nothing_deleted_if_the_backup_fails(tmp_path: Path) -> None:

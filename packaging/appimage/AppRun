@@ -9,8 +9,16 @@ HERE="$(dirname "$(readlink -f "$0")")"
 # sitecustomize.py removes LD_LIBRARY_PATH again once Python has started,
 # so that dpkg-query, flatpak and pkexec run with the system's libraries.
 export LD_LIBRARY_PATH="$HERE/usr/lib"
-# Tells "plumeau clean" which file root must start (see clean.py).
-export PLUMEAU_APPIMAGE="${APPIMAGE:-}"
+# Tells "plumeau clean" which file root must start (see clean.py). The
+# AppImage runtime sets APPIMAGE (our file) and APPDIR (where it is
+# mounted). Both may also be inherited from another AppImage, e.g. a
+# terminal, when this folder is started on its own (extracted): then
+# APPDIR is not here, and root must not start that other file.
+PLUMEAU_APPIMAGE=""
+if [ -n "${APPDIR:-}" ] && [ "$(readlink -f "$APPDIR")" = "$HERE" ]; then
+    PLUMEAU_APPIMAGE="${APPIMAGE:-}"
+fi
+export PLUMEAU_APPIMAGE
 export GI_TYPELIB_PATH="$HERE/usr/lib/girepository-1.0"
 export GSETTINGS_SCHEMA_DIR="$HERE/usr/share/glib-2.0/schemas"
 export GIO_MODULE_DIR="$HERE/usr/lib/gio/modules"
@@ -22,7 +30,10 @@ CACHE="$(mktemp)"
 # Remove it however we stop, even when killed by Ctrl+C or the system:
 # a cleaner should not leave its own files behind in /tmp.
 trap 'rm -f "$CACHE"' EXIT
-trap 'exit 130' INT
+# Ctrl+C reaches plumeau too, which decides what it means (at "Remove?",
+# it means no, and plumeau ends normally). Wait for it and keep its exit
+# code: "exit 130" here would replace it once plumeau has ended.
+trap ':' INT
 trap 'exit 143' TERM
 sed "s|@APPDIR@|$HERE|g" "$HERE/usr/lib/gdk-pixbuf/loaders.cache" >"$CACHE"
 export GDK_PIXBUF_MODULE_FILE="$CACHE"

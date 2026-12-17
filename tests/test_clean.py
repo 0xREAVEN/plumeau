@@ -1,8 +1,7 @@
 import os
-import subprocess
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import pytest
 
@@ -163,13 +162,26 @@ def fake_pkexec(
     monkeypatch.delenv("PLUMEAU_APPIMAGE", raising=False)  # tests may run in one
     # As on a machine without the Debian package, whatever this one has.
     monkeypatch.setattr(clean, "HELPER", Path("/nonexistent/plumeau-system"))
-    commands = []
+    commands: list[list[str]] = []
 
-    def run(command: list[str], **_kwargs: Any) -> Any:
-        commands.append(command)
-        return subprocess.CompletedProcess(command, code, out, err)
+    class Process:
+        """Stands for the running pkexec: what subprocess.Popen returns."""
 
-    monkeypatch.setattr("subprocess.run", run)
+        returncode = code
+
+        def __init__(self, command: list[str], **_kwargs: Any) -> None:
+            commands.append(command)
+
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            pass
+
+        def communicate(self) -> tuple[str, str]:
+            return out, err
+
+    monkeypatch.setattr("subprocess.Popen", Process)
     return commands
 
 
@@ -205,7 +217,7 @@ def test_missing_pkexec_says_what_to_install(monkeypatch: pytest.MonkeyPatch) ->
     def missing(*_args: Any, **_kwargs: Any) -> None:
         raise FileNotFoundError("pkexec")
 
-    monkeypatch.setattr("subprocess.run", missing)
+    monkeypatch.setattr("subprocess.Popen", missing)
 
     errors, _backup = clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
 
@@ -307,3 +319,27 @@ def test_trash_takes_a_name_that_is_not_utf8(tmp_path: Path, trash_dir: Path) ->
     assert not item.exists()
     info = (trash_dir / "info" / f"{item.name}.trashinfo").read_text()
     assert f"Path={tmp_path}/caf%FF\n" in info
+
+
+def test_ctrl_c_while_root_removes_still_reports_the_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Ctrl+C reaches pkexec and plumeau at once. The root helper finishes
+    # its work: plumeau must wait for it and give the path of the backup,
+    # not stop with a traceback.
+    script = tmp_path / "pkexec"
+    script.write_text(
+        "#!/bin/sh\n"
+        "kill -INT $PPID\n"  # the Ctrl+C, sent to plumeau
+        "/bin/sleep 0.2\n"  # the helper goes on, then ends
+        "echo /var/backups/plumeau/a.tar.gz\n"
+    )
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(clean, "HELPER", Path("/nonexistent/plumeau-system"))
+    monkeypatch.delenv("PLUMEAU_APPIMAGE", raising=False)
+
+    errors, backup = clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
+
+    assert errors == []
+    assert backup == Path("/var/backups/plumeau/a.tar.gz")
