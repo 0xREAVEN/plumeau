@@ -15,10 +15,12 @@ plumeau scans your system for leftovers of software you have already
 uninstalled, tells you what each one was for and how sure it is, and
 removes only what you select.
 
-The first version targets Debian 13 and Bazzite, with two sources:
+The first version targets Debian 13 and Bazzite, with three sources:
 
 - Debian packages removed but not purged (their configuration remains)
 - Flatpak data left behind by uninstalled applications
+- rpm packages removed on Fedora or Bazzite: the configuration files you
+  changed, which rpm keeps (see [what rpm leaves](docs/rpm.md))
 
 Messages are shown in English or French, following the language of your
 session.

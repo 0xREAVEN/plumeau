@@ -26,6 +26,7 @@ plumeau-gtk = "plumeau.gui:main"
 # "<plugin name> = <module>:<function>". See docs/plugins.md.
 deb = "plumeau.deb:scan"
 flatpak = "plumeau.flatpak:scan"
+rpm = "plumeau.rpm:scan"
 
 [tool.setuptools.package-data]
 # Ship the compiled translations with the code.

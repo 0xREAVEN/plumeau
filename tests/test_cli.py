@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from plumeau import cli, deb, flatpak
+from plumeau import cli, deb, flatpak, rpm
 from plumeau.model import Caution, Confidence, Residue
 
 # Tests never run the real backends: they replace them with fakes.
@@ -44,6 +44,7 @@ def fake_backends(
 ) -> None:
     monkeypatch.setattr(deb, "scan", lambda: deb_found)
     monkeypatch.setattr(flatpak, "scan", lambda: flatpak_found)
+    monkeypatch.setattr(rpm, "scan", list)
 
 
 def test_scan_shows_every_detail_grouped_by_origin(
@@ -131,6 +132,7 @@ def test_disabled_plugin_is_not_run(
 
     monkeypatch.setattr(deb, "scan", fail)
     monkeypatch.setattr(flatpak, "scan", list)
+    monkeypatch.setattr(rpm, "scan", list)
 
     assert cli.main(["scan", "--disable", "deb"]) == 0
 
@@ -138,9 +140,9 @@ def test_disabled_plugin_is_not_run(
 
 
 def test_third_party_plugin_is_named_as_such() -> None:
-    text = cli.table([residue("/etc/foo.conf", "foo", backend="rpm")])
+    text = cli.table([residue("/etc/foo.conf", "foo", backend="pacman")])
 
-    assert "(100 B, certain, 2026-03-12, rpm, third-party plugin)" in text
+    assert "(100 B, certain, 2026-03-12, pacman, third-party plugin)" in text
 
 
 def test_command_is_required(capsys: pytest.CaptureFixture[str]) -> None:
