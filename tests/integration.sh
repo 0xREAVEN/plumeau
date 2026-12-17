@@ -137,7 +137,8 @@ grep -qF "$closed" /tmp/scan.txt && fail "$closed reported without being seen"
 grep -qF "could not be checked without administrator rights: 1" /tmp/err.txt ||
     fail "the unchecked file is not mentioned"
 grep -qxF "  $closed" /tmp/err.txt || fail "$closed is not listed as unchecked"
-grep -qF "To check them: sudo $PLUMEAU scan" /tmp/err.txt ||
+# Given with its full path, even if this script was given a relative one.
+grep -qF "To check them: sudo $(realpath -s "$PLUMEAU") scan" /tmp/err.txt ||
     fail "the command to check them is not the one of this plumeau"
 "$@" --check >/tmp/check.json
 grep -qF "\"path\": \"$closed\"" /tmp/check.json || fail "root --check misses $closed"
