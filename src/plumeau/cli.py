@@ -1,10 +1,13 @@
 """Command line interface: "plumeau scan" and "plumeau clean"."""
 
 import argparse
+import os
+import subprocess
 import sys
 from itertools import groupby
+from pathlib import Path
 
-from plumeau import _, __version__, plugins, selection
+from plumeau import _, __version__, deb, plugins, selection
 from plumeau.clean import clean, notes
 from plumeau.model import Residue, to_json
 from plumeau.selection import human_size, shown_path
@@ -49,7 +52,11 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         residues = plugins.scan(set(args.disable))
-    except plugins.PluginError as error:
+        # Files we may not look at without administrator rights: the list
+        # is not complete, say so (after the result, on stderr, so that
+        # the JSON on stdout stays as it is).
+        hint = [] if "deb" in args.disable else deb.unchecked_hint(deb.unchecked())
+    except (plugins.PluginError, subprocess.CalledProcessError, ValueError) as error:
         # Stop rather than show a partial result.
         print(_("plumeau: scan failed: {error}").format(error=error), file=sys.stderr)
         return 1
@@ -59,10 +66,22 @@ def main(argv: list[str] | None = None) -> int:
         print(_("plumeau: scan cancelled"), file=sys.stderr)
         return 130
 
-    if args.command == "scan":
-        print(to_json(residues) if args.json else table(residues))
-        return 0
-    return clean_command(residues, args.paths, args.dry_run, args.yes)
+    try:
+        if args.command == "scan":
+            print(to_json(residues) if args.json else table(residues))
+            sys.stdout.flush()
+            for line in hint:
+                print(line, file=sys.stderr)
+            return 0
+        for line in hint:
+            print(line, file=sys.stderr)
+        return clean_command(residues, args.paths, args.dry_run, args.yes)
+    except BrokenPipeError:
+        # The reader of our output went away, e.g. "plumeau scan | head":
+        # not our error. Send what is left to /dev/null, so that Python
+        # does not fail again while flushing it on exit.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 1
 
 
 def clean_command(
@@ -70,19 +89,20 @@ def clean_command(
 ) -> int:
     """Show what will be removed, ask, remove, then say what happened."""
     if paths:
-        # Only what the scan found can be removed, never any path. A path
-        # may be given as it is, or as plumeau shows it ("~/...").
-        by_path = {str(r.path): r for r in residues}
-        by_path |= {shown_path(r.path): r for r in residues}
-        unknown = [p for p in paths if p not in by_path]
-        if unknown:
-            print(
-                _("plumeau: not a leftover: {path}").format(path=unknown[0]),
-                file=sys.stderr,
-            )
-            return 1
-        # dict.fromkeys drops a path given twice, keeping the order.
-        selected = [by_path[p] for p in dict.fromkeys(paths)]
+        # Only what the scan found can be removed, never any path.
+        selected = []
+        for path in paths:
+            found = find(residues, path)
+            if found is None:
+                print(
+                    _("plumeau: not a leftover: {path}").format(path=path),
+                    file=sys.stderr,
+                )
+                return 1
+            selected.append(found)
+        # dict.fromkeys drops a leftover named twice, keeping the order,
+        # e.g. once as "/home/ada/x" and once as "~/x".
+        selected = list(dict.fromkeys(selected))
     else:
         # Safety rule 3: only what would be ticked in advance.
         selected = [r for r in residues if selection.preselected(r)]
@@ -114,6 +134,25 @@ def clean_command(
         return 1
     print(_("Done."))
     return 0
+
+
+def find(residues: list[Residue], path: str) -> Residue | None:
+    """Return the leftover that path names, or None.
+
+    A path may be given as it is, or as plumeau shows it ("~/...").
+    Path() drops a trailing "/" (added by the Tab key after a folder name)
+    and doubled ones. The real name is looked for first: a file may be
+    really named "a\\xffb", the way another file is shown because its
+    name holds the byte 0xff. Typing that name must never pick the other.
+    """
+    path = str(Path(path))
+    for r in residues:
+        if str(r.path) == path:
+            return r
+    for r in residues:
+        if shown_path(r.path) == path:
+            return r
+    return None
 
 
 def confirmed() -> bool:

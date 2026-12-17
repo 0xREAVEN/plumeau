@@ -83,6 +83,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Configuration files of removed packages that cannot be checked without
+  administrator rights (in folders such as `/etc/sudoers.d`) are no longer
+  skipped in silence: the scan lists them, with the command that checks
+  them (the right one for the AppImage, pipx or the Debian package). The
+  window offers a button that explains why the password is needed, checks
+  them as root without changing anything, and goes on without them if the
+  password is not given.
+- The window no longer crashes when no accessibility bus is running
+  (e.g. through `ssh -X`): GTK 4.18 crashed when asked to announce a page
+  change to screen readers.
+- Deb: a configuration file of a removed package that an installed
+  package now ships as an ordinary file is no longer reported. dpkg still
+  lists it for the removed package; deleting it would break the other one.
+- Deb: a configuration file flagged both `obsolete` and
+  `remove-on-upgrade` by dpkg is read correctly.
+- Flatpak: a subfolder that cannot be read stops the scan with an error,
+  instead of being left out of the size shown before removing.
+- `plumeau scan | head` no longer ends with a Python error.
+- `plumeau clean` accepts a folder typed with a trailing `/` (as the Tab
+  key writes it), and a path typed as it really is always names that
+  file, never another one shown the same way.
+- Ctrl+C while system files are being removed no longer stops halfway:
+  the root helper finishes, and `plumeau clean` still gives the path of
+  the backup. In the AppImage, Ctrl+C keeps plumeau's exit code.
+- The AppImage no longer asks root to start another AppImage (such as a
+  terminal) whose variables it inherited when started from an extracted
+  folder.
+- Sizes just under a unit are written `1.0 MB`, not `1000.0 kB`.
+- A home item whose name holds bytes that are not valid UTF-8 now goes to
+  the trash, instead of stopping `plumeau clean` with a Python error and
+  leaving an empty file in the trash.
+- If a system file cannot be deleted after the backup, the error says
+  where the backup archive is. A leftover named twice (full path and
+  `~/...`) is removed once.
+- The window shows a scan error that quotes such a name, instead of
+  staying on "Scanning…".
 - File names holding a line break, invisible characters or bytes that are
   not valid UTF-8 are shown escaped (`\n`, `\xff`) in the list, the
   window and the summary, so that one path can never look like two or like

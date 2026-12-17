@@ -1,6 +1,8 @@
 import io
 import json
+import os
 import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -10,6 +12,12 @@ from plumeau import cli, deb, flatpak, rpm
 from plumeau.model import Caution, Confidence, Residue
 
 # Tests never run the real backends: they replace them with fakes.
+
+
+@pytest.fixture(autouse=True)
+def nothing_unchecked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never ask the real dpkg which files could not be checked."""
+    monkeypatch.setattr(deb, "unchecked", list)
 
 
 def residue(
@@ -346,3 +354,99 @@ def test_home_paths_are_shown_with_a_tilde_and_accepted_so(
 
     assert cli.main(["clean", "--yes", "~/.var/app/org.gnome.Maps"]) == 0
     assert calls == [[data]]
+
+
+def test_clean_takes_a_leftover_named_two_ways_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # "/home/ada/x" and "~/x" are the same leftover: removing it twice
+    # would fail the second time.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    data = residue(
+        f"{tmp_path}/.var/app/org.gnome.Maps", "org.gnome.Maps", backend="flatpak"
+    )
+    fake_backends(monkeypatch, [], [data])
+    calls = fake_clean(monkeypatch)
+
+    full, short = f"{tmp_path}/.var/app/org.gnome.Maps", "~/.var/app/org.gnome.Maps"
+    assert cli.main(["clean", "--yes", full, short]) == 0
+
+    assert calls == [[data]]
+
+
+def test_clean_takes_a_folder_typed_with_a_trailing_slash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The Tab key adds a "/" after a folder name, and "//" is easy to type.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    data = residue(
+        f"{tmp_path}/.var/app/org.gnome.Maps", "org.gnome.Maps", backend="flatpak"
+    )
+    fake_backends(monkeypatch, [], [data])
+    calls = fake_clean(monkeypatch)
+
+    typed = [f"{tmp_path}/.var//app/org.gnome.Maps/", "~/.var/app/org.gnome.Maps/"]
+    assert cli.main(["clean", "--yes", *typed]) == 0
+
+    assert calls == [[data]]
+
+
+def test_clean_takes_the_file_really_named_as_typed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # One name holds the byte 0xff, shown as the four characters "\xff";
+    # another is really named with those four characters. Typing that
+    # name must select that file, never the other.
+    odd = residue("/etc/a" + os.fsdecode(b"\xff") + "b", "x", size=1)
+    literal = residue("/etc/a\\xffb", "y", size=2)
+    fake_backends(monkeypatch, [odd, literal], [])
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["clean", "--yes", "/etc/a\\xffb"]) == 0
+
+    assert calls == [[literal]]
+
+
+def test_scan_into_a_closed_pipe_ends_quietly(tmp_path: Path) -> None:
+    # "plumeau scan | head -1": head stops reading early. No traceback.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    lines = "".join(f"p{n} config-files\n {tmp_path}/f{n} 5d41\n" for n in range(2000))
+    for n in range(2000):
+        (tmp_path / f"f{n}").write_text("x")
+    (tmp_path / "out").write_text(lines)
+    (bin_dir / "dpkg-query").write_text(
+        f'#!/bin/sh\ncase "$*" in *db-fsys*) ;; *) /bin/cat {tmp_path}/out ;; esac\n'
+    )
+    (bin_dir / "dpkg-query").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path)}
+    script = "import sys; from plumeau.cli import main; sys.exit(main())"
+    command = f"{sys.executable} -c '{script}' scan | head -1"
+
+    result = subprocess.run(
+        ["sh", "-c", command], env=env, capture_output=True, text=True, check=False
+    )
+
+    assert result.stdout == "p0\n"
+    assert result.stderr == ""
+
+
+def test_files_that_could_not_be_checked_are_mentioned_after_the_list(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A partial list must not pass for a complete one: say what could
+    # not be checked without root, on stderr so that the JSON stays valid.
+    fake_backends(monkeypatch, [residue("/etc/vlc/vlcrc", "vlc")], [])
+    monkeypatch.setattr(deb, "unchecked", lambda: [Path("/etc/sudoers.d/tool")])
+
+    assert cli.main(["scan", "--json"]) == 0
+
+    out, err = capsys.readouterr()
+    assert json.loads(out)["residues"][0]["path"] == "/etc/vlc/vlcrc"
+    assert "could not be checked without administrator rights: 1" in err
+    assert "  /etc/sudoers.d/tool" in err
+
+    # Not asked when the deb plugin is disabled.
+    monkeypatch.setattr(deb, "unchecked", lambda: [Path("/etc/x")])
+    assert cli.main(["scan", "--disable", "deb"]) == 0
+    assert "could not be checked" not in capsys.readouterr().err

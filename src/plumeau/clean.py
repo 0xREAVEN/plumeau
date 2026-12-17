@@ -8,6 +8,9 @@ Two cases (safety rules 6 and 7):
   to "plumeau.system", run as root through pkexec, which asks for the
   password at that moment only, backs them up, then deletes them.
 
+check_as_root() also asks root, but only to read: to look into folders
+that the user's account cannot open.
+
 Without the Debian package, root runs plumeau from where it is installed
 (a pipx folder, an AppImage), which the user's account can change: a
 program that had already taken over that account could then become root
@@ -18,13 +21,14 @@ import errno
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import datetime
 from itertools import count
 from pathlib import Path
 from urllib.parse import quote
 
 from plumeau import _, deb
-from plumeau.model import Residue
+from plumeau.model import Residue, from_json
 from plumeau.selection import shown_path
 
 # The program that the Debian package installs to remove system files as
@@ -64,7 +68,9 @@ def trash(path: Path) -> None:
     with os.fdopen(descriptor, "w") as stream:
         stream.write(
             "[Trash Info]\n"
-            f"Path={quote(str(path))}\n"
+            # fsencode: the bytes of the name, even those that are not
+            # valid UTF-8, which quote() could not encode as text.
+            f"Path={quote(os.fsencode(path))}\n"
             f"DeletionDate={datetime.now():%Y-%m-%dT%H:%M:%S}\n"
         )
     try:
@@ -124,32 +130,78 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     system = [str(r.path) for r in selected if r.needs_root]
     if not system:
         return errors, None
+    refused = _("Administrator password not given: system files kept.")
+    output, problem = as_root(system, refused)
+    if output is None:
+        errors.append(problem)
+        return errors, None
+    # plumeau.system prints the path of the backup, and only that.
+    return errors, Path(output.strip())
+
+
+def check_as_root() -> tuple[list[Residue], str]:
+    """Scan as root to see the system files the user's scan could not check.
+
+    Asks for the administrator password, and changes nothing. Return the
+    system leftovers, or an empty list and the reason when it failed or
+    the user did not give the password.
+    """
+    refused = _("Administrator password not given: those files were not checked.")
+    output, error = as_root(["--check"], refused)
+    if output is None:
+        return [], error
+    # pkexec runs root without the user's language, so the texts of deb
+    # come in English: write them again in the user's language.
+    return [
+        replace(r, description=deb.description(r.origin), reason=deb.reason(r.origin))
+        if r.backend == "deb" and r.origin
+        else r
+        for r in from_json(output)
+    ], ""
+
+
+def as_root(args: list[str], refused: str) -> tuple[str | None, str]:
+    """Run plumeau.system as root, through pkexec, with these arguments.
+
+    pkexec asks for the administrator password first. Return what it
+    printed, or None and the reason it failed (refused: the reason to give
+    when the user did not give the password).
+    """
     # -I (isolated): as root, Python ignores the PYTHON* variables, the
     # user's own site-packages and the current folder, so that only
     # plumeau's installed code runs.
-    command = ["pkexec", sys.executable, "-I", "-m", "plumeau.system", *system]
+    command = ["pkexec", sys.executable, "-I", "-m", "plumeau.system", *args]
     if HELPER.exists():
         # The safest way, whenever the Debian package is installed, even
         # if this plumeau comes from pipx or an AppImage: root then runs
         # only files that root alone can change.
-        command = ["pkexec", str(HELPER), *system]
+        command = ["pkexec", str(HELPER), *args]
     elif os.environ.get("PLUMEAU_APPIMAGE"):
         # Inside our AppImage, sys.executable is in a folder that only the
         # user can open, not root: root starts the AppImage file instead.
         # Our AppRun sets this variable. APPIMAGE itself is not used: it
         # may come from another AppImage, e.g. a terminal, that started us.
-        command = ["pkexec", os.environ["PLUMEAU_APPIMAGE"], "--system", *system]
+        command = ["pkexec", os.environ["PLUMEAU_APPIMAGE"], "--system", *args]
     try:
-        result = subprocess.run(command, check=False, capture_output=True, text=True)
+        process = subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
     except FileNotFoundError:
-        errors.append(_("pkexec is missing. On Debian: sudo apt install pkexec"))
-        return errors, None
-    if result.returncode == 126:
+        return None, _("pkexec is missing. On Debian: sudo apt install pkexec")
+    with process:
+        try:
+            stdout, stderr = process.communicate()
+        except KeyboardInterrupt:
+            # Ctrl+C in the terminal reaches pkexec too: at the password
+            # prompt it gives up; once the backup is made, the root
+            # helper ignores it and finishes the deletions. Either way,
+            # wait for the end and say what happened, rather than leave
+            # the user without the path of the backup. (Python cannot
+            # stop a program that runs as root anyway.)
+            stdout, stderr = process.communicate()
+    if process.returncode == 126:
         # pkexec's code for "the password dialog was closed".
-        errors.append(_("Administrator password not given: system files kept."))
-    elif result.returncode != 0:
-        errors.append(result.stderr.strip() or f"pkexec: exit code {result.returncode}")
-    else:
-        # plumeau.system prints the path of the backup, and only that.
-        return errors, Path(result.stdout.strip())
-    return errors, None
+        return None, refused
+    if process.returncode != 0:
+        return None, stderr.strip() or f"pkexec: exit code {process.returncode}"
+    return stdout, ""
