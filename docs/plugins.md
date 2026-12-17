@@ -1,20 +1,20 @@
 # Writing a plugin
 
 plumeau finds leftovers through plugins, one per package manager. The
-`deb` and `flatpak` plugins come with plumeau. Anyone can write another
-one, for example for rpm, and publish it as a separate package.
+`deb`, `flatpak` and `rpm` plugins come with plumeau. Anyone can write
+another one, for example for pacman, and publish it as a separate package.
 
 A plugin is one function, declared in one line.
 
-## Example: a package `plumeau-rpm`
+## Example: a package `plumeau-pacman`
 
 ```
-plumeau-rpm/
+plumeau-pacman/
 ├── pyproject.toml
-└── src/plumeau_rpm.py
+└── src/plumeau_pacman.py
 ```
 
-`src/plumeau_rpm.py`:
+`src/plumeau_pacman.py`:
 
 ```python
 from datetime import date
@@ -26,20 +26,20 @@ from plumeau.model import Caution, Confidence, Residue
 def scan() -> list[Residue]:
     """Return the leftovers found. Never change anything."""
     residues = []
-    # When rpm removes a package, it keeps a changed configuration file
-    # under the name <file>.rpmsave.
-    for path in sorted(Path("/etc").rglob("*.rpmsave")):
+    # When pacman removes a package, it keeps a changed configuration
+    # file under the name <file>.pacsave.
+    for path in sorted(Path("/etc").rglob("*.pacsave")):
         info = path.lstat()
         residues.append(
             Residue(
                 path=path,
                 size=info.st_size,
-                origin=None,  # rpm no longer knows the package: never guess
-                description="Configuration file saved by rpm",
-                reason="rpm kept this changed file when it removed a package",
+                origin=None,  # pacman no longer knows the package: never guess
+                description="Configuration file saved by pacman",
+                reason="pacman kept this changed file when it removed a package",
                 confidence=Confidence.LIKELY,
                 caution=Caution.NORMAL,
-                backend="rpm",  # the name of your plugin
+                backend="pacman",  # the name of your plugin
                 modified=date.fromtimestamp(info.st_mtime),
                 needs_root=True,
             )
@@ -51,16 +51,16 @@ def scan() -> list[Residue]:
 
 ```toml
 [project]
-name = "plumeau-rpm"
+name = "plumeau-pacman"
 version = "0.1.0"
 dependencies = ["plumeau"]
 
 # The one line that makes it a plugin: "<plugin name> = <module>:<function>"
 [project.entry-points."plumeau.backends"]
-rpm = "plumeau_rpm:scan"
+pacman = "plumeau_pacman:scan"
 ```
 
-Install it next to plumeau (`pipx inject plumeau ./plumeau-rpm`), and
+Install it next to plumeau (`pipx inject plumeau ./plumeau-pacman`), and
 `plumeau scan` runs it.
 
 ## Rules
@@ -86,7 +86,7 @@ Install it next to plumeau (`pipx inject plumeau ./plumeau-rpm`), and
 - It says which plugin found each item, and marks third-party ones.
 - It never pre-selects what a third-party plugin finds, whatever
   confidence it announces.
-- Users can skip it with `plumeau scan --disable rpm`.
+- Users can skip it with `plumeau scan --disable pacman`.
 - It never runs it as root. Before deleting system files, plumeau scans
   again as root with its own plugins only, so for now a third-party plugin
   can report files that need root, but plumeau will not remove them.

@@ -46,7 +46,7 @@ def test_precious_item_is_not_preselected() -> None:
 
 
 def test_item_of_a_third_party_plugin_is_never_preselected() -> None:
-    assert not preselected(residue(backend="rpm"))
+    assert not preselected(residue(backend="pacman"))
 
 
 def test_summary_counts_the_selection_and_its_size() -> None:

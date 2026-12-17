@@ -4,9 +4,9 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from test_plugins import RPM_PLUGIN, install_package
+from test_plugins import PACMAN_PLUGIN, install_package
 
-from plumeau import deb, flatpak, plugins, system
+from plumeau import deb, flatpak, plugins, rpm, system
 from plumeau.model import Caution, Confidence, Residue
 
 # Safety rule 7: system files are backed up before they are deleted.
@@ -101,19 +101,20 @@ def test_third_party_plugins_never_run_as_root(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # The rpm plugin reports /etc/foo.conf.rpmsave as a system leftover.
+    # The pacman plugin reports /etc/foo.conf.pacsave as a system leftover.
     # As root, it is not even loaded, so that path is refused.
-    install_package(tmp_path, monkeypatch, "rpm", RPM_PLUGIN)
-    monkeypatch.delitem(sys.modules, "plumeau_rpm", raising=False)
+    install_package(tmp_path, monkeypatch, "pacman", PACMAN_PLUGIN)
+    monkeypatch.delitem(sys.modules, "plumeau_pacman", raising=False)
     monkeypatch.setattr(deb, "scan", list)
     monkeypatch.setattr(flatpak, "scan", list)
+    monkeypatch.setattr(rpm, "scan", list)
     monkeypatch.setattr("os.geteuid", lambda: 0)
     monkeypatch.setattr(system, "BACKUPS", tmp_path / "backups")
 
-    assert system.main(["/etc/foo.conf.rpmsave"]) == 1
+    assert system.main(["/etc/foo.conf.pacsave"]) == 1
 
     assert "not a system leftover" in capsys.readouterr().err
-    assert "plumeau_rpm" not in sys.modules
+    assert "plumeau_pacman" not in sys.modules
 
 
 def test_root_never_deletes_a_folder(tmp_path: Path) -> None:
