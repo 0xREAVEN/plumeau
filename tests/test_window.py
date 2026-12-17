@@ -97,9 +97,13 @@ def test_names_are_shown_as_they_are_not_as_markup(win: window.Window) -> None:
 
     win.show_results([odd])
 
+    # Read what the labels show: libadwaita 1.7 and 1.8 (Fedora 43) do not
+    # store the title the same way, but both must display it as it is.
+    from gi.repository import Gtk
+
     page = win.stack.get_child_by_name("results")
-    titles = [w.get_title() for w in inside(page) if hasattr(w, "get_title")]
-    assert "R&D <tools>" in titles
+    shown = [w.get_text() for w in inside(page) if isinstance(w, Gtk.Label)]
+    assert "R&D <tools>" in shown
 
 
 def inside(widget: Any) -> Iterator[Any]:
@@ -144,3 +148,92 @@ def test_odd_file_names_are_shown_escaped(win: window.Window) -> None:
     page = win.stack.get_child_by_name("results")
     subtitles = [w.get_subtitle() for w in inside(page) if hasattr(w, "get_subtitle")]
     assert "/etc/a\\n/etc/passwd\nvlc was removed" in subtitles
+
+
+# Accessibility: a blind user hears the window through a screen reader
+# (Orca), and many users move with the keyboard only.
+
+
+def test_screen_readers_hear_what_the_line_shows(win: window.Window) -> None:
+    # Two lines with the same title: the path tells them apart (rule 2).
+    first = residue("/etc/vlc/vlcrc", Confidence.CERTAIN, Caution.NORMAL)
+    second = residue("/etc/vlc/db", Confidence.CERTAIN, Caution.HIGH)
+
+    win.show_results([first, second])
+
+    assert window.spoken(second) == (
+        "/etc/vlc/db. vlc was removed. 1.0 kB. certain. "
+        "May hold data you care about. "
+        "Removing it will need administrator rights"
+    )
+    from gi.repository import Gtk
+
+    for _residue, check in win.checks:
+        assert Gtk.test_accessible_has_property(
+            check, Gtk.AccessibleProperty.DESCRIPTION
+        )
+        # libadwaita's link to the subtitle would hide our description.
+        assert not Gtk.test_accessible_has_relation(
+            check, Gtk.AccessibleRelation.DESCRIBED_BY
+        )
+
+
+def test_screen_readers_hear_a_third_party_plugin() -> None:
+    odd = residue("/opt/x", Confidence.LIKELY, Caution.NORMAL)
+    odd = Residue(**{**vars(odd), "backend": "acme", "needs_root": False})
+
+    assert window.spoken(odd).endswith("likely. acme, third-party plugin")
+
+
+def test_page_changes_are_announced(win: window.Window) -> None:
+    # The page changes and the focused button may vanish: say what happened.
+    heard: list[str] = []
+    win.window.announce = lambda sentence, _priority: heard.append(sentence)
+
+    win.show_results([residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)])
+    win.show_results([])
+    win.show_error(plugins.PluginError("deb: database locked"))
+
+    assert heard == [
+        "Leftovers found: 1. Selected: 1 of 1, 1.0 kB",
+        "No leftovers found",
+        "Scan failed. deb: database locked",
+    ]
+
+
+def test_keyboard_reaches_every_box_and_the_remove_button(
+    win: window.Window,
+) -> None:
+    from gi.repository import Gtk
+
+    win.show_results(
+        [
+            residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL),
+            residue("/etc/b", Confidence.CERTAIN, Caution.NORMAL),
+        ]
+    )
+    win.window.present()
+    # No main loop runs in the tests: let GTK draw the window first, so
+    # that its widgets can take the focus.
+    from gi.repository import GLib
+
+    def let_gtk_work() -> None:
+        while GLib.MainContext.default().iteration(False):
+            pass
+
+    for _step in range(100):
+        let_gtk_work()
+        if win.checks[-1][1].get_mapped():
+            break
+
+    # Press Tab a few times and note where the focus lands.
+    reached = []
+    for _press in range(12):
+        win.window.child_focus(Gtk.DirectionType.TAB_FORWARD)
+        let_gtk_work()
+        reached.append(win.window.get_focus())
+
+    for _residue, check in win.checks:
+        assert check in reached
+    assert win.remove_button in reached
+    assert win.rescan_button in reached
