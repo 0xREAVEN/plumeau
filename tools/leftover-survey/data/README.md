@@ -1,0 +1,34 @@
+# Raw results of the leftover survey
+
+The evidence behind the numbers in `../FINDINGS.md`, kept here so that any
+figure can be traced back to what was measured.
+
+- `raw-results-2026-12-22.tar.gz`: one JSON file per app, as written by
+  the scripts in `out/` (which git ignores). Measured from 2026-12-05 to
+  2026-12-22 in containers, with a test user `tester`:
+  - `results/`: 3455 Flatpak apps (`survey.py`);
+  - `results-native/`: 1457 Arch packages, `results-deb/`: 2647 Debian 13
+    packages, `results-rpm/`: 2004 Fedora packages (`survey_native.py`);
+  - `results-snap/`: 967 snaps (`survey_snap.py`).
+- `app-package-map-2026-12-16.json`: which package was installed for each
+  app ID, per distribution (`arch`, `deb`, `rpm`).
+- `debian-common-packages.txt`: the 930 packages that at least 5 % of
+  Debian's apps depend on, for `survey_native.py run --preinstall`;
+  `fedora-common-packages.txt` and `arch-common-packages.txt`: the same.
+- `snap-home-permissions.json`: the 64 snaps, of the 9807 in the store for a
+  PC on 2026-12-22, that ask to write to given places of the home
+  (`personal-files`), and these places.
+- `SHA256SUMS`: checksums of the first two files (`sha256sum -c SHA256SUMS`).
+
+To read them with the scripts:
+
+```sh
+mkdir -p out && tar -xzf data/raw-results-2026-12-22.tar.gz -C out
+./survey.py report        # Markdown tables from out/
+```
+
+Each JSON file lists what the app left in the home folder after it was
+started and removed (`leftovers`, with path and size), what its Flatpak
+permissions declared (`declared`), and the end of its log. Results of
+2026-12-22 add how the app ended (`exit_code`, null if it was still running)
+and what stayed in the system folders (`system`).

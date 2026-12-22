@@ -64,6 +64,28 @@ def test_data_of_uninstalled_app_is_reported(
     assert residue.needs_root is False
 
 
+def test_unreadable_subfolder_stops_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A subfolder we may not open (e.g. chmod 000) hides its size: the
+    # summary would show too small a size (safety rule 5). Stop instead.
+    # The tests may run as root, who can open anything: fake the refusal.
+    folder = make_app_data(tmp_path, "org.videolan.VLC")
+    locked = folder / "config"
+    scandir = os.scandir
+
+    def refuse(path: Path) -> object:
+        if Path(path) == locked:
+            raise PermissionError(13, "Permission denied", str(path))
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", refuse)
+    fake_installed(monkeypatch, set())
+
+    with pytest.raises(PermissionError):
+        flatpak.scan()
+
+
 def test_data_of_installed_app_is_not_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -88,6 +110,19 @@ def test_home_without_flatpak_data_gives_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake_installed(monkeypatch, set())
+
+    assert flatpak.scan() == []
+
+
+def test_home_of_another_user_gives_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # "sudo plumeau scan" may keep HOME: root's flatpak list does not know
+    # the apps the user installed for themselves (safety rule 4).
+    make_app_data(tmp_path, "org.videolan.VLC")
+    fake_installed(monkeypatch, set())
+    someone_else = os.getuid() + 1
+    monkeypatch.setattr("os.getuid", lambda: someone_else)
 
     assert flatpak.scan() == []
 
@@ -174,3 +209,16 @@ def test_inside_a_container_nothing_is_reported(
     monkeypatch.setattr(flatpak, "CONTAINER_MARKS", [mark])
 
     assert flatpak.scan() == []
+
+
+def test_unexpected_flatpak_output_stops_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A header or a message from a future Flatpak is not an app ID: taken
+    # as one, the real apps would look uninstalled.
+    fake_flatpak_command(
+        tmp_path, monkeypatch, "printf 'Application ID\\norg.videolan.VLC\\n'"
+    )
+
+    with pytest.raises(ValueError, match="unexpected output of flatpak list"):
+        flatpak.installed_apps()

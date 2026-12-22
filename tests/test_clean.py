@@ -1,12 +1,12 @@
-import subprocess
+import os
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import pytest
 
-from plumeau import clean
-from plumeau.model import Caution, Confidence, Residue
+from plumeau import clean, plugins
+from plumeau.model import Caution, Confidence, Residue, to_json
 
 
 def residue(path: Path, needs_root: bool = False) -> Residue:
@@ -28,6 +28,17 @@ def residue(path: Path, needs_root: bool = False) -> Residue:
 def trash_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     return tmp_path / "data" / "Trash"
+
+
+@pytest.fixture(autouse=True)
+def scan_again(monkeypatch: pytest.MonkeyPatch) -> list[Residue]:
+    """The leftovers that the new scan made by clean() finds.
+
+    A test that removes home files adds them here.
+    """
+    found: list[Residue] = []
+    monkeypatch.setattr(plugins, "scan", lambda _disabled: found)
+    return found
 
 
 # Safety rule 6: files of the home go to the trash, never deleted for good.
@@ -81,9 +92,12 @@ def test_trash_failure_leaves_the_item_and_no_info(
     assert list((trash_dir / "info").iterdir()) == []
 
 
-def test_clean_sends_home_files_to_the_trash(tmp_path: Path, trash_dir: Path) -> None:
+def test_clean_sends_home_files_to_the_trash(
+    tmp_path: Path, trash_dir: Path, scan_again: list[Residue]
+) -> None:
     item = tmp_path / "vlcrc"
     item.write_text("x")
+    scan_again.append(residue(item))
 
     assert clean.clean([residue(item)]) == ([], None)
 
@@ -100,6 +114,63 @@ def test_clean_reports_what_could_not_be_trashed(
     assert backup is None
 
 
+def test_item_on_another_disk_stays_and_says_why(
+    tmp_path: Path,
+    trash_dir: Path,
+    scan_again: list[Residue],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    item = tmp_path / "vlcrc"
+    item.write_text("x")
+    scan_again.append(residue(item))
+
+    def cross_device(*_args: Any) -> None:
+        raise OSError(18, "Invalid cross-device link")
+
+    monkeypatch.setattr("os.rename", cross_device)
+
+    errors, _backup = clean.clean([residue(item)])
+
+    assert errors == [f"{item}: it is on another disk than the trash, left in place"]
+    assert item.exists()
+
+
+def test_notes_say_how_to_restore_and_reinstall() -> None:
+    backup = Path("/var/backups/plumeau/a.tar.gz")
+    selected = [
+        residue(Path("/etc/vlc/vlcrc"), needs_root=True),
+        residue(Path("/etc/vlc/other"), needs_root=True),
+    ]
+
+    assert clean.notes(selected, backup) == [
+        f"Backup of the system files: {backup}",
+        f"To put them back: sudo tar -xzf {backup} -C /",
+        (
+            "To install vlc again and get back the configuration files, use: "
+            "sudo apt install -o Dpkg::Options::=--force-confmiss vlc"
+        ),
+    ]
+
+
+def test_notes_without_deb_files_give_no_apt_command() -> None:
+    other = Residue(
+        **{**vars(residue(Path("/etc/x"), needs_root=True)), "backend": "other"}
+    )
+
+    assert len(clean.notes([other], Path("/b.tar.gz"))) == 2
+
+
+def test_notes_say_the_trash_does_not_free_space_yet() -> None:
+    # Safety rule 5: what the user is told must be true. A trashed folder
+    # still takes its space until the trash is emptied.
+    trashed = residue(Path("/home/a/.var/app/org.videolan.VLC"))
+
+    assert clean.notes([trashed], None) == [
+        "Items moved to the trash still take disk space until you empty it."
+    ]
+    assert clean.notes([residue(Path("/etc/x"), needs_root=True)], None) == []
+
+
 # Safety rule 7: system files go through pkexec, which asks for the password.
 
 
@@ -109,13 +180,26 @@ def fake_pkexec(
     monkeypatch.delenv("PLUMEAU_APPIMAGE", raising=False)  # tests may run in one
     # As on a machine without the Debian package, whatever this one has.
     monkeypatch.setattr(clean, "HELPER", Path("/nonexistent/plumeau-system"))
-    commands = []
+    commands: list[list[str]] = []
 
-    def run(command: list[str], **_kwargs: Any) -> Any:
-        commands.append(command)
-        return subprocess.CompletedProcess(command, code, out, err)
+    class Process:
+        """Stands for the running pkexec: what subprocess.Popen returns."""
 
-    monkeypatch.setattr("subprocess.run", run)
+        returncode = code
+
+        def __init__(self, command: list[str], **_kwargs: Any) -> None:
+            commands.append(command)
+
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            pass
+
+        def communicate(self) -> tuple[str, str]:
+            return out, err
+
+    monkeypatch.setattr("subprocess.Popen", Process)
     return commands
 
 
@@ -151,7 +235,7 @@ def test_missing_pkexec_says_what_to_install(monkeypatch: pytest.MonkeyPatch) ->
     def missing(*_args: Any, **_kwargs: Any) -> None:
         raise FileNotFoundError("pkexec")
 
-    monkeypatch.setattr("subprocess.run", missing)
+    monkeypatch.setattr("subprocess.Popen", missing)
 
     errors, _backup = clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
 
@@ -240,3 +324,147 @@ def test_with_the_debian_package_root_runs_its_helper(
     clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
 
     assert commands[0] == ["pkexec", str(helper), "/etc/vlc/vlcrc"]
+
+
+def test_trash_takes_a_name_that_is_not_utf8(tmp_path: Path, trash_dir: Path) -> None:
+    # A file name is bytes, and may hold some that are not valid UTF-8
+    # (here 0xff). The trash must take it, and remember its real bytes.
+    item = tmp_path / os.fsdecode(b"caf\xff")
+    item.write_text("x")
+
+    clean.trash(item)
+
+    assert not item.exists()
+    info = (trash_dir / "info" / f"{item.name}.trashinfo").read_text()
+    assert f"Path={tmp_path}/caf%FF\n" in info
+
+
+def test_ctrl_c_while_root_removes_still_reports_the_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Ctrl+C reaches pkexec and plumeau at once. The root helper finishes
+    # its work: plumeau must wait for it and give the path of the backup,
+    # not stop with a traceback.
+    script = tmp_path / "pkexec"
+    script.write_text(
+        "#!/bin/sh\n"
+        "kill -INT $PPID\n"  # the Ctrl+C, sent to plumeau
+        "/bin/sleep 0.2\n"  # the helper goes on, then ends
+        "echo /var/backups/plumeau/a.tar.gz\n"
+    )
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(clean, "HELPER", Path("/nonexistent/plumeau-system"))
+    monkeypatch.delenv("PLUMEAU_APPIMAGE", raising=False)
+
+    errors, backup = clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
+
+    assert errors == []
+    assert backup == Path("/var/backups/plumeau/a.tar.gz")
+
+
+def test_check_as_root_asks_pkexec_to_read_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    found = residue(Path("/etc/sudoers.d/vlc"), needs_root=True)
+    commands = fake_pkexec(monkeypatch, 0, to_json([found]))
+
+    residues, problem = clean.check_as_root()
+
+    assert commands[0][-1] == "--check"
+    assert problem == ""
+    assert residues == [found]
+
+
+def test_check_as_root_without_the_password_goes_on_without(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_pkexec(monkeypatch, 126)
+
+    residues, problem = clean.check_as_root()
+
+    assert residues == []
+    assert problem == "Administrator password not given: those files were not checked."
+
+
+def test_app_installed_again_since_the_scan_keeps_its_data(
+    tmp_path: Path, trash_dir: Path, scan_again: list[Residue]
+) -> None:
+    # The window stayed open since its scan, and the user installed the
+    # app again meanwhile: its folder is in use, no longer a leftover.
+    old, back = tmp_path / "old", tmp_path / "back"
+    old.mkdir()
+    back.mkdir()
+    scan_again.append(residue(old))
+
+    errors, _backup = clean.clean([residue(old), residue(back)])
+
+    assert errors == [f"{back}: no longer a leftover, left in place"]
+    assert back.exists()
+    assert not old.exists()
+
+
+def test_only_the_plugins_that_found_the_items_scan_again(
+    tmp_path: Path, trash_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The user may have disabled another plugin because it fails.
+    asked: list[set[str]] = []
+
+    def scan(disabled: set[str]) -> list[Residue]:
+        asked.append(disabled)
+        return []
+
+    monkeypatch.setattr(plugins, "scan", scan)
+
+    clean.clean([residue(tmp_path / "x")])
+
+    assert asked == [{"flatpak", "rpm"}]
+
+
+def test_home_files_stay_when_the_new_scan_fails(
+    tmp_path: Path, trash_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(_disabled: set[str]) -> list[Residue]:
+        raise plugins.PluginError("flatpak: broken")
+
+    monkeypatch.setattr(plugins, "scan", fail)
+    item = tmp_path / "x"
+    item.write_text("x")
+
+    assert clean.clean([residue(item)]) == (["flatpak: broken"], None)
+    assert item.exists()
+
+
+def test_files_refused_by_root_are_reported_with_the_backup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_pkexec(monkeypatch, 0, "/var/backups/plumeau/a.tar.gz\n/etc/redis/x: no\n")
+
+    errors, backup = clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
+
+    assert errors == ["/etc/redis/x: no"]
+    assert backup == Path("/var/backups/plumeau/a.tar.gz")
+
+
+def test_nothing_is_said_about_the_trash_when_nothing_went_there(
+    tmp_path: Path,
+) -> None:
+    still_there = tmp_path / "vlcrc"
+    still_there.write_text("x")
+
+    assert clean.notes([residue(still_there)], None) == []
+
+
+@pytest.mark.parametrize("value", ["", "relative/folder"])
+def test_trash_ignores_a_data_folder_that_is_not_absolute(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", value)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "vlcrc").write_text("x")
+
+    clean.trash(tmp_path / "vlcrc")
+
+    trash = tmp_path / ".local" / "share" / "Trash"
+    assert (trash / "files" / "vlcrc").exists()

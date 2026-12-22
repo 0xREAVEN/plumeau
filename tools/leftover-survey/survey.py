@@ -7,7 +7,11 @@ host keeps nothing. Standard library only.
     survey.py apps [--top N]   rank popular apps (pkgstats), match Flathub ids
     survey.py run ID [ID...]   install, launch, uninstall, compare (per app)
                 [--jobs N]     ... N apps at a time, each in its own container
+                [--skip-done]  ... only the apps that have no result yet
+    survey.py runtimes REF...  download runtimes once for all the jobs, e.g.
+                               org.gnome.Platform//51 (optional, saves time)
     survey.py report           Markdown table from the results
+    survey.py shared           places written by several apps (all formats)
     survey.py cleanup          remove the Docker image and the runtime cache
 
 How `run` works, for each app, in a fresh container whose home only holds the
@@ -25,11 +29,13 @@ import configparser
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
 import tarfile
 import urllib.request
+import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -39,10 +45,26 @@ IMAGE = "plumeau-survey:latest"
 # Flatpak's own install folder, kept in a volume so that runtimes are
 # downloaded once. It is left out of the home snapshots.
 VOLUME = "plumeau-survey-flatpak"
+# Runtimes shared by every job (`survey.py runtimes`), read only during `run`.
+# Flatpak finds them there, as if the administrator had installed them.
+RUNTIMES_VOLUME = "plumeau-survey-runtimes"
+SYSTEM_DIR = "/var/lib/flatpak"
 FLATPAK_DIR = "/home/tester/.local/share/flatpak"
 LABEL = "plumeau-survey=1"
 OUT = Path(__file__).resolve().parent / "out"
 HOME = "/home/tester"
+# Longest time for one app, download included (some are over 1 GB)
+TIMEOUT = 1200
+# These three options let bubblewrap (Flatpak's own sandbox) start inside the
+# container; --privileged is not needed.
+SANDBOX = [
+    "--security-opt",
+    "seccomp=unconfined",
+    "--security-opt",
+    "apparmor=unconfined",
+    "--security-opt",
+    "systempaths=unconfined",
+]
 
 DOCKERFILE = """\
 FROM debian:trixie-slim
@@ -197,6 +219,32 @@ def ensure_image() -> None:
         )
 
 
+def run_container(options: list[str]) -> tuple[str, str]:
+    """`docker run` with limits; returns the output and the error, if any.
+
+    The limits keep one runaway app from starving or blocking the others.
+    """
+    name = f"plumeau-survey-{uuid.uuid4().hex}"
+    limits = ["--memory=4g", "--cpus=2", "--pids-limit=2000"]
+    run = subprocess.Popen(
+        ["docker", "run", "--rm", "--name", name, "--label", LABEL, *limits, *options],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        output, errors = run.communicate(timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        # stopping the docker command alone would leave the container running
+        subprocess.run(["docker", "kill", name], check=False, capture_output=True)
+        run.communicate()
+        return "", f"not finished after {TIMEOUT} s"
+    if run.returncode != 0:
+        last_lines = "\n".join(errors.splitlines()[-10:])
+        return "", last_lines or f"exit code {run.returncode}"
+    return output, ""
+
+
 def in_parallel(items: list[str], jobs: int, work: Callable[[str, int], str]) -> None:
     """Call work(item, slot) for every item, `jobs` at a time.
 
@@ -254,24 +302,14 @@ def cmd_run(args: argparse.Namespace) -> None:
                 "--unused",
                 capture_output=True,
             )
-        result = subprocess.run(
+        output, error = run_container(
             [
-                "docker",
-                "run",
-                "--rm",
-                "--label",
-                LABEL,
-                # The container runs as a plain user, never root. These three
-                # options let bubblewrap (Flatpak's own sandbox) start inside it;
-                # --privileged is not needed.
+                # The container runs as a plain user, never root.
                 "--user",
                 "tester",
-                "--security-opt",
-                "seccomp=unconfined",
-                "--security-opt",
-                "apparmor=unconfined",
-                "--security-opt",
-                "systempaths=unconfined",
+                *SANDBOX,
+                "-v",
+                f"{RUNTIMES_VOLUME}:{SYSTEM_DIR}:ro",
                 "-v",
                 f"{volume}:{FLATPAK_DIR}",
                 "-v",
@@ -284,35 +322,48 @@ def cmd_run(args: argparse.Namespace) -> None:
                 app_id,
                 "--seconds",
                 str(args.seconds),
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
+            ]
         )
-        if result.returncode != 0:
-            return "   FAILED:\n" + "\n".join(result.stderr.splitlines()[-10:])
-        (OUT / "results" / f"{app_id}.json").write_text(result.stdout)
-        data = json.loads(result.stdout)
+        if error:
+            return f"   FAILED:\n{error}"
+        (OUT / "results" / f"{app_id}.json").write_text(output)
+        data = json.loads(output)
         return (
             f"   still running at stop: {data['still_running_at_stop']}, "
             f"leftovers: {[item['path'] for item in data['leftovers']]}"
         )
 
-    in_parallel(args.ids, args.jobs, work)
+    ids = args.ids
+    if args.skip_done:
+        ids = [i for i in ids if not (OUT / "results" / f"{i}.json").exists()]
+    in_parallel(ids, args.jobs, work)
+
+
+def cmd_runtimes(args: argparse.Namespace) -> None:
+    ensure_image()
+    docker("volume", "create", "--label", LABEL, RUNTIMES_VOLUME)
+    script = (
+        "flatpak remote-add --system --if-not-exists flathub "
+        "https://dl.flathub.org/repo/flathub.flatpakrepo && "
+        'flatpak install --system -y --noninteractive flathub "$@"'
+    )
+    mount = f"{RUNTIMES_VOLUME}:{SYSTEM_DIR}"
+    inside = ["sh", "-c", script, "sh", *args.refs]
+    docker("run", "--rm", "--label", LABEL, *SANDBOX, "-v", mount, IMAGE, *inside)
 
 
 # ------------------------------------------- inside the container only ----
 
 
-def snapshot() -> dict[str, int]:
+def snapshot(home: str = HOME) -> dict[str, int]:
     """Every file and folder under the home, with its size."""
     found: dict[str, int] = {}
-    for root, dirs, files in os.walk(HOME):
+    for root, dirs, files in os.walk(home):
         if root == os.path.dirname(FLATPAK_DIR) and "flatpak" in dirs:
             dirs.remove("flatpak")  # Flatpak's install folder, not the app's
         for name in dirs + files:
             path = os.path.join(root, name)
-            rel = "~/" + os.path.relpath(path, HOME)
+            rel = "~/" + os.path.relpath(path, home)
             found[rel] = os.lstat(path).st_size if name in files else 0
     return found
 
@@ -354,7 +405,11 @@ def launch(app_id: str, seconds: int) -> subprocess.CompletedProcess[str]:
     # that ignores it (Element) is killed 10 seconds later.
     script = (
         'flatpak run "$0" & sleep "$1"; '
-        "pgrep -x bwrap >/dev/null && echo APP_STILL_RUNNING; "
+        # how `flatpak run` itself ended, if it did
+        'kill -0 $! 2>/dev/null || { wait $!; echo "APP_EXIT_CODE=$?"; }; '
+        # -r S,R,D: a sandbox that ended but was not cleaned up yet ("zombie")
+        # does not count
+        "pgrep -r S,R,D -x bwrap >/dev/null && echo APP_STILL_RUNNING; "
         # every process but this harness (and survey.py itself, PID 1);
         # names are cut to 15 characters by ps
         "ps -e -o pid=,comm= | grep -vE "
@@ -395,7 +450,8 @@ def stop_everything_else() -> None:
 
 def declared(app_id: str) -> dict[str, list[str]]:
     """Home paths the app may write to, read from its metadata (no install)."""
-    meta = flatpak("remote-info", "--user", "--show-metadata", "flathub", app_id).stdout
+    ref = f"{app_id}//stable"  # a few apps (Wine, QGIS) have several branches
+    meta = flatpak("remote-info", "--user", "--show-metadata", "flathub", ref).stdout
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     parser.read_string(meta[meta.index("[Application]") :])
     context: Any = parser["Context"] if parser.has_section("Context") else {}
@@ -424,7 +480,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
         "https://dl.flathub.org/repo/flathub.flatpakrepo",
     )
     result: dict[str, Any] = {"id": app_id, "declared": declared(app_id)}
-    flatpak("install", *quiet, "flathub", app_id)
+    flatpak("install", *quiet, "flathub", f"{app_id}//stable")
 
     before = snapshot()
     subprocess.run(
@@ -437,6 +493,8 @@ def cmd_inside(args: argparse.Namespace) -> None:
     stop_everything_else()
     # An app that crashed early still shows what it wrote before crashing.
     result["still_running_at_stop"] = "APP_STILL_RUNNING" in run.stdout
+    found = re.search(r"^APP_EXIT_CODE=(\d+)$", run.stdout, re.MULTILINE)
+    result["exit_code"] = int(found[1]) if found else None  # null: still running
     result["log_tail"] = (run.stdout + run.stderr).splitlines()[-15:]
 
     flatpak("uninstall", *quiet, app_id)
@@ -532,10 +590,21 @@ def cmd_report(args: argparse.Namespace) -> None:
             if p.startswith("~/") and p not in observed and not p.startswith(own)
         ]
         print(
-            f"| {app_id} | {'yes' if data['still_running_at_stop'] else 'exited'} "
+            f"| {app_id} | {ran_text(data)} "
             f"| {cell([leftover_text(i) for i in outside])} "
             f"| {human(var_app)} | {cell(declared)} | {cell(not_seen)} |"
         )
+
+
+def ran_text(data: dict[str, Any]) -> str:
+    """Whether the app was still running when it was asked to quit.
+
+    Before 2026-12-22 the test was fooled by background helpers and by
+    processes that had already ended: those results cannot tell.
+    """
+    if not data["still_running_at_stop"]:
+        return "exited"
+    return "yes" if "exit_code" in data else "not known"
 
 
 def leftover_text(item: dict[str, Any]) -> str:
@@ -548,7 +617,9 @@ def leftover_text(item: dict[str, Any]) -> str:
 
 
 def cell(items: list[str]) -> str:
-    return "<br>".join(items) or "none"
+    # A file name can hold bytes that are not text: show them as \udcd4
+    text = "<br>".join(items) or "none"
+    return text.encode(errors="backslashreplace").decode()
 
 
 def remove_volumes(name: str) -> None:
@@ -561,6 +632,46 @@ def remove_volumes(name: str) -> None:
     ).stdout.split()
     if found:
         subprocess.run(["docker", "volume", "rm", *found], check=False)
+
+
+# Result folders (see survey_native.py) and the format each one measured
+FORMATS = {
+    "results": "flatpak",
+    "results-native": "arch",
+    "results-deb": "deb",
+    "results-rpm": "rpm",
+    "results-snap": "snap",
+}
+
+
+def cmd_shared(args: argparse.Namespace) -> None:
+    """Places outside ~/.var/app written by at least two different apps.
+
+    Reads every result folder (Flatpak, Arch, Debian, Fedora, snap). The same app
+    measured in several formats must not count twice, so the count is the
+    highest number of different apps in any one format.
+    """
+    apps: dict[str, dict[str, set[str]]] = {}  # path -> format -> app names
+    for folder in (OUT / name for name in FORMATS):
+        for file in folder.glob("*.json"):
+            data = json.loads(file.read_text())
+            name = data.get("id") or data["package"]
+            for item in data["leftovers"]:
+                path = item["path"]
+                # hashed names (Qt and KDE caches) count as one place
+                for prefix in ("~/.cache/qtshadercache-", "~/.cache/ksycoca"):
+                    if path.startswith(prefix):
+                        path = prefix + "*"
+                if not path.startswith("~/.var/app/"):
+                    apps.setdefault(path, {}).setdefault(folder.name, set()).add(name)
+    print("| Place | Apps | Formats | Examples |")
+    print("|---|---|---|---|")
+    count = {path: max(map(len, by.values())) for path, by in apps.items()}
+    for path in sorted(count, key=lambda p: (-count[p], p)):
+        if count[path] >= 2:
+            names = sorted(set().union(*apps[path].values()))
+            formats = ", ".join(FORMATS[f] for f in sorted(apps[path]))
+            print(f"| `{path}` | {count[path]} | {formats} | {', '.join(names[:4])} |")
 
 
 def cmd_cleanup(args: argparse.Namespace) -> None:
@@ -587,7 +698,13 @@ def main() -> None:
     inside = sub.add_parser("inside")  # used by `run`, inside the container
     inside.add_argument("id")
     inside.add_argument("--seconds", type=int, default=90)
+    run.add_argument(
+        "--skip-done", action="store_true", help="skip apps that have a result"
+    )
+    runtimes = sub.add_parser("runtimes")
+    runtimes.add_argument("refs", nargs="+")
     sub.add_parser("report")
+    sub.add_parser("shared")
     sub.add_parser("cleanup")
     args = parser.parse_args()
     if args.command != "inside":

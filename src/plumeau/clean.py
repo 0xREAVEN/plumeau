@@ -8,12 +8,16 @@ Two cases (safety rules 6 and 7):
   to "plumeau.system", run as root through pkexec, which asks for the
   password at that moment only, backs them up, then deletes them.
 
+check_as_root() also asks root, but only to read: to look into folders
+that the user's account cannot open.
+
 Without the Debian package, root runs plumeau from where it is installed
 (a pipx folder, an AppImage), which the user's account can change: a
 program that had already taken over that account could then become root
 at the next password. With the package, root runs /usr/libexec/plumeau-system.
 """
 
+import errno
 import os
 import subprocess
 import sys
@@ -22,8 +26,9 @@ from itertools import count
 from pathlib import Path
 from urllib.parse import quote
 
-from plumeau import _
-from plumeau.model import Residue
+from plumeau import _, deb, plugins
+from plumeau.model import Residue, from_json
+from plumeau.selection import shown_path
 
 # The program that the Debian package installs to remove system files as
 # root (see packaging/deb/plumeau-system).
@@ -38,7 +43,11 @@ def trash(path: Path) -> None:
     remembers where it came from, so that "Restore" works.
     Raise OSError if it cannot be moved (it is then left untouched).
     """
-    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    data = Path(os.environ.get("XDG_DATA_HOME", ""))
+    # The specification says to ignore a relative path. Followed, it would
+    # make a trash in the current folder, that no file manager shows.
+    if not data.is_absolute():
+        data = Path.home() / ".local" / "share"
     files, info = data / "Trash" / "files", data / "Trash" / "info"
     # 0o700: only the user may read the trash, as the specification asks.
     (data / "Trash").mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -62,7 +71,9 @@ def trash(path: Path) -> None:
     with os.fdopen(descriptor, "w") as stream:
         stream.write(
             "[Trash Info]\n"
-            f"Path={quote(str(path))}\n"
+            # fsencode: the bytes of the name, even those that are not
+            # valid UTF-8, which quote() could not encode as text.
+            f"Path={quote(os.fsencode(path))}\n"
             f"DeletionDate={datetime.now():%Y-%m-%dT%H:%M:%S}\n"
         )
     try:
@@ -74,6 +85,46 @@ def trash(path: Path) -> None:
         raise
 
 
+def notes(selected: list[Residue], backup: Path | None) -> list[str]:
+    """Return what to tell the user once the selection was removed.
+
+    backup is the archive of the system files, or None if there was none.
+    """
+    # What could not be removed is still there: say nothing about it here.
+    removed = [r for r in selected if not os.path.lexists(r.path)]
+    lines = []
+    if any(not r.needs_root for r in removed):
+        # A file in the trash still takes its space on the disk: say so,
+        # rather than let the user believe the space is already free.
+        lines.append(
+            _("Items moved to the trash still take disk space until you empty it.")
+        )
+    if backup is not None:
+        lines += [
+            _("Backup of the system files: {path}").format(path=backup),
+            # tar saved the paths without their leading "/" (etc/vlc/vlcrc):
+            # extracting from "/" puts each file back where it was.
+            _("To put them back: sudo tar -xzf {path} -C /").format(path=backup),
+        ]
+        hint = deb.reinstall_hint([r for r in removed if r.needs_root])
+        if hint:
+            lines.append(hint)
+    return lines
+
+
+def still_leftovers(home: list[Residue]) -> set[Path]:
+    """Scan again, and return the paths of home that are still leftovers.
+
+    The window may have stayed open for hours since its scan: an app
+    installed again meanwhile uses its data. (For system files, the root
+    helper does the same.) Only the plugins that found them run.
+    """
+    if not home:
+        return set()
+    found = plugins.scan(plugins.others({r.backend for r in home}))
+    return {r.path for r in found} & {r.path for r in home}
+
+
 def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     """Remove the selected leftovers.
 
@@ -81,42 +132,99 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     of the system files, if there were any.
     """
     errors = []
-    for residue in selected:
-        if not residue.needs_root:
+    home = [r for r in selected if not r.needs_root]
+    try:
+        leftovers = still_leftovers(home)
+    except plugins.PluginError as error:
+        errors.append(str(error))
+        home = []
+    for residue in home:
+        if residue.path not in leftovers:
+            reason = _("no longer a leftover, left in place")
+            errors.append(f"{shown_path(residue.path)}: {reason}")
+        else:
             try:
                 trash(residue.path)
             except OSError as error:
-                errors.append(f"{residue.path}: {error.strerror or error}")
+                reason = error.strerror or str(error)
+                if error.errno == errno.EXDEV:
+                    # The trash is in the home folder, on one disk. Moving
+                    # there from another disk would mean copying, then
+                    # deleting: we would rather leave the item in place.
+                    reason = _("it is on another disk than the trash, left in place")
+                errors.append(f"{shown_path(residue.path)}: {reason}")
 
     system = [str(r.path) for r in selected if r.needs_root]
     if not system:
         return errors, None
+    refused = _("Administrator password not given: system files kept.")
+    output, problem = as_root(system, refused)
+    if output is None:
+        errors.append(problem)
+        return errors, None
+    # plumeau.system prints the path of the backup, then one line for each
+    # file it refused to remove.
+    archive, *refusals = output.splitlines()
+    return errors + refusals, Path(archive)
+
+
+def check_as_root() -> tuple[list[Residue], str]:
+    """Scan as root to see the system files the user's scan could not check.
+
+    Asks for the administrator password, and changes nothing. Return the
+    system leftovers, or an empty list and the reason when it failed or
+    the user did not give the password.
+    """
+    refused = _("Administrator password not given: those files were not checked.")
+    output, error = as_root(["--check"], refused)
+    if output is None:
+        return [], error
+    # The texts are in the user's language: pkexec passes LANG and the like.
+    return from_json(output), ""
+
+
+def as_root(args: list[str], refused: str) -> tuple[str | None, str]:
+    """Run plumeau.system as root, through pkexec, with these arguments.
+
+    pkexec asks for the administrator password first. Return what it
+    printed, or None and the reason it failed (refused: the reason to give
+    when the user did not give the password).
+    """
     # -I (isolated): as root, Python ignores the PYTHON* variables, the
     # user's own site-packages and the current folder, so that only
     # plumeau's installed code runs.
-    command = ["pkexec", sys.executable, "-I", "-m", "plumeau.system", *system]
+    command = ["pkexec", sys.executable, "-I", "-m", "plumeau.system", *args]
     if HELPER.exists():
         # The safest way, whenever the Debian package is installed, even
         # if this plumeau comes from pipx or an AppImage: root then runs
         # only files that root alone can change.
-        command = ["pkexec", str(HELPER), *system]
+        command = ["pkexec", str(HELPER), *args]
     elif os.environ.get("PLUMEAU_APPIMAGE"):
         # Inside our AppImage, sys.executable is in a folder that only the
         # user can open, not root: root starts the AppImage file instead.
         # Our AppRun sets this variable. APPIMAGE itself is not used: it
         # may come from another AppImage, e.g. a terminal, that started us.
-        command = ["pkexec", os.environ["PLUMEAU_APPIMAGE"], "--system", *system]
+        command = ["pkexec", os.environ["PLUMEAU_APPIMAGE"], "--system", *args]
     try:
-        result = subprocess.run(command, check=False, capture_output=True, text=True)
+        process = subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
     except FileNotFoundError:
-        errors.append(_("pkexec is missing. On Debian: sudo apt install pkexec"))
-        return errors, None
-    if result.returncode == 126:
+        return None, _("pkexec is missing. On Debian: sudo apt install pkexec")
+    with process:
+        try:
+            stdout, stderr = process.communicate()
+        except KeyboardInterrupt:
+            # Ctrl+C in the terminal reaches pkexec too: at the password
+            # prompt it gives up; once the backup is made, the root
+            # helper ignores it and finishes the deletions. Either way,
+            # wait for the end and say what happened, rather than leave
+            # the user without the path of the backup. (Python cannot
+            # stop a program that runs as root anyway.)
+            stdout, stderr = process.communicate()
+    if process.returncode == 126:
         # pkexec's code for "the password dialog was closed".
-        errors.append(_("Administrator password not given: system files kept."))
-    elif result.returncode != 0:
-        errors.append(result.stderr.strip() or f"pkexec: exit code {result.returncode}")
-    else:
-        # plumeau.system prints the path of the backup, and only that.
-        return errors, Path(result.stdout.strip())
-    return errors, None
+        return None, refused
+    if process.returncode != 0:
+        return None, stderr.strip() or f"pkexec: exit code {process.returncode}"
+    return stdout, ""

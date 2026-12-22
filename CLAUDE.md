@@ -31,7 +31,8 @@ plumeau clean --dry-run             # what clean would remove
 Run these checks before pushing. The CI (`.github/workflows/ci.yml`) runs
 them in a `debian:13` container, plus shellcheck, the window tests under
 Xvfb, `tests/integration.sh` (real dpkg, containers only) and the build of
-the Debian package.
+the Debian package; the same checks in `fedora:43`, with
+`tests/integration-rpm.sh` (real rpm and dnf).
 
 ## Layout
 
@@ -40,8 +41,9 @@ the Debian package.
   `FORMAT_VERSION`.
 - `src/plumeau/plugins.py`: loads plugins from the `plumeau.backends`
   entry point group, refuses duplicate names, stops on any plugin failure.
-- `src/plumeau/deb.py`, `src/plumeau/flatpak.py`: the built-in plugins,
-  read only. Declared in `pyproject.toml` like third-party ones.
+- `src/plumeau/deb.py`, `src/plumeau/flatpak.py`, `src/plumeau/rpm.py`:
+  the built-in plugins, read only. Declared in `pyproject.toml` like
+  third-party ones. `docs/rpm.md`: what rpm and rpm-ostree leave, measured.
 - `src/plumeau/selection.py`: what is pre-selected, and the summary line.
   No GTK: shared by the command line and the window.
 - `src/plumeau/clean.py`: the only module that removes. Home files go to
@@ -55,10 +57,14 @@ the Debian package.
   and their specification. Not read by the code yet.
 - `debian/`, `packaging/`: the Debian package (root helper in
   `/usr/libexec`, polkit action) and the AppImage.
+- `SECURITY.md`: how to report a vulnerability, threat model, known
+  limits. Keep it in sync with `system.py` and `clean.py`.
 - `docs/plugins.md`: the public plugin contract. Keep it in sync with
   `plugins.py` and `model.py`.
 - `po/fr.po` + `src/plumeau/locale/fr/LC_MESSAGES/plumeau.mo`: French
   translation.
+- `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/`: how people report bugs
+  (without leaking private data) and propose app definitions.
 - `tools/leftover-survey/`: scripts that measure what real apps leave in
   the home folder, and `FINDINGS.md` with the results. Input for phase 3.
 

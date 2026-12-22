@@ -5,7 +5,7 @@ Residue, each with its backend field set to the plugin's name. It only
 finds leftovers: removing them is the job of plumeau itself.
 
 Plugins are found through Python entry points, in the group
-"plumeau.backends". plumeau declares its own plugins (deb, flatpak) in
+"plumeau.backends". plumeau declares its own plugins (deb, flatpak, rpm) in
 pyproject.toml, and any other installed package can add one the same way.
 See docs/plugins.md.
 """
@@ -64,6 +64,11 @@ def scan(disabled: set[str]) -> list[Residue]:
             )
         residues += found
     return residues
+
+
+def others(names: set[str]) -> set[str]:
+    """Return the names of the installed plugins that are not in names."""
+    return {p.name for p in entry_points(group=GROUP)} - names
 
 
 def builtin(name: str) -> bool:

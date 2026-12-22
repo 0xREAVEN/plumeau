@@ -7,16 +7,20 @@ Find and explain files left behind by uninstalled Linux software.
 > **Status: early development.** Not released yet: try it on a machine
 > you can repair.
 
+![The plumeau window: leftovers grouped by software, with their path, size and why they were found](docs/screenshots/window.png)
+
 ## Goals
 
 plumeau scans your system for leftovers of software you have already
 uninstalled, tells you what each one was for and how sure it is, and
 removes only what you select.
 
-The first version targets Debian 13 and Bazzite, with two sources:
+The first version targets Debian 13 and Bazzite, with three sources:
 
 - Debian packages removed but not purged (their configuration remains)
 - Flatpak data left behind by uninstalled applications
+- rpm packages removed on Fedora or Bazzite: the configuration files you
+  changed, which rpm keeps (see [what rpm leaves](docs/rpm.md))
 
 Messages are shown in English or French, following the language of your
 session.
@@ -31,6 +35,41 @@ needs no administrator rights. When you remove leftovers, files of your
 home go to the trash, and system files (in `/etc`) are first saved in an
 archive in `/var/backups/plumeau`, which plumeau never deletes.
 
+To put system files back, extract the archive from `/`, as plumeau
+reminds you after removing:
+
+```sh
+sudo tar -xzf /var/backups/plumeau/plumeau-<date>.tar.gz -C /
+```
+
+dpkg takes a missing configuration file for your own choice: if you
+install the package again, it does not put the file back. plumeau also
+reminds you of the option that does:
+
+```sh
+sudo apt install -o Dpkg::Options::=--force-confmiss <package>
+```
+
+In the home folder, "removed" means "moved to the trash": the space is
+only freed once you empty it. On a system with snapshots (Btrfs on
+Bazzite or Fedora, Timeshift, Snapper), the files also stay in the
+snapshots taken before, until those are deleted.
+
+### What plumeau does not do
+
+To stay simple and safe, plumeau only looks for what uninstalled software
+left behind. For the rest, your system already has the right tool:
+
+| You want to remove | Use |
+|---|---|
+| Packages nothing needs any more, old kernels | `sudo apt autoremove` |
+| Flatpak runtimes no app uses any more | `flatpak uninstall --unused` |
+| Downloaded packages | `sudo apt clean` |
+| Caches, browser history, logs | BleachBit, or your desktop's settings |
+| Old snapshots or old Bazzite deployments | your snapshot tool, `rpm-ostree cleanup` |
+
+plumeau never removes software that is still installed, nor its files.
+
 ## Try it
 
 ### Debian package
@@ -41,6 +80,7 @@ artifacts of the latest
 `dev` (a zip to unpack), then:
 
 ```sh
+sha256sum -c SHA256SUMS   # checks that the download is intact
 sudo apt install ./plumeau_*.deb
 plumeau scan     # the command line
 plumeau-gtk      # the window, also in the applications menu
@@ -61,18 +101,44 @@ then `dpkg-buildpackage -us -uc -b`.
 ### AppImage
 
 One file with everything inside (Python, GTK 4, libadwaita): nothing to
-install. It runs on Debian 13, Fedora 42 or later and Bazzite (glibc 2.41
-or later). Download `Plumeau-x86_64.AppImage` from the artifacts of the
-latest [AppImage run](https://github.com/0xREAVEN/plumeau/actions/workflows/appimage.yml)
+install. It runs on Debian 13, Fedora 42 or later, Ubuntu 25.04 or later
+and Bazzite (glibc 2.41 or later). It does not start on older systems
+such as Debian 12 or Ubuntu 24.04 LTS: their libraries are too old for
+the GTK and libadwaita versions plumeau needs. Download
+`Plumeau-x86_64.AppImage` from the artifacts of the latest
+[AppImage run](https://github.com/0xREAVEN/plumeau/actions/workflows/appimage.yml)
 (a zip to unpack), then:
 
 ```sh
+sha256sum -c SHA256SUMS            # checks that the download is intact
 chmod +x Plumeau-x86_64.AppImage
 ./Plumeau-x86_64.AppImage          # the window
 ./Plumeau-x86_64.AppImage scan     # the command line: scan, clean
 ```
 
 To build it yourself: `docker run --rm -v "$PWD:/src" -w /src debian:13 packaging/appimage/build.sh`.
+
+The AppImage carries about a hundred Debian packages, each with its own
+free software license. Their license texts, exact versions and where to
+get their source code are inside:
+`./Plumeau-x86_64.AppImage --appimage-extract usr/share/doc` writes them
+to `squashfs-root/usr/share/doc` (start with `plumeau/THIRD-PARTY`).
+
+Updates: the AppImage knows where it comes from. Once plumeau has GitHub
+releases, an AppImage manager such as
+[Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) or
+[AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate)
+finds the latest release and downloads only what changed. plumeau itself
+never connects to the internet.
+
+### Flatpak (planned)
+
+A Flatpak of plumeau is planned, but it is not simple. A Flatpak app runs
+in a sandbox: it does not see the system's package database (dpkg, rpm),
+nor the data of other Flatpak apps, nor can it ask for the administrator
+password. A Flatpak plumeau will need to run those commands outside its
+sandbox, a wide permission that Flathub reviews closely. Until then, use
+the Debian package, the AppImage or pipx, which all see the real system.
 
 ### With pipx
 
@@ -143,6 +209,30 @@ and the Flatpak plugin reports nothing (a container cannot tell which apps
 the real system has), so it is good for trying the window, not for real
 results.
 
+![Before removing, plumeau says what goes where and asks](docs/screenshots/confirm.png)
+
+### Without a desktop (SSH, servers)
+
+Everything but the window works in a terminal. Over SSH, `plumeau clean`
+asks for your password in the terminal itself (pkexec does it when no
+desktop is there to show a dialog). `sudo plumeau clean` works too.
+Without any terminal, for example from cron, system files cannot be
+removed, as nobody can type the password: use `plumeau scan --json` for
+reports there.
+
+### Removing plumeau
+
+plumeau keeps no settings and no cache. What it leaves behind is what
+you asked for:
+
+- the archives of removed system files in `/var/backups/plumeau`: plumeau
+  never deletes them, as they are your only way back. Once you no longer
+  need them: `sudo rm -r /var/backups/plumeau`;
+- what it moved to the trash, until you empty it.
+
+Then remove plumeau itself: `sudo apt purge plumeau`, `pipx uninstall
+plumeau`, or delete the AppImage file.
+
 `plumeau scan` exits with code 0 on success, 1 if a plugin fails (nothing
 is printed then, so a partial list is never mistaken for a full one), and 2
 on a usage error. `plumeau clean` exits with 1 if anything could not be
@@ -187,6 +277,16 @@ msgfmt -o src/plumeau/locale/fr/LC_MESSAGES/plumeau.mo po/fr.po
 
 The tests fail if a message is not translated or if the compiled `.mo`
 file is out of date.
+
+## Contributing
+
+Bug reports, app definitions and code are welcome: see
+[CONTRIBUTING.md](CONTRIBUTING.md). Before pasting plumeau's output in an
+issue, read it: it lists software you installed in the past.
+
+## Security
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 

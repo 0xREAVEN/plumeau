@@ -7,7 +7,10 @@ GTK widgets are built by plain functions rather than subclasses, which
 keeps the code short and lets mypy check it without GTK's type stubs.
 """
 
+import functools
+import sys
 import threading
+from collections.abc import Sequence
 from itertools import groupby
 from pathlib import Path
 from typing import Any
@@ -20,10 +23,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from plumeau import _, plugins
-from plumeau.clean import clean
+from plumeau import _, deb, plugins, rpm
+from plumeau.clean import check_as_root, clean, notes
 from plumeau.model import Caution, Confidence, Residue
-from plumeau.selection import human_size, preselected, summary
+from plumeau.selection import human_size, preselected, shown, shown_path, summary
 
 # Unique name of the application on the desktop. A part may not start with
 # a digit, hence the "_" before 0xREAVEN (the Flathub convention).
@@ -46,6 +49,33 @@ CSS = """
 """
 
 
+def screen_readers_reachable() -> bool:
+    """Tell whether the accessibility bus, where screen readers listen, works.
+
+    Without it (no desktop session bus, e.g. through "ssh -X", or no
+    at-spi2-core installed), GTK 4.18 crashes when asked to announce a
+    sentence: checked in a debian:13 container. Then plumeau announces
+    nothing, as there is no screen reader to hear it anyway.
+    """
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        # The question GTK itself asks to find the accessibility bus.
+        bus.call_sync(
+            "org.a11y.Bus",
+            "/org/a11y/bus",
+            "org.a11y.Bus",
+            "GetAddress",
+            None,
+            GLib.VariantType("(s)"),
+            Gio.DBusCallFlags.NONE,
+            2000,  # milliseconds
+            None,
+        )
+    except GLib.Error:
+        return False
+    return True
+
+
 def tag(text: str, style: str | None = None) -> Any:
     """Return a small rounded label, e.g. "certain" in green."""
     label = Gtk.Label(label=text, valign=Gtk.Align.CENTER)
@@ -57,12 +87,49 @@ def tag(text: str, style: str | None = None) -> Any:
 
 def confidence_tag(confidence: Confidence) -> Any:
     """Return the confidence as a tag: green when certain, orange when likely."""
-    text, style = {
-        Confidence.CERTAIN: (_("certain"), "success"),
-        Confidence.LIKELY: (_("likely"), "warning"),
-        Confidence.UNCERTAIN: (_("uncertain"), None),
+    style = {
+        Confidence.CERTAIN: "success",
+        Confidence.LIKELY: "warning",
+        Confidence.UNCERTAIN: None,
     }[confidence]
-    return tag(text, style)
+    return tag(confidence_text(confidence), style)
+
+
+def confidence_text(confidence: Confidence) -> str:
+    return {
+        Confidence.CERTAIN: _("certain"),
+        Confidence.LIKELY: _("likely"),
+        Confidence.UNCERTAIN: _("uncertain"),
+    }[confidence]
+
+
+def valid_utf8(text: str) -> str:
+    """Return an error message in a form that GTK accepts.
+
+    It may quote a file name holding bytes that are not valid UTF-8. GTK
+    only takes valid UTF-8: write those bytes as "\\udcff", or the window
+    would stay on "Scanning…" without a word.
+    """
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
+def spoken(residue: Residue) -> str:
+    """Return what a screen reader says about a line, after its title.
+
+    A screen reader (Orca, for blind users) reads the title of a line with
+    its check box, but not the rest: two lines titled "Configuration of
+    vlc" would sound the same. Safety rule 2 applies to them too, so this
+    text holds everything the line shows: path, reason, size, tags.
+    """
+    parts = [shown_path(residue.path), shown(residue.reason), human_size(residue.size)]
+    parts.append(confidence_text(residue.confidence))
+    if residue.caution == Caution.HIGH:
+        parts.append(_("May hold data you care about"))
+    if residue.needs_root:
+        parts.append(_("Removing it will need administrator rights"))
+    if not plugins.builtin(residue.backend):
+        parts.append(_("{name}, third-party plugin").format(name=residue.backend))
+    return ". ".join(parts)
 
 
 class Window:
@@ -75,6 +142,14 @@ class Window:
     def __init__(self, app: Any) -> None:
         # Each checked item, with the check box that selects it.
         self.checks: list[tuple[Residue, Any]] = []
+        self.screen_readers = screen_readers_reachable()
+        # What the last scan found, and what it could not check.
+        self.residues: list[Residue] = []
+        self.hint: Sequence[str] = ()
+        # Number of the current scan. Cancel adds one: the scan that was
+        # running then finds out, when it ends, that its result is no
+        # longer wanted.
+        self.scan_number = 0
 
         self.window = Adw.ApplicationWindow(
             application=app, title="Plumeau", default_width=860, default_height=720
@@ -108,14 +183,10 @@ class Window:
         retry.set_action_name("win.scan")
         self.error_page.set_child(retry)
         self.stack.add_named(self.error_page, "error")
-        self.stack.add_named(
-            Adw.StatusPage(
-                icon_name="object-select-symbolic",
-                title=_("No leftovers found"),
-                description=_("Nothing was left behind by uninstalled software."),
-            ),
-            "empty",
+        self.empty_page = Adw.StatusPage(
+            icon_name="object-select-symbolic", title=_("No leftovers found")
         )
+        self.stack.add_named(self.empty_page, "empty")
 
         # Bottom bar: what is selected, and the Remove button.
         self.summary_label = Gtk.Label(xalign=0)
@@ -163,45 +234,96 @@ class Window:
             title=_("Scanning…"), description=_("Nothing is changed.")
         )
         page.set_paintable(Adw.SpinnerPaintable(widget=page))
+        # Measuring a big home folder, or one on a slow or network disk,
+        # can take minutes: let the user give up.
+        cancel = Gtk.Button(label=_("Cancel"), halign=Gtk.Align.CENTER)
+        cancel.add_css_class("pill")
+        cancel.connect("clicked", lambda _button: self.cancel_scan())
+        page.set_child(cancel)
         return page
+
+    def show_page(self, name: str, sentence: str) -> None:
+        """Show one page of the stack, and say so to screen readers.
+
+        A blind user does not see the page change; the button that had the
+        keyboard focus may even be gone. GTK passes the sentence to the
+        screen reader, which reads it out.
+        """
+        self.stack.set_visible_child_name(name)
+        if self.screen_readers:
+            self.window.announce(sentence, Gtk.AccessibleAnnouncementPriority.MEDIUM)
 
     def scan(self) -> None:
         """Start a scan in the background so that the window stays responsive."""
         self.scan_action.set_enabled(False)
         self.action_bar.set_revealed(False)
-        self.stack.set_visible_child_name("scanning")
-        threading.Thread(target=self.scan_in_background, daemon=True).start()
+        self.show_page("scanning", _("Scanning…"))
+        self.scan_number += 1
+        threading.Thread(
+            target=self.scan_in_background, args=(self.scan_number,), daemon=True
+        ).start()
 
-    def scan_in_background(self) -> None:
+    def scan_in_background(self, number: int) -> None:
         # This runs outside GTK's thread: widgets may only be touched from
         # GTK's thread, so we hand the result over with GLib.idle_add.
         # Any failure is shown as an error, so that a partial list never
         # passes for a complete one.
         try:
             residues = plugins.scan(set())
+            # What could not be checked without administrator rights.
+            hint = deb.unchecked_hint(deb.unchecked() + rpm.unchecked())
         except Exception as error:  # noqa: BLE001
-            GLib.idle_add(self.show_error, error)
+            GLib.idle_add(self.scan_ended, number, self.show_error, error)
             return
-        GLib.idle_add(self.show_results, residues)
+        show = functools.partial(self.show_results, hint=hint)
+        GLib.idle_add(self.scan_ended, number, show, residues)
+
+    def scan_ended(self, number: int, show: Any, result: Any) -> bool:
+        """Show the result of a scan, unless it was cancelled meanwhile."""
+        if number == self.scan_number:
+            show(result)
+        return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
+
+    def cancel_scan(self) -> None:
+        """Go back to the start page and forget the running scan.
+
+        Python cannot stop a thread from outside: the scan goes on reading
+        in the background until it ends, then its result is dropped. It
+        only reads, so stopping it late changes nothing on the disk.
+        """
+        self.scan_number += 1
+        self.checks = []
+        self.show_page("start", _("Find leftovers"))
+        self.rescan_button.set_visible(False)
+        self.scan_action.set_enabled(True)
 
     def show_error(self, error: Exception) -> bool:
-        self.error_page.set_description(GLib.markup_escape_text(str(error)))
-        self.stack.set_visible_child_name("error")
+        text = valid_utf8(str(error))
+        self.error_page.set_description(GLib.markup_escape_text(text))
+        self.show_page("error", f"{_('Scan failed')}. {text}")
         self.scan_finished()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
-    def show_results(self, residues: list[Residue]) -> bool:
+    def show_results(self, residues: list[Residue], hint: Sequence[str] = ()) -> bool:
+        """Show the leftovers, and what could not be checked (hint)."""
         self.checks = []
+        self.residues, self.hint = residues, hint
         old = self.stack.get_child_by_name("results")
         if old is not None:
             self.stack.remove(old)
         if not residues:
-            self.stack.set_visible_child_name("empty")
+            # "No leftovers" is only sure if every file could be checked.
+            lines = [_("Nothing was left behind by uninstalled software."), *hint]
+            # The description is read as markup: escape "&" and "<".
+            self.empty_page.set_description(GLib.markup_escape_text(lines[0]))
+            self.empty_page.set_child(self.unchecked_box(hint) if hint else None)
+            self.action_bar.set_revealed(False)  # nothing to select
+            self.show_page("empty", ". ".join([_("No leftovers found"), *hint]))
             self.scan_finished()
             return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
         page = Adw.PreferencesPage()
-        page.add(self.overview(residues))
+        page.add(self.overview(residues, hint))
         # Same order as "plumeau scan": by origin, unknown origins last.
         residues = sorted(residues, key=lambda r: (r.origin is None, r.origin or ""))
         for origin, group in groupby(residues, key=lambda r: r.origin):
@@ -209,7 +331,7 @@ class Window:
             items = list(group)
             # The title of a group is read as markup: escape "&" and "<".
             box = Adw.PreferencesGroup(
-                title=GLib.markup_escape_text(origin or _("Unknown origin")),
+                title=GLib.markup_escape_text(shown(origin or _("Unknown origin"))),
                 header_suffix=self.size_label(items),
             )
             for residue in items:
@@ -217,14 +339,19 @@ class Window:
             page.add(box)
 
         self.stack.add_named(page, "results")
-        self.stack.set_visible_child_name("results")
         self.update_summary()
+        found = _("Leftovers found: {count}").format(count=len(residues))
+        self.show_page("results", f"{found}. {self.summary_label.get_label()}")
         self.action_bar.set_revealed(True)
         self.scan_finished()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
-    def overview(self, residues: list[Residue]) -> Any:
-        """Return the top of the results: how much space the leftovers take."""
+    def overview(self, residues: list[Residue], hint: Sequence[str]) -> Any:
+        """Return the top of the results: how much space the leftovers take.
+
+        Below it, what could not be checked, with the command to check it:
+        selectable, so that it can be copied.
+        """
         total = Gtk.Label(label=human_size(sum(r.size for r in residues)))
         total.add_css_class("title-1")
         count = Gtk.Label(
@@ -234,9 +361,83 @@ class Window:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         box.append(total)
         box.append(count)
+        if hint:
+            box.append(self.unchecked_box(hint))
         group = Adw.PreferencesGroup()
         group.add(box)
         return group
+
+    def unchecked_box(self, hint: Sequence[str]) -> Any:
+        """Say what could not be checked, with a button to check it as root."""
+        label = Gtk.Label(
+            label="\n".join(hint), wrap=True, justify=Gtk.Justification.CENTER
+        )
+        label.add_css_class("warning")
+        button = Gtk.Button(
+            label=_("Check with the administrator password…"),
+            halign=Gtk.Align.CENTER,
+        )
+        button.add_css_class("pill")
+        button.connect("clicked", lambda _button: self.confirm_check())
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=12)
+        box.append(label)
+        box.append(button)
+        return box
+
+    def confirm_check(self) -> None:
+        """Say why the password is needed before asking for it."""
+        dialog = Adw.AlertDialog(
+            heading=_("Check the system files?"),
+            body=_(
+                "Some configuration files of removed packages are in folders "
+                "that only the administrator can open, so plumeau could not "
+                "tell whether they are leftovers. To look into those folders, "
+                "it needs the administrator password. Nothing is changed. "
+                "If you skip this, the other results stay as they are."
+            ),
+        )
+        dialog.add_response("skip", _("Skip"))
+        dialog.add_response("check", _("Check"))
+        dialog.set_response_appearance("check", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_close_response("skip")
+
+        def answered(_dialog: Any, response: str) -> None:
+            if response == "check":
+                self.check_as_root()
+
+        dialog.connect("response", answered)
+        dialog.present(self.window)
+
+    def check_as_root(self) -> None:
+        """Scan as root in the background, then add what it found."""
+        self.scan_action.set_enabled(False)
+        self.action_bar.set_revealed(False)
+        self.show_page("scanning", _("Scanning…"))
+        self.scan_number += 1
+        number = self.scan_number
+
+        def work() -> None:
+            try:
+                result = check_as_root()
+            except Exception as error:  # noqa: BLE001
+                result = ([], str(error))
+            GLib.idle_add(self.scan_ended, number, self.checked, result)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def checked(self, result: tuple[list[Residue], str]) -> bool:
+        """Add what root found. If it failed, go on without it."""
+        found, problem = result
+        if problem:
+            # e.g. the password was not given: keep the results as they were.
+            self.toasts.add_toast(
+                Adw.Toast(title=GLib.markup_escape_text(valid_utf8(problem)))
+            )
+            return self.show_results(self.residues, self.hint)
+        known = {r.path for r in self.residues}
+        return self.show_results(
+            self.residues + [r for r in found if r.path not in known]
+        )
 
     def size_label(self, residues: list[Residue]) -> Any:
         """Return the total size of a group, shown at the right of its title."""
@@ -249,8 +450,8 @@ class Window:
         """Return the line of one leftover, with its check box."""
         # Safety rule 2: path, size, origin (the group) and reason, all shown.
         row = Adw.ActionRow(
-            title=residue.description,
-            subtitle=f"{residue.path}\n{residue.reason}",
+            title=shown(residue.description),
+            subtitle=f"{shown_path(residue.path)}\n{shown(residue.reason)}",
             use_markup=False,  # paths are shown as they are, never as markup
             subtitle_lines=0,  # 0: show every line
         )
@@ -293,9 +494,14 @@ class Window:
         row.add_suffix(size_and_date)
 
         check = Gtk.CheckButton(active=preselected(residue), valign=Gtk.Align.CENTER)
-        check.connect("toggled", lambda _button: self.update_summary())
         row.add_prefix(check)
         row.set_activatable_widget(check)  # clicking the line ticks the box
+        # libadwaita names the box after the line's title, and points its
+        # description to the subtitle label, which screen readers receive
+        # empty (checked with AT-SPI). Replace that link with our text.
+        check.reset_relation(Gtk.AccessibleRelation.DESCRIBED_BY)
+        check.update_property([Gtk.AccessibleProperty.DESCRIPTION], [spoken(residue)])
+        check.connect("toggled", lambda _button: self.update_summary())
 
         self.checks.append((residue, check))
         return row
@@ -342,7 +548,7 @@ class Window:
         """Remove in the background, then scan again to show what is left."""
         self.scan_action.set_enabled(False)
         self.action_bar.set_revealed(False)
-        self.stack.set_visible_child_name("removing")
+        self.show_page("removing", _("Removing…"))
 
         def work() -> None:
             # Any failure is shown, so that the window never stays on
@@ -351,24 +557,25 @@ class Window:
                 errors, backup = clean(selected)
             except Exception as error:  # noqa: BLE001
                 errors, backup = [str(error)], None
-            GLib.idle_add(self.removed, errors, backup)
+            GLib.idle_add(self.removed, selected, errors, backup)
 
         threading.Thread(target=work, daemon=True).start()
 
-    def removed(self, errors: list[str], backup: Path | None) -> bool:
-        if errors:
+    def removed(
+        self, selected: list[Residue], errors: list[str], backup: Path | None
+    ) -> bool:
+        # The backup, how to restore it, how to reinstall: worth keeping on
+        # screen until the user closes it, unlike a toast.
+        lines = errors + notes(selected, backup)
+        if lines:
+            heading = _("Some leftovers were not removed") if errors else _("Done.")
             dialog = Adw.AlertDialog(
-                heading=_("Some leftovers were not removed"), body="\n".join(errors)
+                heading=heading, body=valid_utf8("\n\n".join(lines))
             )
             dialog.add_response("close", _("Close"))
             dialog.present(self.window)
         else:
             self.toasts.add_toast(Adw.Toast(title=_("Done.")))
-        if backup is not None:
-            message = _("Backup of the system files: {path}").format(path=backup)
-            self.toasts.add_toast(
-                Adw.Toast(title=GLib.markup_escape_text(message), timeout=0)
-            )
         self.scan()
         return GLib.SOURCE_REMOVE  # type: ignore[no-any-return]
 
@@ -379,6 +586,15 @@ class Window:
 
 def run(argv: list[str]) -> int:
     """Start the application and return its exit code when it ends."""
+    # Without a screen (e.g. over SSH), GTK would print pages of warnings.
+    if Gdk.Display.get_default() is None:
+        print(
+            _(
+                "plumeau-gtk needs a graphical session. In a terminal, use: plumeau scan"
+            ),
+            file=sys.stderr,
+        )
+        return 1
     app = Adw.Application(application_id=APP_ID)
 
     def activate(app: Any) -> None:

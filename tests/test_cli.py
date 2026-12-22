@@ -1,15 +1,24 @@
 import io
 import json
+import os
 import subprocess
+import sys
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from plumeau import cli, deb, flatpak
+from plumeau import cli, deb, flatpak, rpm
 from plumeau.model import Caution, Confidence, Residue
 
 # Tests never run the real backends: they replace them with fakes.
+
+
+@pytest.fixture(autouse=True)
+def nothing_unchecked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never ask the real dpkg or rpm which files could not be checked."""
+    monkeypatch.setattr(deb, "unchecked", list)
+    monkeypatch.setattr(rpm, "unchecked", list)
 
 
 def residue(
@@ -36,6 +45,7 @@ def fake_backends(
 ) -> None:
     monkeypatch.setattr(deb, "scan", lambda: deb_found)
     monkeypatch.setattr(flatpak, "scan", lambda: flatpak_found)
+    monkeypatch.setattr(rpm, "scan", list)
 
 
 def test_scan_shows_every_detail_grouped_by_origin(
@@ -123,6 +133,7 @@ def test_disabled_plugin_is_not_run(
 
     monkeypatch.setattr(deb, "scan", fail)
     monkeypatch.setattr(flatpak, "scan", list)
+    monkeypatch.setattr(rpm, "scan", list)
 
     assert cli.main(["scan", "--disable", "deb"]) == 0
 
@@ -130,9 +141,9 @@ def test_disabled_plugin_is_not_run(
 
 
 def test_third_party_plugin_is_named_as_such() -> None:
-    text = cli.table([residue("/etc/foo.conf", "foo", backend="rpm")])
+    text = cli.table([residue("/etc/foo.conf", "foo", backend="pacman")])
 
-    assert "(100 B, certain, 2026-03-12, rpm, third-party plugin)" in text
+    assert "(100 B, certain, 2026-03-12, pacman, third-party plugin)" in text
 
 
 def test_command_is_required(capsys: pytest.CaptureFixture[str]) -> None:
@@ -184,6 +195,8 @@ def test_clean_shows_a_summary_then_removes_after_yes(
     )
     assert "Selected: 1 of 2, 48.2 kB" in out
     assert "Backup of the system files: /var/backups/plumeau/a.tar.gz" in out
+    assert "sudo tar -xzf /var/backups/plumeau/a.tar.gz -C /" in out
+    assert "Dpkg::Options::=--force-confmiss vlc" in out
 
 
 def test_clean_removes_nothing_without_yes(
@@ -278,3 +291,231 @@ def test_clean_takes_a_path_given_twice_once(monkeypatch: pytest.MonkeyPatch) ->
     assert cli.main(["clean", "--yes", "/etc/b", "/etc/b"]) == 0
 
     assert [r.path for r in calls[0]] == [Path("/etc/b")]
+
+
+def test_version_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
+    # The first thing a bug report needs.
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["--version"])
+
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.startswith("plumeau ")
+
+
+def test_ctrl_c_during_the_scan_prints_no_result(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A big home folder can take long to measure: Ctrl+C must stop quietly,
+    # without a half-printed list nor a Python error.
+    def interrupted() -> list[Residue]:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(deb, "scan", interrupted)
+
+    assert cli.main(["scan"]) == 130
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "scan cancelled" in captured.err
+
+
+def test_odd_file_names_cannot_fake_a_line_of_the_list(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Safety rule 2: a name holding a line break would otherwise show a
+    # second, invented path.
+    odd = residue("/etc/a\n  /etc/passwd", "a")
+    odd = Residue(**{**vars(odd), "description": "d", "reason": "r"})
+    fake_backends(monkeypatch, [odd], [])
+
+    assert cli.main(["scan"]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1].startswith("  /etc/a\\n  /etc/passwd  (100 B, ")
+    assert "  /etc/passwd" not in [line.split("  (")[0] for line in lines]
+
+
+def test_home_paths_are_shown_with_a_tilde_and_accepted_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A list pasted in a bug report should not give away the user name,
+    # and a path copied from the list must work with "plumeau clean".
+    monkeypatch.setenv("HOME", str(tmp_path))
+    data = residue(
+        f"{tmp_path}/.var/app/org.gnome.Maps", "org.gnome.Maps", backend="flatpak"
+    )
+    data = Residue(**{**vars(data), "description": "d", "reason": "r"})
+    fake_backends(monkeypatch, [], [data])
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["scan"]) == 0
+    out = capsys.readouterr().out
+    assert "~/.var/app/org.gnome.Maps" in out
+    assert str(tmp_path) not in out
+
+    assert cli.main(["clean", "--yes", "~/.var/app/org.gnome.Maps"]) == 0
+    assert calls == [[data]]
+
+
+def test_clean_takes_a_leftover_named_two_ways_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # "/home/ada/x" and "~/x" are the same leftover: removing it twice
+    # would fail the second time.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    data = residue(
+        f"{tmp_path}/.var/app/org.gnome.Maps", "org.gnome.Maps", backend="flatpak"
+    )
+    fake_backends(monkeypatch, [], [data])
+    calls = fake_clean(monkeypatch)
+
+    full, short = f"{tmp_path}/.var/app/org.gnome.Maps", "~/.var/app/org.gnome.Maps"
+    assert cli.main(["clean", "--yes", full, short]) == 0
+
+    assert calls == [[data]]
+
+
+def test_clean_takes_a_folder_typed_with_a_trailing_slash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The Tab key adds a "/" after a folder name, and "//" is easy to type.
+    monkeypatch.setenv("HOME", str(tmp_path))
+    data = residue(
+        f"{tmp_path}/.var/app/org.gnome.Maps", "org.gnome.Maps", backend="flatpak"
+    )
+    fake_backends(monkeypatch, [], [data])
+    calls = fake_clean(monkeypatch)
+
+    typed = [f"{tmp_path}/.var//app/org.gnome.Maps/", "~/.var/app/org.gnome.Maps/"]
+    assert cli.main(["clean", "--yes", *typed]) == 0
+
+    assert calls == [[data]]
+
+
+def test_clean_takes_the_file_really_named_as_typed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # One name holds the byte 0xff, shown as the four characters "\xff";
+    # another is really named with those four characters. Typing that
+    # name must select that file, never the other.
+    odd = residue("/etc/a" + os.fsdecode(b"\xff") + "b", "x", size=1)
+    literal = residue("/etc/a\\xffb", "y", size=2)
+    fake_backends(monkeypatch, [odd, literal], [])
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["clean", "--yes", "/etc/a\\xffb"]) == 0
+
+    assert calls == [[literal]]
+
+
+def test_scan_into_a_closed_pipe_ends_quietly(tmp_path: Path) -> None:
+    # "plumeau scan | head -1": head stops reading early. No traceback.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    lines = "".join(f"p{n} config-files\n {tmp_path}/f{n} 5d41\n" for n in range(2000))
+    for n in range(2000):
+        (tmp_path / f"f{n}").write_text("x")
+    (tmp_path / "out").write_text(lines)
+    (bin_dir / "dpkg-query").write_text(
+        f'#!/bin/sh\ncase "$*" in *db-fsys*) ;; *) /bin/cat {tmp_path}/out ;; esac\n'
+    )
+    (bin_dir / "dpkg-query").chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}:/usr/bin:/bin", "HOME": str(tmp_path)}
+    script = "import sys; from plumeau.cli import main; sys.exit(main())"
+    command = f"{sys.executable} -c '{script}' scan | head -1"
+
+    result = subprocess.run(
+        ["sh", "-c", command], env=env, capture_output=True, text=True, check=False
+    )
+
+    assert result.stdout == "p0\n"
+    assert result.stderr == ""
+
+
+def test_files_that_could_not_be_checked_are_mentioned_after_the_list(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A partial list must not pass for a complete one: say what could
+    # not be checked without root, on stderr so that the JSON stays valid.
+    fake_backends(monkeypatch, [residue("/etc/vlc/vlcrc", "vlc")], [])
+    monkeypatch.setattr(deb, "unchecked", lambda: [Path("/etc/sudoers.d/tool")])
+
+    assert cli.main(["scan", "--json"]) == 0
+
+    out, err = capsys.readouterr()
+    assert json.loads(out)["residues"][0]["path"] == "/etc/vlc/vlcrc"
+    assert "could not be checked without administrator rights: 1" in err
+    assert "  /etc/sudoers.d/tool" in err
+
+    # Not asked when the deb plugin is disabled.
+    monkeypatch.setattr(deb, "unchecked", lambda: [Path("/etc/x")])
+    assert cli.main(["scan", "--disable", "deb"]) == 0
+    assert "could not be checked" not in capsys.readouterr().err
+
+
+def test_texts_of_a_plugin_quoting_an_odd_name_are_shown_escaped(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The description and the reason may quote a file name that holds a
+    # line break or a byte that is not valid UTF-8.
+    odd = os.fsdecode(b"/etc/a\xff\nb")
+    fake_backends(monkeypatch, [residue(odd, None)], [])
+
+    assert cli.main(["scan"]) == 0
+
+    out = capsys.readouterr().out
+    assert "    Description of /etc/a\\xff\\nb\n" in out
+    assert "    Reason for /etc/a\\xff\\nb\n" in out
+
+
+def test_unchecked_files_of_rpm_are_mentioned_unless_disabled(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake_backends(monkeypatch, [], [])
+    monkeypatch.setattr(rpm, "unchecked", lambda: [Path("/etc/sudoers.d/tool")])
+
+    assert cli.main(["scan"]) == 0
+    assert "  /etc/sudoers.d/tool\n" in capsys.readouterr().err
+
+    assert cli.main(["scan", "--disable", "rpm"]) == 0
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("answer", ["y", "Yes", "o", "oui"])
+def test_whole_words_are_accepted_too(
+    monkeypatch: pytest.MonkeyPatch, answer: str
+) -> None:
+    monkeypatch.setattr("builtins.input", lambda _prompt: answer)
+
+    assert cli.confirmed()
+
+
+def test_ctrl_c_during_the_removal_ends_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def interrupted(_selected: list[Residue]) -> None:
+        raise KeyboardInterrupt
+
+    two_leftovers(monkeypatch)
+    monkeypatch.setattr(cli, "clean", interrupted)
+
+    assert cli.main(["clean", "--yes"]) == 130
+    assert capsys.readouterr().err == "plumeau: cancelled\n"
+
+
+def test_scan_into_a_full_disk_says_so() -> None:
+    # /dev/full refuses every write, like a disk with no space left. The
+    # scan itself runs with no plugin: only the writing matters here.
+    script = "import sys; from plumeau.cli import main; sys.exit(main())"
+    disabled = ["--disable", "deb", "--disable", "flatpak", "--disable", "rpm"]
+    with open("/dev/full", "w") as full:
+        result = subprocess.run(
+            [sys.executable, "-c", script, "scan", *disabled],
+            stdout=full,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+
+    assert result.returncode == 1
+    assert result.stderr == "plumeau: [Errno 28] No space left on device\n"

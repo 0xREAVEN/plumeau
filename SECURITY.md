@@ -1,0 +1,53 @@
+# Security policy
+
+plumeau removes files, some of them as root: a bug there can cost data or
+give rights to the wrong program. Reports are welcome and taken
+seriously.
+
+## Reporting a problem
+
+Please do not open a public issue for a security problem. Use
+[Report a vulnerability](https://github.com/0xREAVEN/plumeau/security/advisories/new)
+on GitHub instead: only the maintainer can read it. Say what you did,
+what happened and, if you can, how to reproduce it.
+
+plumeau is maintained by one person in their free time: expect an answer
+within two weeks. Once a fix is out, the report is made public, with your
+name if you wish.
+
+## Supported versions
+
+plumeau is not released yet. Only the `dev` branch gets fixes.
+
+## What plumeau protects, and how
+
+The rules are listed in [CLAUDE.md](CLAUDE.md#safety-rules); in short:
+
+- Scanning only reads, without administrator rights.
+- Nothing is removed without being shown and confirmed. Files of the home
+  folder go to the trash.
+- System files are removed by a separate program run as root through
+  pkexec (`plumeau.system`). It trusts nothing it is given: it scans
+  again with the built-in plugins only, refuses any path that is not a
+  file, or that lies in a folder another account could change, saves
+  everything in `/var/backups/plumeau` (readable by root only), then
+  deletes. With `--check`, the same program only lists the system
+  leftovers it sees as root (the window asks for it when the user's own
+  scan could not open some folders, such as `/etc/sudoers.d`) and changes
+  nothing; it takes no path from the user.
+- Third-party plugins never run as root.
+
+## Known limits
+
+- **Without the Debian package**, root runs plumeau from where it is
+  installed: a pipx folder or the AppImage file, both of which your own
+  account can change. A program that already took over your account could
+  change them, then become root the next time you type your password. The
+  same program could just as well wait for your next `sudo`, so this does
+  not open a new door, but the Debian package closes it: it installs the
+  root program in `/usr/libexec`, where only root can change it.
+- Third-party plugins run with your rights when you scan: install only
+  plugins you trust, as for any other program.
+- The archives in `/var/backups/plumeau` may hold secrets (passwords of
+  services, keys). Only root can read them, and plumeau never deletes
+  them: remove them yourself once you no longer need them.

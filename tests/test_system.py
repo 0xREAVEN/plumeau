@@ -1,13 +1,16 @@
+import os
+import signal
 import sys
 import tarfile
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
 import pytest
-from test_plugins import RPM_PLUGIN, install_package
+from test_plugins import PACMAN_PLUGIN, install_package
 
-from plumeau import deb, flatpak, plugins, system
-from plumeau.model import Caution, Confidence, Residue
+from plumeau import deb, flatpak, plugins, rpm, system
+from plumeau.model import Caution, Confidence, Residue, from_json
 
 # Safety rule 7: system files are backed up before they are deleted.
 
@@ -29,6 +32,31 @@ def test_backup_then_delete(tmp_path: Path) -> None:
         names = tar.getnames()
     assert str(conf).lstrip("/") in names
     assert str(other).lstrip("/") in names
+
+
+def test_ctrl_c_does_not_stop_the_deletions_halfway(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Ctrl+C in the terminal reaches the root helper too. Once the backup
+    # is made, stopping would leave some files deleted and the archive
+    # never named: the helper finishes instead.
+    first, second = tmp_path / "a", tmp_path / "b"
+    first.write_text("x")
+    second.write_text("y")
+    unlink = Path.unlink
+
+    def unlink_then_ctrl_c(path: Path) -> None:
+        unlink(path)
+        os.kill(os.getpid(), signal.SIGINT)
+
+    monkeypatch.setattr(Path, "unlink", unlink_then_ctrl_c)
+
+    system.backup_and_remove([first, second], tmp_path / "backups")
+
+    assert not first.exists()
+    assert not second.exists()
+    # Ctrl+C works again afterwards.
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
 
 
 def test_nothing_deleted_if_the_backup_fails(tmp_path: Path) -> None:
@@ -86,6 +114,40 @@ def test_removes_only_what_a_new_scan_confirms(
     assert not conf.exists()
 
 
+def test_check_lists_system_leftovers_and_changes_nothing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # "--check": as root, list what root can see, e.g. in /etc/sudoers.d,
+    # for the window. Read only; home items of root are left out.
+    conf = tmp_path / "sudoers.d" / "tool"
+    conf.parent.mkdir()
+    conf.write_text("x")
+    system_file = Residue(
+        path=conf,
+        size=1,
+        origin="tool",
+        description="",
+        reason="",
+        confidence=Confidence.CERTAIN,
+        caution=Caution.NORMAL,
+        backend="deb",
+        modified=date(2026, 3, 12),
+        needs_root=True,
+    )
+    roots_home = replace(system_file, path=tmp_path / "app", needs_root=False)
+    monkeypatch.setattr("os.geteuid", lambda: 0)
+    monkeypatch.setattr(plugins, "scan", lambda _d: [system_file, roots_home])
+    monkeypatch.setattr(system, "BACKUPS", tmp_path / "backups")
+
+    assert system.main(["--check"]) == 0
+
+    assert from_json(capsys.readouterr().out) == [system_file]
+    assert conf.exists()
+    assert not (tmp_path / "backups").exists()
+
+
 def test_only_root_can_read_the_backup(tmp_path: Path) -> None:
     conf = tmp_path / "vlcrc"
     conf.write_text("secret")
@@ -101,19 +163,20 @@ def test_third_party_plugins_never_run_as_root(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # The rpm plugin reports /etc/foo.conf.rpmsave as a system leftover.
+    # The pacman plugin reports /etc/foo.conf.pacsave as a system leftover.
     # As root, it is not even loaded, so that path is refused.
-    install_package(tmp_path, monkeypatch, "rpm", RPM_PLUGIN)
-    monkeypatch.delitem(sys.modules, "plumeau_rpm", raising=False)
+    install_package(tmp_path, monkeypatch, "pacman", PACMAN_PLUGIN)
+    monkeypatch.delitem(sys.modules, "plumeau_pacman", raising=False)
     monkeypatch.setattr(deb, "scan", list)
     monkeypatch.setattr(flatpak, "scan", list)
+    monkeypatch.setattr(rpm, "scan", list)
     monkeypatch.setattr("os.geteuid", lambda: 0)
     monkeypatch.setattr(system, "BACKUPS", tmp_path / "backups")
 
-    assert system.main(["/etc/foo.conf.rpmsave"]) == 1
+    assert system.main(["/etc/foo.conf.pacsave"]) == 1
 
     assert "not a system leftover" in capsys.readouterr().err
-    assert "plumeau_rpm" not in sys.modules
+    assert "plumeau_pacman" not in sys.modules
 
 
 def test_root_never_deletes_a_folder(tmp_path: Path) -> None:
@@ -121,10 +184,66 @@ def test_root_never_deletes_a_folder(tmp_path: Path) -> None:
     folder.mkdir(parents=True)
     (folder / "vlcrc").write_text("x")
 
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="not a file"):
         system.backup_and_remove([folder], tmp_path / "backups")
 
     assert (folder / "vlcrc").exists()
+    assert not (tmp_path / "backups").exists()
+
+
+def test_refuses_a_file_in_a_folder_others_can_change(tmp_path: Path) -> None:
+    # Anyone could replace "shared/vlc" by a link to another place between
+    # the scan and the deletion: root must touch nothing there.
+    shared = tmp_path / "shared"
+    (shared / "vlc").mkdir(parents=True)
+    conf = shared / "vlc" / "vlcrc"
+    conf.write_text("x")
+    shared.chmod(0o777)
+
+    with pytest.raises(OSError, match="others can change it"):
+        system.backup_and_remove([conf], tmp_path / "backups")
+
+    assert conf.exists()
+    assert not (tmp_path / "backups").exists()
+
+
+def test_accepts_a_shared_folder_with_the_sticky_bit(tmp_path: Path) -> None:
+    # Like /tmp: writable by all, but nobody may rename what is not theirs.
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    conf = shared / "vlcrc"
+    conf.write_text("x")
+    shared.chmod(0o1777)
+
+    system.backup_and_remove([conf], tmp_path / "backups")
+
+    assert not conf.exists()
+
+
+def test_refuses_a_path_through_a_link(tmp_path: Path) -> None:
+    real = tmp_path / "real"
+    real.mkdir()
+    (real / "vlcrc").write_text("x")
+    (tmp_path / "etc").symlink_to(real)
+
+    with pytest.raises(OSError, match="others can change it"):
+        system.backup_and_remove([tmp_path / "etc" / "vlcrc"], tmp_path / "backups")
+
+    assert (real / "vlcrc").exists()
+
+
+def test_existing_backup_folder_is_closed_again(tmp_path: Path) -> None:
+    # Safety rule 7: the archives may hold secrets, even if someone made
+    # the folder readable by all.
+    backups = tmp_path / "backups"
+    backups.mkdir(mode=0o755)
+    backups.chmod(0o755)
+    conf = tmp_path / "vlcrc"
+    conf.write_text("secret")
+
+    system.backup_and_remove([conf], backups)
+
+    assert backups.stat().st_mode & 0o777 == 0o700
 
 
 def test_failed_scan_as_root_removes_nothing(
@@ -143,3 +262,114 @@ def test_failed_scan_as_root_removes_nothing(
 
     assert "database locked" in capsys.readouterr().err
     assert not (tmp_path / "backups").exists()
+
+
+def test_a_path_given_twice_is_removed_once(tmp_path: Path) -> None:
+    conf = tmp_path / "vlcrc"
+    conf.write_text("x")
+
+    archive = system.backup_and_remove([conf, conf], tmp_path / "backups")
+
+    assert not conf.exists()
+    with tarfile.open(archive) as tar:
+        assert tar.getnames() == [str(conf).lstrip("/")]
+
+
+def test_failed_deletion_says_where_the_backup_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Safety rule 7: if a file cannot be deleted after the backup (e.g. it
+    # is marked immutable), the files before it are gone: the user must
+    # learn where they are saved.
+    first, second = tmp_path / "a", tmp_path / "b"
+    first.write_text("x")
+    second.write_text("y")
+    unlink = Path.unlink
+
+    def refuse_b(path: Path, missing_ok: bool = False) -> None:
+        if path == second:
+            raise PermissionError(1, "Operation not permitted", str(path))
+        unlink(path, missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", refuse_b)
+
+    with pytest.raises(OSError, match="backup of all of them: .*plumeau-"):
+        system.backup_and_remove([first, second], tmp_path / "backups")
+    assert not first.exists()
+
+
+def test_failed_backup_leaves_no_archive_and_deletes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Half an archive could pass for a backup.
+    def disk_full(*_args: object, **_kwargs: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(tarfile.TarFile, "add", disk_full)
+    conf = tmp_path / "vlcrc"
+    conf.write_text("x")
+
+    with pytest.raises(OSError, match="No space left"):
+        system.backup_and_remove([conf], tmp_path / "backups")
+
+    assert conf.exists()
+    assert list((tmp_path / "backups").iterdir()) == []
+
+
+def system_leftover(path: Path) -> Residue:
+    return Residue(
+        path=path,
+        size=1,
+        origin="tool",
+        description="",
+        reason="",
+        confidence=Confidence.CERTAIN,
+        caution=Caution.NORMAL,
+        backend="deb",
+        modified=date(2026, 3, 12),
+        needs_root=True,
+    )
+
+
+def test_a_file_that_is_refused_does_not_keep_the_others(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Seen on Debian 13: /etc/redis belongs to the account "redis", which
+    # can change it. Its files stay, the other packages' are removed.
+    good, bad = tmp_path / "nanorc", tmp_path / "redis" / "redis.conf"
+    bad.parent.mkdir()
+    good.write_text("x")
+    bad.write_text("x")
+    bad.parent.chmod(0o770)
+    monkeypatch.setattr("os.geteuid", lambda: 0)
+    monkeypatch.setattr(system, "BACKUPS", tmp_path / "backups")
+    found = [system_leftover(good), system_leftover(bad)]
+    monkeypatch.setattr(plugins, "scan", lambda _disabled: found)
+
+    assert system.main([str(bad), str(good)]) == 0
+
+    archive, refusal = capsys.readouterr().out.splitlines()
+    assert Path(archive).exists()
+    assert refusal.startswith(f"{bad}: its folder")
+    assert bad.exists()
+    assert not good.exists()
+
+    # Alone, it is an error, and no empty archive is made.
+    assert system.main([str(bad)]) == 1
+    assert f"{bad}: its folder" in capsys.readouterr().err
+    assert list((tmp_path / "backups").iterdir()) == [Path(archive)]
+
+
+def test_ctrl_c_before_the_deletion_is_said_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def interrupted(_disabled: set[str]) -> list[Residue]:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("os.geteuid", lambda: 0)
+    monkeypatch.setattr(plugins, "scan", interrupted)
+
+    assert system.main(["/etc/vlc/vlcrc"]) == 1
+    assert capsys.readouterr().err == "Cancelled: system files kept.\n"

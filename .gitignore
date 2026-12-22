@@ -16,3 +16,6 @@ dist/
 
 # Raw output of tools/leftover-survey (large, machine-specific)
 tools/leftover-survey/out/
+
+# Test coverage data (pytest --cov)
+.coverage
