@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Survey what snap apps leave in the home folder after `snap remove`.
+
+Same measure as survey_native.py, for snaps. Snaps need systemd and the snapd
+service, so all the apps share one long-lived container instead of one each;
+every app gets a new user, whose home is compared before and after.
+
+    survey_snap.py start               build the image, start the container
+    survey_snap.py run NAME [NAME...]  install, launch, remove, compare
+    survey_snap.py report              Markdown table from the results
+    survey_snap.py cleanup             remove the container and the image
+
+The container is privileged: snapd mounts each snap as a disk. Use a machine
+you can throw away. Docker gives no AppArmor to the snaps inside, so the
+confinement is only partial ("snap debug confinement"): a strict snap can write
+to a hidden folder of the home that AppArmor would refuse on Ubuntu.
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from survey import LABEL, OUT, cell, human, in_parallel, new_roots, ran_text, snapshot
+from survey_native import desktop_command, is_shared, launch
+
+IMAGE = "plumeau-survey-snap:latest"
+BASE = "ubuntu:24.04"
+CONTAINER = "plumeau-survey-snap"
+RESULTS = OUT / "results-snap"
+TIMEOUT = 1200
+
+DOCKERFILE = f"""\
+FROM {BASE}
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \\
+       snapd systemd systemd-sysv dbus dbus-user-session dbus-x11 \\
+       squashfs-tools fuse3 xvfb xauth python3 procps udev kmod
+RUN systemctl mask systemd-logind.service getty.target \\
+       systemd-udev-trigger.service systemd-modules-load.service
+CMD ["/sbin/init"]
+"""
+
+
+def cmd_start(args: argparse.Namespace) -> None:
+    if subprocess.run(
+        ["docker", "image", "inspect", IMAGE], check=False, capture_output=True
+    ).returncode:
+        subprocess.run(
+            ["docker", "build", "-q", "--label", LABEL, "-t", IMAGE, "-"],
+            check=True,
+            input=DOCKERFILE.encode(),
+            env={**os.environ, "DOCKER_BUILDKIT": "0"},
+        )
+    here = os.path.dirname(os.path.abspath(__file__))
+    options = ["--privileged", "--tmpfs", "/run", "--tmpfs", "/tmp"]
+    options += ["--label", LABEL, "-v", f"{here}:/survey:ro"]
+    subprocess.run(
+        ["docker", "run", "-d", "--name", CONTAINER, *options, IMAGE], check=True
+    )
+    # snapd must not update a snap in the middle of a measure
+    setup = (
+        "until systemctl is-active -q snapd.socket; do sleep 1; done; "
+        "snap wait system seed.loaded; snap set system refresh.hold=forever"
+    )
+    subprocess.run(["docker", "exec", CONTAINER, "sh", "-c", setup], check=True)
+
+
+def cmd_run(args: argparse.Namespace) -> None:
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    names = args.names
+    if args.skip_done:
+        names = [n for n in names if not (RESULTS / f"{n}.json").exists()]
+
+    def work(name: str, slot: int) -> str:
+        script = ["python3", "/survey/survey_snap.py", "inside", name]
+        result = subprocess.run(
+            # `timeout` runs inside: stopping docker exec would not stop the app
+            ["docker", "exec", CONTAINER, "timeout", str(TIMEOUT), *script]
+            + ["--seconds", str(args.seconds)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            return f"   FAILED:\n{result.stderr[-1500:]}"
+        (RESULTS / f"{name}.json").write_text(result.stdout)
+        data = json.loads(result.stdout)
+        return (
+            f"   command: {data['command']}, exit code: {data['exit_code']}, "
+            f"leftovers: {[item['path'] for item in data['leftovers']]}"
+        )
+
+    in_parallel(names, args.jobs, work)
+
+
+# ------------------------------------------- inside the container only ----
+
+
+def snap(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["snap", *args],
+        check=False,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        stdin=subprocess.DEVNULL,
+    )
+
+
+def install(name: str) -> bool:
+    """Install a snap; True if it asked for --classic (no confinement)."""
+    options: list[str] = []
+    for _ in range(5):
+        result = snap("install", *options, name)
+        if result.returncode == 0:
+            return bool(options)
+        if "--classic" in result.stderr:
+            options = ["--classic"]
+        elif (
+            # the machine was too busy, or another snap needs the same library
+            "sanity timeout" not in result.stderr and "in progress" not in result.stderr
+        ):
+            break
+        time.sleep(5)
+    sys.exit(f"snap install failed:\n{result.stderr}")
+
+
+def folder_size(folder: Path) -> int:
+    return sum(p.lstat().st_size for p in folder.rglob("*") if not p.is_dir())
+
+
+def system_paths(name: str) -> list[str]:
+    """What snapd keeps outside the home for this snap."""
+    places = [
+        f"/var/snap/{name}",
+        f"/snap/{name}",
+        f"/var/lib/snapd/snaps/{name}_*.snap",
+        f"/var/lib/snapd/snapshots/*_{name}_*.zip",
+        f"/var/lib/snapd/desktop/applications/{name}_*",
+        f"/var/lib/snapd/sequence/{name}.json",
+        f"/tmp/snap-private-tmp/snap.{name}",
+    ]
+    return sorted(str(p) for place in places for p in Path("/").glob(place[1:]))
+
+
+def cmd_inside(args: argparse.Namespace) -> None:
+    name = args.name
+    uid = 10000 + os.getpid()
+    user = f"u{uid}"
+    try:
+        subprocess.run(["useradd", "-m", "-u", str(uid), user], check=True)
+        home = Path(f"/home/{user}")
+        folders = [".config", ".cache", ".local", ".local/share", ".local/state"]
+        folders += ["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos"]
+        for folder in folders:
+            (home / folder).mkdir()
+            os.chown(home / folder, uid, uid)
+        # A real user session: snapd asks it to follow the app's processes, and
+        # its D-Bus is in /run/user, the only place a snap can see it. It must
+        # be there before the snap: a snap keeps the /run it saw at first.
+        subprocess.run(["systemctl", "start", f"user@{uid}.service"], check=True)
+        bus = f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus"
+        classic = install(name)
+        entries = Path("/var/lib/snapd/desktop/applications").glob(f"{name}_*.desktop")
+        command = desktop_command(name, [str(e) for e in entries], "/")
+        before = snapshot(str(home))
+        run, exit_code = launch(command, args.seconds, user, ("env", bus))
+        own_data = folder_size(home / "snap" / name)
+        removed = snap("remove", name)
+        if removed.returncode != 0:
+            sys.exit(f"snap remove failed:\n{removed.stderr}")
+        after = snapshot(str(home))
+    finally:
+        # after a failure: leave nothing for the next app
+        snap("remove", "--purge", name)
+        subprocess.run(["systemctl", "stop", f"user@{uid}.service"], check=False)
+        subprocess.run(["pkill", "-KILL", "-u", user], check=False)
+        subprocess.run(["userdel", "-r", user], check=False, capture_output=True)
+    left = system_paths(name)
+    snapshots = [Path(p) for p in left if p.endswith(".zip")]
+    json.dump(
+        {
+            "package": name,
+            "classic": classic,
+            "command": command,
+            "still_running_at_stop": "APP_STILL_RUNNING" in run.stdout,
+            "exit_code": exit_code,
+            "log_tail": (run.stdout + run.stderr).splitlines()[-15:],
+            # ~/snap/<name> before `snap remove`, which deletes it
+            "own_data_size": own_data,
+            "leftovers": [
+                {"path": path, "size": size, "contents": []}
+                for path, size in new_roots(before, after).items()
+            ],
+            "system": {"after_remove": left},
+            # the copy of the data that snapd keeps for 31 days
+            "snapshot_size": sum(p.stat().st_size for p in snapshots),
+        },
+        sys.stdout,
+        indent=2,
+    )
+    for path in snapshots:
+        number = re.match(r"\d+", path.name)
+        if number:
+            snap("forget", number[0])
+    shutil.rmtree(f"/tmp/snap-private-tmp/snap.{name}", ignore_errors=True)
+
+
+# -------------------------------------------------------------- report ----
+
+
+def cmd_report(args: argparse.Namespace) -> None:
+    print(
+        "| Snap | Ran | Left in the home after `snap remove` (observed) "
+        "| Also written, shared with other apps | Data copy kept by snapd |"
+    )
+    print("|---|---|---|---|---|")
+    for file in sorted(RESULTS.glob("*.json")):
+        data = json.loads(file.read_text())
+        own: list[str] = []
+        shared: list[str] = []
+        for item in data["leftovers"]:
+            if item["path"] == "~/snap" and not item["size"]:
+                continue  # the empty folder of all snaps, see FINDINGS.md
+            text = f"`{item['path']}` ({human(item['size'])})"
+            (shared if is_shared(item["path"]) else own).append(text)
+        name = data["package"] + (" (classic)" if data["classic"] else "")
+        copy = human(data["snapshot_size"]) if data["snapshot_size"] else "none"
+        print(f"| {name} | {ran_text(data)} | {cell(own)} | {cell(shared)} | {copy} |")
+
+
+def cmd_cleanup(args: argparse.Namespace) -> None:
+    subprocess.run(["docker", "rm", "-f", CONTAINER], check=False)
+    subprocess.run(["docker", "image", "rm", IMAGE, BASE], check=False)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("start")
+    run = sub.add_parser("run")
+    run.add_argument("names", nargs="+")
+    run.add_argument("--seconds", type=int, default=90)
+    run.add_argument("--jobs", type=int, default=1, help="apps run at the same time")
+    run.add_argument("--skip-done", action="store_true", help="skip measured snaps")
+    inside = sub.add_parser("inside")  # used by `run`, inside the container
+    inside.add_argument("name")
+    inside.add_argument("--seconds", type=int, default=90)
+    sub.add_parser("report")
+    sub.add_parser("cleanup")
+    args = parser.parse_args()
+    globals()[f"cmd_{args.command}"](args)
+
+
+if __name__ == "__main__":
+    main()

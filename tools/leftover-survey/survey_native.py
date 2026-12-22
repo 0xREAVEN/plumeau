@@ -35,7 +35,6 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from survey import (
-    HOME,
     LABEL,
     OUT,
     cell,
@@ -79,6 +78,8 @@ class Distro(NamedTuple):
     install: str
     files: str  # list the files of an installed package
     remove: str
+    preinstall: str  # install several packages while building the image
+    owned: str  # list the files of every installed package
     # Also delete the configuration files that `remove` keeps (Debian only)
     purge: str = ""
 
@@ -101,6 +102,8 @@ RUN printf '[multilib]\\nInclude = /etc/pacman.d/mirrorlist\\n' >> /etc/pacman.c
         install="pacman --noconfirm -Syu --needed {}",
         files="pacman -Qlq {}",
         remove="pacman --noconfirm -Rns {}",
+        preinstall="pacman --noconfirm -Syu --needed {} && pacman -Scc --noconfirm",
+        owned="pacman -Qlq",
     ),
     "debian": Distro(
         image="plumeau-survey-debian:latest",
@@ -125,6 +128,10 @@ RUN rm /etc/apt/apt.conf.d/docker-clean \\
         install="apt-get update -q && eatmydata apt-get install -y -q -o Acquire::Retries=5 {}",
         files="dpkg -L {}",
         remove="eatmydata apt-get remove -y -q --autoremove {}",
+        preinstall="apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get "
+        "install -y -q --no-install-recommends {} && apt-get clean",
+        owned="dpkg-query -W -f '${{db:Status-Status}} ${{binary:Package}}\\n' "
+        "| sed -n 's/^installed //p' | xargs dpkg -L",
         # "~c" is every removed package that still has configuration files:
         # the package itself and the dependencies removed with it
         purge="eatmydata apt-get purge -y -q '~c'",
@@ -135,17 +142,19 @@ RUN rm /etc/apt/apt.conf.d/docker-clean \\
         dockerfile="""\
 FROM fedora:latest
 RUN dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon python3 \\
-       procps-ng util-linux \\
+       procps-ng util-linux util-linux-script eatmydata \\
     && dnf clean all
 """
         + HOME_FOLDERS,
         volume="plumeau-survey-dnf",
         cache="/var/cache/libdnf5",
         results="results-rpm",
-        install="dnf install -y -q --setopt=keepcache=True {}",
+        install="eatmydata dnf install -y -q --setopt=keepcache=True {}",
         files="rpm -ql {}",
         # dnf also removes the dependencies nothing else needs
-        remove="dnf remove -y -q {}",
+        remove="eatmydata dnf remove -y -q {}",
+        preinstall="eatmydata dnf install -y -q --allowerasing {}",
+        owned="rpm -qal",
     ),
 }
 
@@ -163,9 +172,7 @@ def preinstalled_image(distro: Distro, packages: list[str]) -> str:
     """
     image = distro.image.replace(":latest", "-preinstalled:latest")
     dockerfile = (
-        f"FROM {distro.image}\n"
-        "RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install "
-        f"-y -q --no-install-recommends {shlex.join(packages)} && apt-get clean\n"
+        f"FROM {distro.image}\nRUN {distro.preinstall.format(shlex.join(packages))}\n"
     )
     docker(
         "build",
@@ -211,8 +218,9 @@ def cmd_run(args: argparse.Namespace) -> None:
 
     def work(package: str, slot: int) -> str:
         volume = slot_volume(distro.volume, slot)
-        # with --apt-proxy the cache is outside, shared by all the slots
-        cache = [] if args.apt_proxy else ["-v", f"{volume}:{distro.cache}"]
+        # the cache can be outside, shared by all the slots
+        outside = args.apt_proxy or args.no_cache
+        cache = [] if outside else ["-v", f"{volume}:{distro.cache}"]
         if cache and low_disk(args.jobs):
             print(f"   {package}: low disk space, emptying the package cache first")
             docker("volume", "rm", "-f", volume, capture_output=True)
@@ -275,11 +283,11 @@ def package_manager(command: str, package: str) -> str:
     return result.stdout
 
 
-def desktop_command(distro: Distro, package: str) -> list[str]:
+def desktop_command(package: str, files: list[str], folder: str) -> list[str]:
     """The command of the package's menu entry, without %U-style codes."""
     # shortest name first: org.xfce.mousepad.desktop before its -settings entry
-    for line in sorted(package_manager(distro.files, package).splitlines(), key=len):
-        if line.startswith("/usr/share/applications/") and line.endswith(".desktop"):
+    for line in sorted(files, key=len):
+        if line.startswith(folder) and line.endswith(".desktop"):
             entry = configparser.ConfigParser(interpolation=None, strict=False)
             entry.read_string(Path(line).read_text(errors="replace"))
             # skip helper entries hidden from menus (URL handlers, Blu-ray...)
@@ -313,6 +321,11 @@ SYSTEM_NOISE = (
     "/var/cache/fontconfig",
     "/var/cache/man",
     "/var/log/apt",
+    "/var/lib/dnf",
+    "/var/cache/libdnf5",
+    "/var/lib/pacman",
+    "/var/cache/pacman",
+    "/var/lib/lastlog",  # written by runuser, not by the app
 )
 
 
@@ -323,27 +336,22 @@ def system_snapshot() -> set[str]:
         for root, dirs, files in os.walk(top):
             dirs[:] = [d for d in dirs if os.path.join(root, d) not in SYSTEM_NOISE]
             found.update(os.path.join(root, name) for name in dirs + files)
-    return found
+    return {path for path in found if not path.startswith("/var/log/dnf5.log")}
 
 
 def users() -> set[str]:
     return {user.pw_name for user in pwd.getpwall()}
 
 
-def new_system_paths(before: set[str]) -> list[str]:
+def new_system_paths(distro: Distro, before: set[str]) -> list[str]:
     """Top-most new system paths (a new folder is listed once).
 
-    Apt can keep a dependency that something else recommends: the files of a
-    package that is still installed are not leftovers.
+    The package manager can keep a dependency that something else recommends:
+    the files of a package that is still installed are not leftovers.
     """
-    query = ["dpkg-query", "-W", "-f", "${db:Status-Status} ${binary:Package}\n"]
-    packages = subprocess.run(query, check=True, capture_output=True, text=True).stdout
-    owned: set[str] = set()
-    for line in packages.splitlines():
-        state, package = line.split()
-        if state == "installed":
-            files = Path(f"/var/lib/dpkg/info/{package}.list")
-            owned.update(files.read_text().splitlines())
+    owned = {
+        line.rstrip("/") for line in package_manager(distro.owned, "").splitlines()
+    }
     roots: list[str] = []
     for path in sorted(system_snapshot() - before - owned):
         if not any(path.startswith(root + "/") for root in roots):
@@ -354,10 +362,74 @@ def new_system_paths(before: set[str]) -> list[str]:
 # Processes of the test user that are not part of the harness itself
 # (ps cuts names to 15 characters: dbus-run-sessio).
 APP_PIDS = (
-    "ps -u tester -o pid=,comm= | grep -vE "
-    "' (sh|sleep|ps|grep|Xvfb|xvfb-run|xauth|dbus-daemon|dbus-run-sessio)$' "
+    "ps -u $(id -u) -o pid=,comm= | grep -vE "
+    "' (sh|sleep|ps|grep|Xvfb|xvfb-run|xauth|dbus-daemon|dbus-run-sessio"
+    # the user's session, which survey_snap.py starts for real
+    "|systemd|[(]sd-pam[)]|snap)$' "
     "| awk '{print $1}'"
 )
+
+
+def launch(
+    command: list[str],
+    seconds: int,
+    user: str = "tester",
+    session: tuple[str, ...] = ("dbus-run-session", "--"),
+) -> tuple[subprocess.CompletedProcess[str], int | None]:
+    """Run an app on a virtual screen, then ask it to quit.
+
+    `session` is the command that starts the session D-Bus.
+    Returns its output, and its exit code (None if it ran until the end).
+    """
+    # After the wait: note if the app still runs, then ask it to quit
+    # (SIGTERM, like closing its window) so it can save its settings.
+    script = (
+        '"$@" & sleep "$0"; '
+        # background helpers (D-Bus services) can outlive an app that failed
+        # to start: also note how the command itself ended, if it did
+        'kill -0 $! 2>/dev/null || { wait $!; echo "APP_EXIT_CODE=$?"; }; '
+        + APP_PIDS
+        + " > /tmp/app-$(id -u); "
+        "[ -s /tmp/app-$(id -u) ] && echo APP_STILL_RUNNING; "
+        "xargs -r kill -TERM < /tmp/app-$(id -u); sleep 10; "
+        # an app that ignores SIGTERM is killed
+        "xargs -r kill -KILL < /tmp/app-$(id -u) 2>/dev/null; true"
+    )
+    run = subprocess.run(
+        [
+            "runuser",
+            "-u",
+            user,
+            "--",
+            "env",
+            "-u",
+            "http_proxy",  # --apt-proxy is for apt only
+            f"HOME=/home/{user}",
+            # Debian installs games in /usr/games, which is in a user's PATH
+            "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games:/snap/bin",
+            "TERM=xterm-256color",
+            f"XDG_RUNTIME_DIR=/run/user/{pwd.getpwnam(user).pw_uid}",
+            *session,
+            "xvfb-run",
+            "-a",
+            "-s",
+            "-screen 0 1280x800x24",
+            "sh",
+            "-c",
+            script,
+            str(seconds),
+            *command,
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        errors="replace",  # an app can print anything
+    )
+    found = re.search(r"^APP_EXIT_CODE=(\d+)$", run.stdout, re.MULTILINE)
+    exit_code = int(found[1]) if found else None
+    subprocess.run(["pkill", "-KILL", "-u", user], check=False)
+    subprocess.run(["sleep", "2"], check=False)
+    return run, exit_code
 
 
 def imitate_desktop() -> None:
@@ -374,72 +446,23 @@ def imitate_desktop() -> None:
 def cmd_inside(args: argparse.Namespace) -> None:
     imitate_desktop()
     distro = DISTROS[args.distro]
-    if distro.purge:
-        system_before = system_snapshot()
-        users_before = users()
+    system_before = system_snapshot()
+    users_before = users()
     package_manager(distro.install, args.package)
-    command = desktop_command(distro, args.package)
+    files = package_manager(distro.files, args.package).splitlines()
+    command = desktop_command(args.package, files, "/usr/share/applications/")
     command[1:1] = EXTRA_ARGS.get(args.package, [])  # before a "--" if any
     before = snapshot()
 
-    # After the wait: note if the app still runs, then ask it to quit
-    # (SIGTERM, like closing its window) so it can save its settings.
-    script = (
-        '"$@" & sleep "$0"; '
-        # background helpers (D-Bus services) can outlive an app that failed
-        # to start: also note how the command itself ended, if it did
-        'kill -0 $! 2>/dev/null || { wait $!; echo "APP_EXIT_CODE=$?"; }; '
-        + APP_PIDS
-        + " > /tmp/app; "
-        "[ -s /tmp/app ] && echo APP_STILL_RUNNING; "
-        "xargs -r kill -TERM < /tmp/app; sleep 10; "
-        # an app that ignores SIGTERM is killed
-        "xargs -r kill -KILL < /tmp/app 2>/dev/null; true"
-    )
-    run = subprocess.run(
-        [
-            "runuser",
-            "-u",
-            "tester",
-            "--",
-            "env",
-            "-u",
-            "http_proxy",  # --apt-proxy is for apt only
-            f"HOME={HOME}",
-            # Debian installs games in /usr/games, which is in a user's PATH
-            "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games",
-            "TERM=xterm-256color",
-            "XDG_RUNTIME_DIR=/run/user/1000",
-            "dbus-run-session",
-            "--",
-            "xvfb-run",
-            "-a",
-            "-s",
-            "-screen 0 1280x800x24",
-            "sh",
-            "-c",
-            script,
-            str(args.seconds),
-            *command,
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
-        errors="replace",  # an app can print anything
-    )
-    found = re.search(r"^APP_EXIT_CODE=(\d+)$", run.stdout, re.MULTILINE)
-    exit_code = int(found[1]) if found else None
-    subprocess.run(["pkill", "-KILL", "-u", "tester"], check=False)
-    subprocess.run(["sleep", "2"], check=False)
+    run, exit_code = launch(command, args.seconds)
 
     package_manager(distro.remove, args.package)
     after = snapshot()
-    system: dict[str, Any] = {}
+    system = {"after_remove": new_system_paths(distro, system_before)}
     if distro.purge:
-        system["after_remove"] = new_system_paths(system_before)
         package_manager(distro.purge, args.package)
-        system["after_purge"] = new_system_paths(system_before)
-        system["users"] = sorted(users() - users_before)
+        system["after_purge"] = new_system_paths(distro, system_before)
+    system["users"] = sorted(users() - users_before)
     json.dump(
         {
             "package": args.package,
@@ -461,7 +484,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
                 }
                 for path, size in new_roots(before, after).items()
             ],
-            **({"system": system} if system else {}),
+            "system": system,
         },
         sys.stdout,
         indent=2,
@@ -614,10 +637,15 @@ def main() -> None:
     run.add_argument(
         "--preinstall",
         type=Path,
-        help="Debian: file listing common libraries to install once, in the image",
+        help="file listing common libraries to install once, in the image",
     )
     run.add_argument(
         "--apt-proxy", help="Debian: address of an apt cache (apt-cacher-ng)"
+    )
+    run.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="keep no downloaded package (the image uses a local mirror)",
     )
     inside = sub.add_parser("inside")  # used by `run`, inside the container
     inside.add_argument("package")

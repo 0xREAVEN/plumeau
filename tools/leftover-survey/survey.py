@@ -355,15 +355,15 @@ def cmd_runtimes(args: argparse.Namespace) -> None:
 # ------------------------------------------- inside the container only ----
 
 
-def snapshot() -> dict[str, int]:
+def snapshot(home: str = HOME) -> dict[str, int]:
     """Every file and folder under the home, with its size."""
     found: dict[str, int] = {}
-    for root, dirs, files in os.walk(HOME):
+    for root, dirs, files in os.walk(home):
         if root == os.path.dirname(FLATPAK_DIR) and "flatpak" in dirs:
             dirs.remove("flatpak")  # Flatpak's install folder, not the app's
         for name in dirs + files:
             path = os.path.join(root, name)
-            rel = "~/" + os.path.relpath(path, HOME)
+            rel = "~/" + os.path.relpath(path, home)
             found[rel] = os.lstat(path).st_size if name in files else 0
     return found
 
@@ -640,13 +640,14 @@ FORMATS = {
     "results-native": "arch",
     "results-deb": "deb",
     "results-rpm": "rpm",
+    "results-snap": "snap",
 }
 
 
 def cmd_shared(args: argparse.Namespace) -> None:
     """Places outside ~/.var/app written by at least two different apps.
 
-    Reads every result folder (Flatpak, Arch, Debian, Fedora). The same app
+    Reads every result folder (Flatpak, Arch, Debian, Fedora, snap). The same app
     measured in several formats must not count twice, so the count is the
     highest number of different apps in any one format.
     """
