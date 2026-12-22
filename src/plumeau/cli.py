@@ -86,10 +86,13 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print(_("plumeau: cancelled"), file=sys.stderr)
         return 130
-    except BrokenPipeError:
+    except OSError as error:
         # The reader of our output went away, e.g. "plumeau scan | head":
-        # not our error. Send what is left to /dev/null, so that Python
-        # does not fail again while flushing it on exit.
+        # not our error. Anything else is, e.g. "plumeau scan > report" on
+        # a full disk. Send what is left to /dev/null, so that Python does
+        # not fail again while flushing it on exit.
+        if not isinstance(error, BrokenPipeError):
+            print(f"plumeau: {error}", file=sys.stderr)
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return 1
 

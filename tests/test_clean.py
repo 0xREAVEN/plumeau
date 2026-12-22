@@ -453,3 +453,18 @@ def test_nothing_is_said_about_the_trash_when_nothing_went_there(
     still_there.write_text("x")
 
     assert clean.notes([residue(still_there)], None) == []
+
+
+@pytest.mark.parametrize("value", ["", "relative/folder"])
+def test_trash_ignores_a_data_folder_that_is_not_absolute(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", value)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "vlcrc").write_text("x")
+
+    clean.trash(tmp_path / "vlcrc")
+
+    trash = tmp_path / ".local" / "share" / "Trash"
+    assert (trash / "files" / "vlcrc").exists()

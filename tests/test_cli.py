@@ -501,3 +501,21 @@ def test_ctrl_c_during_the_removal_ends_without_a_traceback(
 
     assert cli.main(["clean", "--yes"]) == 130
     assert capsys.readouterr().err == "plumeau: cancelled\n"
+
+
+def test_scan_into_a_full_disk_says_so() -> None:
+    # /dev/full refuses every write, like a disk with no space left. The
+    # scan itself runs with no plugin: only the writing matters here.
+    script = "import sys; from plumeau.cli import main; sys.exit(main())"
+    disabled = ["--disable", "deb", "--disable", "flatpak", "--disable", "rpm"]
+    with open("/dev/full", "w") as full:
+        result = subprocess.run(
+            [sys.executable, "-c", script, "scan", *disabled],
+            stdout=full,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+
+    assert result.returncode == 1
+    assert result.stderr == "plumeau: [Errno 28] No space left on device\n"

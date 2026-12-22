@@ -43,7 +43,11 @@ def trash(path: Path) -> None:
     remembers where it came from, so that "Restore" works.
     Raise OSError if it cannot be moved (it is then left untouched).
     """
-    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    data = Path(os.environ.get("XDG_DATA_HOME", ""))
+    # The specification says to ignore a relative path. Followed, it would
+    # make a trash in the current folder, that no file manager shows.
+    if not data.is_absolute():
+        data = Path.home() / ".local" / "share"
     files, info = data / "Trash" / "files", data / "Trash" / "info"
     # 0o700: only the user may read the trash, as the specification asks.
     (data / "Trash").mkdir(mode=0o700, parents=True, exist_ok=True)

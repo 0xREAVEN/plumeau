@@ -105,6 +105,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with code 1, instead of printing pages of errors and exiting with 0.
 - Texts of a plugin that quote an odd file name are shown escaped, instead
   of stopping the list or the window.
+- `plumeau scan > file` on a full disk says so in one line, without a
+  Python error.
+- A relative `XDG_DATA_HOME` is ignored, as the specification asks, instead
+  of making a trash in the current folder.
 - After a failed removal, plumeau no longer says that items are in the
   trash, nor how to install again a package whose files are still there.
 - `plumeau clean` accepts `yes` and `oui`, not only `y` and `o`. Ctrl+C
