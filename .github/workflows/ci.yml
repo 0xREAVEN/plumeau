@@ -24,10 +24,29 @@ jobs:
       - run: .venv/bin/ruff check
       - run: .venv/bin/ruff format --check
       - run: .venv/bin/mypy src tests tools
-      - run: shellcheck packaging/appimage/AppRun packaging/appimage/build.sh tests/integration.sh
+      - run: shellcheck packaging/appimage/AppRun packaging/appimage/build.sh tests/integration.sh tests/integration-rpm.sh
       - run: xvfb-run -a .venv/bin/pytest
       # With the real dpkg: remove a package, find and remove its leftover.
       - run: tests/integration.sh .venv/bin/plumeau .venv/bin/python -I -m plumeau.system
+
+  # The same checks on Fedora 43, the base of Bazzite: newer Python (3.14),
+  # GTK 4.20 and libadwaita 1.8, which Debian 13 cannot show. It found a
+  # test that only passed with libadwaita 1.7.
+  fedora:
+    runs-on: ubuntu-latest
+    container: fedora:43
+    steps:
+      # Mesa: without OpenGL, GTK 4.20 aborts when it draws the window.
+      - run: >-
+          dnf install -y gettext git python3 python3-gobject gtk4 libadwaita
+          xorg-x11-server-Xvfb xauth mesa-libEGL mesa-libGLES mesa-dri-drivers
+      - uses: actions/checkout@v7
+      - run: python3 -m venv --system-site-packages .venv && .venv/bin/pip install -e . --group dev
+      - run: .venv/bin/mypy src tests tools
+      - run: xvfb-run -a .venv/bin/pytest
+      # With the real rpm and dnf: remove a package, find and remove the
+      # copy of its changed configuration file.
+      - run: tests/integration-rpm.sh .venv/bin/plumeau .venv/bin/python -I -m plumeau.system
 
   # Build the Debian package, install it, and run the same integration
   # test with what it installed. The .deb can be downloaded from the run
@@ -47,7 +66,11 @@ jobs:
       - run: apt-get install -y ../plumeau_*.deb
       - run: tests/integration.sh /usr/bin/plumeau /usr/libexec/plumeau-system
       - run: mkdir dist && cp ../plumeau_*.deb dist/
+      # SHA256SUMS lets anyone check the download: sha256sum -c SHA256SUMS
+      - run: cd dist && sha256sum plumeau_*.deb > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: plumeau-deb
-          path: dist/*.deb
+          path: |
+            dist/*.deb
+            dist/SHA256SUMS

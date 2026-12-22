@@ -19,16 +19,20 @@ export XDG_DATA_DIRS="$HERE/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/sha
 # The image loaders list holds absolute paths: write it with the place
 # where the AppImage is mounted this time.
 CACHE="$(mktemp)"
+# Remove it however we stop, even when killed by Ctrl+C or the system:
+# a cleaner should not leave its own files behind in /tmp.
+trap 'rm -f "$CACHE"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 sed "s|@APPDIR@|$HERE|g" "$HERE/usr/lib/gdk-pixbuf/loaders.cache" >"$CACHE"
 export GDK_PIXBUF_MODULE_FILE="$CACHE"
 
 PYTHON="$HERE/usr/bin/python3"
 case "$1" in
     --system) shift; set -- -I -m plumeau.system "$@" ;;
-    scan | clean | -h | --help) set -- -c 'import sys; from plumeau.cli import main; sys.exit(main())' "$@" ;;
+    scan | clean | -h | --help | --version) set -- -c 'import sys; from plumeau.cli import main; sys.exit(main())' "$@" ;;
     *) set -- -c 'import sys; from plumeau.gui import main; sys.exit(main())' "$@" ;;
 esac
 status=0
 "$PYTHON" "$@" || status=$?
-rm -f "$CACHE"
 exit "$status"

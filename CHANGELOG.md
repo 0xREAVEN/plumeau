@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Residue data model and its versioned JSON output (`format_version` 1).
 - Flatpak backend: finds the data folders of uninstalled Flatpak apps (read only).
 - Deb backend: finds the configuration files of removed packages (dpkg state "rc", read only).
+- Rpm backend, for Fedora and Bazzite (read only): on Bazzite, the changed
+  configuration files of packages removed with `rpm-ostree uninstall`, named
+  by the previous image (certain); on Fedora, the `.rpmsave` and `.rpmnew`
+  copies that no installed package owns (origin unknown, never pre-selected).
 - `plumeau scan` command: readable list grouped by origin, or JSON with `--json`.
 - French translation of the messages, chosen from the language of the session.
 - Plugins: each package manager is a plugin found through the `plumeau.backends`
@@ -38,6 +42,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clear password dialog.
 - The tools that build the AppImage are pinned to a version and checked by
   SHA-256.
+- The AppImage carries the license of each Debian package it contains,
+  with their exact versions and where to find their source code
+  (`usr/share/doc/plumeau/THIRD-PARTY`).
+- Accessibility: a screen reader hears the path, reason, size and tags of
+  each line with its check box, and is told when the window changes page
+  (scanning, results, error). Keyboard use is tested.
+- The `.deb` and the AppImage are downloaded with a `SHA256SUMS` file to
+  check them.
+- README: screenshots, use over SSH and on servers, what plumeau does not
+  do (and which tool does), what it leaves behind and how to remove it,
+  which systems the AppImage needs.
+- `plumeau --version`, and a Cancel button while the window scans (a big
+  home folder or a slow disk can take minutes). Ctrl+C stops
+  `plumeau scan` quietly.
+- The AppImage carries its update information and comes with a `.zsync`
+  file: AppImage managers (Gear Lever, AppImageUpdate) can update it from
+  the GitHub releases.
+- Issue forms for bug reports and app leftovers, `CONTRIBUTING.md` (how to
+  propose and update app definitions, how to release), and what a Flatpak
+  of plumeau will need, in the README.
 
 ### Security
 
@@ -48,8 +72,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `plumeau clean` no longer trusts the `APPIMAGE` variable, which another
   AppImage (e.g. a terminal) may have set: root could have started that file.
 - A trash created by plumeau can only be read by its user.
+- As root, plumeau refuses a path that is not a file, or that lies in a
+  folder another account could change or that is a link: such a folder
+  could be swapped for a link to another place between the scan and the
+  deletion.
+- The backup folder `/var/backups/plumeau` is set back to root-only on
+  every removal, even if it already existed with wider rights.
+- `SECURITY.md`: how to report a vulnerability, what plumeau protects and
+  its known limits.
 
 ### Fixed
+
+- File names holding a line break, invisible characters or bytes that are
+  not valid UTF-8 are shown escaped (`\n`, `\xff`) in the list, the
+  window and the summary, so that one path can never look like two or like
+  another. They no longer stop the deb scan, and the JSON stays valid
+  UTF-8 (such bytes are written `\udcff`).
+- The home folder is shown as `~`, so a list pasted in a bug report no
+  longer gives away the user name. `plumeau clean` accepts paths written
+  that way. The JSON keeps full paths for scripts.
+- If `dpkg-query` or `flatpak list` print something plumeau does not
+  expect (e.g. a future version), the scan stops with an error instead of
+  misreading it. Their output does not depend on the language.
 
 - Flatpak: only folders named like an app ID are reported, and nothing is
   reported inside a container (Distrobox, Toolbox, Docker), where the apps
@@ -60,3 +104,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A failed plugin command that captured no output no longer crashes the
   error report. A failure of pkexec itself is shown as it is.
 - `plumeau clean`: no answer or Ctrl+C at the prompt means no.
+- Flatpak: nothing is reported when plumeau runs as another user than the
+  owner of the home folder (e.g. `sudo` or `su` keeping `HOME`). Root's
+  `flatpak list` does not know the apps that user installed for themselves,
+  which would have looked uninstalled.
+- After removing system files, plumeau says how to restore the backup, and
+  how to install the package again with its configuration files: dpkg does
+  not put back a configuration file that was deleted, unless asked with
+  `--force-confmiss`. The window keeps these lines in a dialog.
+- An item on another disk than the trash is left in place with a clear
+  message, instead of "Invalid cross-device link".
+- After moving items to the trash, plumeau says that they still take disk
+  space until the trash is emptied.
+- The AppImage removes its temporary file even when it is stopped with
+  Ctrl+C or killed.

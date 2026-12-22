@@ -50,4 +50,11 @@ def to_json(residues: list[Residue]) -> str:
     }
     # Path and date are not JSON types: str() turns them into
     # "/etc/vlc" and "2026-03-12".
-    return json.dumps(document, indent=2, ensure_ascii=False, default=str)
+    text = json.dumps(document, indent=2, ensure_ascii=False, default=str)
+    # A file name may hold bytes that are not valid UTF-8. Python keeps
+    # each one as a "surrogate" character (U+DC80 to U+DCFF), which cannot
+    # be written as UTF-8: printing it would fail, or write invalid JSON.
+    # backslashreplace writes it as the JSON escape "\udcff" instead, so
+    # the output is always valid, and json.loads() then os.fsencode() give
+    # back the exact bytes of the name.
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")

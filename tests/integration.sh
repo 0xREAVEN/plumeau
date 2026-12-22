@@ -53,4 +53,34 @@ tar -tzf "$archive" | grep -qx etc/nanorc || fail "/etc/nanorc is not in $archiv
 echo "a new scan no longer reports it"
 "$PLUMEAU" scan --json | grep -q /etc/nanorc && fail "/etc/nanorc still reported"
 
+echo "the backup puts the file back, as plumeau says"
+tar -xzf "$archive" -C /
+[ -f /etc/nanorc ] || fail "/etc/nanorc was not restored from $archive"
+rm /etc/nanorc
+
+echo "reinstalling with --force-confmiss gets the file back, as plumeau says"
+apt-get install -y -qq --no-install-recommends \
+    -o Dpkg::Options::=--force-confmiss nano >/dev/null
+[ -f /etc/nanorc ] || fail "/etc/nanorc not back after reinstalling nano"
+
+echo "a conffile whose name is not valid UTF-8 is found, shown and removed"
+# A file name is bytes: here 0xff and 0xe9 (latin-1 "é"), and a space.
+# Build a tiny package that ships it as a conffile, then remove it.
+odd="$(printf '/etc/plumeau-odd/caf\xff ou\xe9.conf')"
+tree="$(mktemp -d)"
+mkdir -p "$tree/DEBIAN" "$tree/etc/plumeau-odd"
+printf x >"$tree$odd"
+printf '%s\n' "$odd" >"$tree/DEBIAN/conffiles"
+printf 'Package: plumeau-odd\nVersion: 1\nArchitecture: all\nMaintainer: t <t@example.com>\nDescription: test\n' \
+    >"$tree/DEBIAN/control"
+dpkg-deb --build "$tree" /tmp/plumeau-odd.deb >/dev/null
+dpkg --install /tmp/plumeau-odd.deb >/dev/null
+dpkg --remove plumeau-odd >/dev/null
+"$PLUMEAU" scan | grep -qF '/etc/plumeau-odd/caf\xff ou\xe9.conf' ||
+    fail "the odd name is not shown escaped"
+"$PLUMEAU" scan --json >/tmp/scan.json
+iconv -f UTF-8 -t UTF-8 /tmp/scan.json >/dev/null || fail "the JSON is not valid UTF-8"
+"$@" "$odd" >/dev/null
+[ ! -e "$odd" ] || fail "the file with an odd name is still there"
+
 echo "OK"

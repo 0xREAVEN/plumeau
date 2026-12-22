@@ -17,7 +17,22 @@ from plumeau.model import Caution, Confidence, Residue
 
 # One line per package, "<name> <status>", followed by one line per
 # conffile, " <path> <checksum> [flags]" (the leading space tells them apart).
+# These fields are never translated: the output is the same in every
+# language, and has been since dpkg 1.17 (2014).
 FORMAT = "${Package} ${db:Status-Status}\n${Conffiles}\n"
+
+# Every state dpkg knows (man dpkg-query). Any other word means the output
+# is not what we expect, e.g. from a future dpkg: stop rather than guess.
+STATUSES = {
+    "not-installed",
+    "config-files",
+    "half-installed",
+    "unpacked",
+    "half-configured",
+    "triggers-awaited",
+    "triggers-pending",
+    "installed",
+}
 
 
 def packages() -> list[tuple[str, str, list[Path]]] | None:
@@ -30,20 +45,32 @@ def packages() -> list[tuple[str, str, list[Path]]] | None:
         ["dpkg-query", "--show", f"--showformat={FORMAT}"],
         capture_output=True,
         text=True,
+        # A path may hold bytes that are not valid UTF-8: keep them as
+        # they are (as os.fsdecode does) instead of failing, so that the
+        # Path still names the real file.
+        errors="surrogateescape",
         check=True,
     )
     found: list[tuple[str, str, list[Path]]] = []
-    for line in result.stdout.splitlines():
-        if line.startswith(" "):
+    for line in result.stdout.split("\n"):
+        if line.startswith(" ") and found:
             # The path may hold spaces: remove the optional flag and the
             # checksum from the end, and keep everything before them.
             words = line[1:].split(" ")
             if words[-1] in ("obsolete", "remove-on-upgrade"):
                 words.pop()
+            if len(words) < 2 or not words[0].startswith("/"):
+                raise ValueError(
+                    _("unexpected output of dpkg-query: {line}").format(line=line)
+                )
             found[-1][2].append(Path(" ".join(words[:-1])))
         elif line:
-            name, status = line.split()
-            found.append((name, status, []))
+            words = line.split(" ")
+            if len(words) != 2 or words[1] not in STATUSES:
+                raise ValueError(
+                    _("unexpected output of dpkg-query: {line}").format(line=line)
+                )
+            found.append((words[0], words[1], []))
     return found
 
 
@@ -97,3 +124,23 @@ def scan() -> list[Residue]:
                 )
             )
     return residues
+
+
+def reinstall_hint(removed: list[Residue]) -> str | None:
+    """Return how to install again the packages whose conffiles were removed.
+
+    dpkg takes a missing conffile for a choice of the administrator: when
+    the package is installed again, it does not put the file back, and the
+    package may then fail without its configuration. The option
+    --force-confmiss tells dpkg to put back the missing files.
+    """
+    # dict.fromkeys drops duplicates and keeps the order.
+    names = " ".join(
+        dict.fromkeys(r.origin for r in removed if r.backend == "deb" and r.origin)
+    )
+    if not names:
+        return None
+    return _(
+        "To install {packages} again and get back the configuration files, use: "
+        "sudo apt install -o Dpkg::Options::=--force-confmiss {packages}"
+    ).format(packages=names)

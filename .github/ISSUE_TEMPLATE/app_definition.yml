@@ -1,0 +1,53 @@
+name: Leftovers of an app
+description: An app leaves files behind that plumeau does not find, or a definition is out of date.
+labels: [app definition]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        plumeau only removes what it is sure about, so each app definition
+        must come from a real install, not from memory. See
+        [docs/app-definitions.md](https://github.com/0xREAVEN/plumeau/blob/dev/docs/app-definitions.md)
+        for the format, and [CONTRIBUTING.md](https://github.com/0xREAVEN/plumeau/blob/dev/CONTRIBUTING.md)
+        to send the file yourself.
+  - type: input
+    id: app
+    attributes:
+      label: App and version
+      placeholder: GIMP 3.0.4
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Installed as
+      options:
+        - Debian package (apt)
+        - Flatpak
+        - rpm (Fedora, Bazzite layered package)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Debian 13
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: Files and folders left after uninstalling
+      description: |
+        Write your home folder as `~`, e.g. `~/.config/GIMP`. Say for each
+        one how you know it belongs to this app (it appeared when you first
+        started it, its name, the app's documentation…).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: shared
+    attributes:
+      label: Could another app use any of these?
+      description: A folder shared with other apps must never be listed.
