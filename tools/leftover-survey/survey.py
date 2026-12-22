@@ -617,7 +617,9 @@ def leftover_text(item: dict[str, Any]) -> str:
 
 
 def cell(items: list[str]) -> str:
-    return "<br>".join(items) or "none"
+    # A file name can hold bytes that are not text: show them as \udcd4
+    text = "<br>".join(items) or "none"
+    return text.encode(errors="backslashreplace").decode()
 
 
 def remove_volumes(name: str) -> None:

@@ -1602,7 +1602,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | nsnake | yes | `~/.local/share/nsnake` (0 B) | none |
 | nted | yes | none | `~/.cache/fontconfig` (230 KB) |
 | numberstation | yes | none | `~/.cache/fontconfig` (230 KB) |
-| numptyphysics | yes | `~/.local/share/numptyphysicsÔIþ!` (0 B) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
+| numptyphysics | yes | `~/.local/share/numptyphysics\udcd4I\udcfe!` (0 B) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | nuntius | yes | `~/.config/nuntius` (5 KB) | none |
 | nut-monitor | yes | none | `~/.cache/fontconfig` (230 KB) |
 | nvpy | yes | `~/.nvpy` (113 B) | `~/.cache/fontconfig` (230 KB) |
