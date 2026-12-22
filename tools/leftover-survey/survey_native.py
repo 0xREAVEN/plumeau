@@ -43,6 +43,7 @@ from survey import (
     in_parallel,
     low_disk,
     new_roots,
+    ran_text,
     remove_volumes,
     run_container,
     slot_volume,
@@ -359,7 +360,19 @@ APP_PIDS = (
 )
 
 
+def imitate_desktop() -> None:
+    """Give apps what they stop without, and a container does not have.
+
+    A sound card that plays nothing, and the system-wide D-Bus.
+    """
+    silent = "pcm.!default { type null }\n"
+    Path("/etc/asound.conf").write_text(silent)
+    Path("/run/dbus").mkdir(exist_ok=True)
+    subprocess.run(["dbus-daemon", "--system", "--fork"], check=False)
+
+
 def cmd_inside(args: argparse.Namespace) -> None:
+    imitate_desktop()
     distro = DISTROS[args.distro]
     if distro.purge:
         system_before = system_snapshot()
@@ -512,6 +525,48 @@ SHARED = {
     "~/.local/share/user-places.xbel",
     "~/.local/share/user-places.xbel.bak",
     "~/.local/share/user-places.xbel.tbcache",
+    # Libraries used by unrelated apps (seventh survey batch)
+    "~/.cache/QtProject",
+    "~/.cache/appstream",
+    "~/.cache/guile",
+    "~/.cache/kio_http",
+    "~/.cache/pocl",
+    "~/.cache/shumate",
+    "~/.cache/xine-lib",
+    "~/.config/Unknown Organization",
+    "~/.config/fltk.org",
+    "~/.config/lomiri-ui-toolkit",
+    "~/.fltk",
+    "~/.local/share/gravatar",
+    "~/.local/share/kpeople",
+    "~/.local/share/kpeoplevcard",
+    "~/.local/share/stalefiles",
+    "~/.local/share/telepathy",
+    "~/.local/share/zeitgeist",
+    "~/.mono",
+    "~/.net",
+    "~/.openjfx",
+    "~/.swt",
+    "~/.texlive2025",
+    # Settings of a whole desktop, not of one of its apps
+    "~/.cache/efreet",
+    "~/.config/compiz",
+    "~/.config/lxqt",
+    "~/.config/mate",
+    "~/.config/plasma-workspace",
+    "~/.config/wireplumber",
+    "~/.config/xfce4",
+    "~/.config/xsettingsd",
+    "~/.elementary",
+    "~/GNUstep",
+    # The user's own, whoever created them
+    "~/.Xauthority",
+    "~/.emacs.d",
+    "~/.ipython",
+    "~/.local/share/jupyter",
+    "~/.password-store",
+    "~/.sh_history",
+    "~/.viminfo",
 }
 
 
@@ -534,7 +589,7 @@ def cmd_report(args: argparse.Namespace) -> None:
         for i in data["leftovers"]:
             text = f"`{i['path']}` ({human(i['size'])})"
             (shared if is_shared(i["path"]) else own).append(text)
-        ran = "yes" if data["still_running_at_stop"] else "exited"
+        ran = ran_text(data)
         print(f"| {data['package']} | {ran} | {cell(own)} | {cell(shared)} |")
 
 

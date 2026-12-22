@@ -1,12 +1,14 @@
 # What apps leave in the home folder after uninstall
 
-Survey of 2026-12-03 to 2026-12-16, **1005 apps** in all: 23 popular apps,
+Survey of 2026-12-03 to 2026-12-22, **about 5,400 apps** in all: 23 popular apps,
 then 15 heavier ones (see [Second batch](#second-batch-heavier-apps-2026-12-06)),
 33 more (see [Third batch](#third-batch-33-more-popular-apps-2026-12-07)),
 35 games and popular apps (see [Fourth batch](#fourth-batch-games-and-popular-apps-2026-12-15))
 412 more Flatpaks with Debian and Fedora packages (see
-[Fifth batch](#fifth-batch-412-flatpaks-deb-and-rpm-2026-12-16)) and 488
-more (see [Sixth batch](#sixth-batch-488-more-apps-2026-12-16)). The first
+[Fifth batch](#fifth-batch-412-flatpaks-deb-and-rpm-2026-12-16)) 488
+more (see [Sixth batch](#sixth-batch-488-more-apps-2026-12-16)), then nearly
+all the apps of Debian 13 and Flathub (see
+[Seventh batch](#seventh-batch-all-of-debian-and-flathub-2026-12-22)). The first
 batches were each measured twice,
 once as a **Flatpak** (`survey.py`) and once as a **system package**
 (`survey_native.py`, pacman in an Arch Linux container). Each app was
@@ -432,6 +434,105 @@ This brings the survey to 1005 distinct apps. The tables in
    Bengal Download Manager 502 MB, JetBrains IDEs ~400 MB each, Albion
    Online 407 MB.
 
+## Seventh batch: all of Debian and Flathub (2026-12-22)
+
+Until here the apps were picked by popularity. This batch takes **everything
+else**: every Debian 13 package with a menu entry (main, contrib, non-free)
+and every Flathub app not measured yet.
+
+| | Candidates | Measured | Not measured |
+|---|---|---|---|
+| Debian 13 packages | 2679 | 2486 | 186 have no visible menu entry, 7 did not install or finish |
+| Flathub apps | 2532 | 2520 | 12: mostly downloads that no longer exist |
+
+With the earlier batches that makes 2647 Debian packages and 3455 Flatpaks,
+about 5,400 different apps (an estimate: an app found in both formats is
+counted once when its id or name matches).
+
+**What this batch adds**
+
+1. **Half of Debian's apps leave a folder of their own.** After one start and
+   a removal, 1399 packages of 2647 (53 %) left something of their own in the
+   home, 831 (31 %) only touched shared places (caches, dconf), 417 (16 %)
+   left nothing. The first batch found 23 of 23: they were big, popular
+   apps. Many small tools write nothing until they are really used, and some
+   did not start here (see the limits below).
+2. **Hidden folders at the top of the home are still common**: 452 packages
+   write one there (`~/.name`), against 671 in `~/.config`, 376 in
+   `~/.local/share`, 362 in `~/.cache` and 112 in `~/.local/state`. For
+   423 of these 1399 packages, a scan limited to those standard folders would
+   find nothing at all.
+3. **A folder's name does not tell whose it is.** Of the 2231 own leftovers of
+   Debian packages, 49 % are named like the package (case and punctuation
+   aside), 25 % share part of the name, and **26 % have a different name**:
+   `~/.config/rncbc.org` (Qsynth, QjackCtl...), `~/.local/share/DM3MAT`
+   (qdmr), `~/.config/bunkus.org` (MKVToolNix), `~/.parallelrealities` (four
+   games), `~/.local/share/VCG` (MeshLab). Guessing from names would be wrong
+   one time in four: safety rule 4 holds, definitions are needed.
+4. **One Flatpak in eleven writes outside `~/.var/app`**: 322 of 3455 (9 %),
+   276 written by the app itself and 244 in a place of its own. About
+   the same share as among the popular ones (96 of 935). Biggest:
+   `~/.xlcore_cn` (423 MB), `~/.alpineclient` (325 MB), `~/.ftba` (191 MB),
+   `~/.stmcufinder` (156 MB), `~/.Scilab` (139 MB).
+5. **Visible folders and files**: 98 Debian packages and 84 Flatpaks put
+   something visible in the home, sometimes a user's library
+   (`~/Calibre Library`, `~/grassdata`, `~/bibledit`), sometimes a plain log
+   (`~/weka.log`, `~/davmail.log`). Half of the Debian ones are one folder,
+   `~/GNUstep`, shared by the 48 GNUstep apps. Eight Brazilian tax programs
+   share `~/ProgramasRFB`, which holds tax returns.
+6. **More apps create other apps' folders**: Passy and OneKeePass (password
+   managers) make browser folders with only `NativeMessagingHosts` inside, as
+   AB Download Manager did; JupyterLab starts Chromium and so creates
+   `~/.config/chromium`; Koncentro makes `~/.mitmproxy`.
+7. **Families of apps** share one folder: `~/.config/cubocore` (15 apps),
+   `~/.sugar` (11), ScummVM's folders (9 games), `~/.config/GottCode`,
+   `~/.config/deepin`, `~/.freeciv`, `~/.renpy`. As before, such a folder may
+   be offered only when the whole family is gone.
+8. **What packages leave in the system, on Debian.** Measured for 2503
+   packages, dependencies included, in `/etc`, `/var`, `/opt`, `/srv` and
+   `/usr/local`:
+   - after `apt remove --autoremove`, 1265 (51 %) leave something. 1145 leave
+     configuration files that belong to a package, which plumeau's deb plugin
+     finds; 818 also leave files made at install time that no package lists
+     (systemd links, `ucf` records, init links, Java's certificate store);
+   - after `apt purge` of the app and its dependencies, 271 (11 %) still
+     leave something. Most of it is bookkeeping (`/var/lib/ucf`, systemd's
+     records); 59 leave real files such as `/etc/mailname`, `/etc/aliases`,
+     `/var/lib/gnome-remote-desktop` or, with CQRLOG, `/var/lib/mysql`;
+   - 117 leave a system user (`geoclue`, `dnsmasq`, `colord`...).
+
+   The cross-check of 64 system packages (pull request #28) had found the
+   same kinds of files.
+
+**What changed in plumeau.** 40 more shared places in the list that app
+definitions are checked against (`tests/test_app_definitions.py`, safety rule
+8) and in the survey's own list: libraries (`~/.fltk`, `~/.openjfx`,
+`~/.mono`, `~/.config/Unknown Organization`, the name Qt uses when an app
+gives none), desktops (`~/.config/xfce4`, `~/.config/lxqt`, `~/GNUstep`) and
+the user's own files (`~/.password-store`, `~/.viminfo`, `~/.emacs.d`,
+`~/.Xauthority`).
+
+**How it could run this fast.** About 15 apps a minute on 4 processors:
+common libraries are installed once in the image, Flatpak runtimes are shared,
+and 30 apps run at once. To check that this changes nothing, 48 Debian
+packages and 36 Flatpaks of the earlier batches were measured again: all 84
+left the same places of their own.
+
+**Limits of this batch**
+
+- Some apps did not really run. 302 of the 2327 Debian packages whose end was
+  recorded stopped with an error (13 %), as did 141 of 1591 Flatpaks (9 %):
+  missing hardware, no sound server, no graphics card, a program shipped in
+  another package. They are kept, marked `exit_code` in the raw results, and
+  their leftovers may be incomplete.
+- Three faults of the script were found and fixed on the way, and the Debian
+  packages they touched measured again: games were not found (`/usr/games`),
+  text-mode apps had no terminal, and apps that need a sound card or the
+  system D-Bus stopped at once.
+- The "Ran" column was wrong before this batch: it said "yes" for every
+  Flatpak, even one that had crashed. The older runs now read "not known".
+- As always: one start, 90 seconds, nobody using the app.
+
 ## Shared places, measured (2026-12-16)
 
 Which places outside `~/.var/app` are written by **more than one app**?
@@ -575,6 +676,11 @@ Needs Docker and a few GB of free disk. From this folder:
     ./survey_native.py --distro debian run gimp   # Debian 13 package (.deb)
     ./survey_native.py --distro fedora run gimp   # Fedora package (.rpm)
     ./survey.py run ID1 ID2 ID3 --jobs 3   # three apps at the same time
+    ./survey.py runtimes org.gnome.Platform//51 org.kde.Platform//6.11
+                                       # optional: shared by all the jobs
+    ./survey_native.py --distro debian run gimp vlc --jobs 30 --skip-done \
+        --preinstall data/debian-common-packages.txt \
+        --apt-proxy http://172.17.0.1:3142   # a long run, with apt-cacher-ng
     ./survey.py report                 # Markdown tables from out/
     ./survey.py shared                 # places written by several apps
     ./survey_native.py report

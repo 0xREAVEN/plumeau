@@ -29,6 +29,7 @@ import configparser
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -404,7 +405,11 @@ def launch(app_id: str, seconds: int) -> subprocess.CompletedProcess[str]:
     # that ignores it (Element) is killed 10 seconds later.
     script = (
         'flatpak run "$0" & sleep "$1"; '
-        "pgrep -x bwrap >/dev/null && echo APP_STILL_RUNNING; "
+        # how `flatpak run` itself ended, if it did
+        'kill -0 $! 2>/dev/null || { wait $!; echo "APP_EXIT_CODE=$?"; }; '
+        # -r S,R,D: a sandbox that ended but was not cleaned up yet ("zombie")
+        # does not count
+        "pgrep -r S,R,D -x bwrap >/dev/null && echo APP_STILL_RUNNING; "
         # every process but this harness (and survey.py itself, PID 1);
         # names are cut to 15 characters by ps
         "ps -e -o pid=,comm= | grep -vE "
@@ -445,7 +450,8 @@ def stop_everything_else() -> None:
 
 def declared(app_id: str) -> dict[str, list[str]]:
     """Home paths the app may write to, read from its metadata (no install)."""
-    meta = flatpak("remote-info", "--user", "--show-metadata", "flathub", app_id).stdout
+    ref = f"{app_id}//stable"  # a few apps (Wine, QGIS) have several branches
+    meta = flatpak("remote-info", "--user", "--show-metadata", "flathub", ref).stdout
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     parser.read_string(meta[meta.index("[Application]") :])
     context: Any = parser["Context"] if parser.has_section("Context") else {}
@@ -474,7 +480,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
         "https://dl.flathub.org/repo/flathub.flatpakrepo",
     )
     result: dict[str, Any] = {"id": app_id, "declared": declared(app_id)}
-    flatpak("install", *quiet, "flathub", app_id)
+    flatpak("install", *quiet, "flathub", f"{app_id}//stable")
 
     before = snapshot()
     subprocess.run(
@@ -487,6 +493,8 @@ def cmd_inside(args: argparse.Namespace) -> None:
     stop_everything_else()
     # An app that crashed early still shows what it wrote before crashing.
     result["still_running_at_stop"] = "APP_STILL_RUNNING" in run.stdout
+    found = re.search(r"^APP_EXIT_CODE=(\d+)$", run.stdout, re.MULTILINE)
+    result["exit_code"] = int(found[1]) if found else None  # null: still running
     result["log_tail"] = (run.stdout + run.stderr).splitlines()[-15:]
 
     flatpak("uninstall", *quiet, app_id)
@@ -582,10 +590,21 @@ def cmd_report(args: argparse.Namespace) -> None:
             if p.startswith("~/") and p not in observed and not p.startswith(own)
         ]
         print(
-            f"| {app_id} | {'yes' if data['still_running_at_stop'] else 'exited'} "
+            f"| {app_id} | {ran_text(data)} "
             f"| {cell([leftover_text(i) for i in outside])} "
             f"| {human(var_app)} | {cell(declared)} | {cell(not_seen)} |"
         )
+
+
+def ran_text(data: dict[str, Any]) -> str:
+    """Whether the app was still running when it was asked to quit.
+
+    Before 2026-12-22 the test was fooled by background helpers and by
+    processes that had already ended: those results cannot tell.
+    """
+    if not data["still_running_at_stop"]:
+        return "exited"
+    return "yes" if "exit_code" in data else "not known"
 
 
 def leftover_text(item: dict[str, Any]) -> str:
