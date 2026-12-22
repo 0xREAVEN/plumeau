@@ -16,8 +16,9 @@ from plumeau.model import Caution, Confidence, Residue
 
 @pytest.fixture(autouse=True)
 def nothing_unchecked(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Never ask the real dpkg which files could not be checked."""
+    """Never ask the real dpkg or rpm which files could not be checked."""
     monkeypatch.setattr(deb, "unchecked", list)
+    monkeypatch.setattr(rpm, "unchecked", list)
 
 
 def residue(
@@ -450,3 +451,53 @@ def test_files_that_could_not_be_checked_are_mentioned_after_the_list(
     monkeypatch.setattr(deb, "unchecked", lambda: [Path("/etc/x")])
     assert cli.main(["scan", "--disable", "deb"]) == 0
     assert "could not be checked" not in capsys.readouterr().err
+
+
+def test_texts_of_a_plugin_quoting_an_odd_name_are_shown_escaped(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The description and the reason may quote a file name that holds a
+    # line break or a byte that is not valid UTF-8.
+    odd = os.fsdecode(b"/etc/a\xff\nb")
+    fake_backends(monkeypatch, [residue(odd, None)], [])
+
+    assert cli.main(["scan"]) == 0
+
+    out = capsys.readouterr().out
+    assert "    Description of /etc/a\\xff\\nb\n" in out
+    assert "    Reason for /etc/a\\xff\\nb\n" in out
+
+
+def test_unchecked_files_of_rpm_are_mentioned_unless_disabled(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake_backends(monkeypatch, [], [])
+    monkeypatch.setattr(rpm, "unchecked", lambda: [Path("/etc/sudoers.d/tool")])
+
+    assert cli.main(["scan"]) == 0
+    assert "  /etc/sudoers.d/tool\n" in capsys.readouterr().err
+
+    assert cli.main(["scan", "--disable", "rpm"]) == 0
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("answer", ["y", "Yes", "o", "oui"])
+def test_whole_words_are_accepted_too(
+    monkeypatch: pytest.MonkeyPatch, answer: str
+) -> None:
+    monkeypatch.setattr("builtins.input", lambda _prompt: answer)
+
+    assert cli.confirmed()
+
+
+def test_ctrl_c_during_the_removal_ends_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def interrupted(_selected: list[Residue]) -> None:
+        raise KeyboardInterrupt
+
+    two_leftovers(monkeypatch)
+    monkeypatch.setattr(cli, "clean", interrupted)
+
+    assert cli.main(["clean", "--yes"]) == 130
+    assert capsys.readouterr().err == "plumeau: cancelled\n"

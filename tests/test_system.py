@@ -200,7 +200,7 @@ def test_refuses_a_file_in_a_folder_others_can_change(tmp_path: Path) -> None:
     conf.write_text("x")
     shared.chmod(0o777)
 
-    with pytest.raises(OSError, match="another user can change"):
+    with pytest.raises(OSError, match="others can change it"):
         system.backup_and_remove([conf], tmp_path / "backups")
 
     assert conf.exists()
@@ -226,7 +226,7 @@ def test_refuses_a_path_through_a_link(tmp_path: Path) -> None:
     (real / "vlcrc").write_text("x")
     (tmp_path / "etc").symlink_to(real)
 
-    with pytest.raises(OSError, match="another user can change"):
+    with pytest.raises(OSError, match="others can change it"):
         system.backup_and_remove([tmp_path / "etc" / "vlcrc"], tmp_path / "backups")
 
     assert (real / "vlcrc").exists()
@@ -296,3 +296,80 @@ def test_failed_deletion_says_where_the_backup_is(
     with pytest.raises(OSError, match="backup of all of them: .*plumeau-"):
         system.backup_and_remove([first, second], tmp_path / "backups")
     assert not first.exists()
+
+
+def test_failed_backup_leaves_no_archive_and_deletes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Half an archive could pass for a backup.
+    def disk_full(*_args: object, **_kwargs: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(tarfile.TarFile, "add", disk_full)
+    conf = tmp_path / "vlcrc"
+    conf.write_text("x")
+
+    with pytest.raises(OSError, match="No space left"):
+        system.backup_and_remove([conf], tmp_path / "backups")
+
+    assert conf.exists()
+    assert list((tmp_path / "backups").iterdir()) == []
+
+
+def system_leftover(path: Path) -> Residue:
+    return Residue(
+        path=path,
+        size=1,
+        origin="tool",
+        description="",
+        reason="",
+        confidence=Confidence.CERTAIN,
+        caution=Caution.NORMAL,
+        backend="deb",
+        modified=date(2026, 3, 12),
+        needs_root=True,
+    )
+
+
+def test_a_file_that_is_refused_does_not_keep_the_others(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Seen on Debian 13: /etc/redis belongs to the account "redis", which
+    # can change it. Its files stay, the other packages' are removed.
+    good, bad = tmp_path / "nanorc", tmp_path / "redis" / "redis.conf"
+    bad.parent.mkdir()
+    good.write_text("x")
+    bad.write_text("x")
+    bad.parent.chmod(0o770)
+    monkeypatch.setattr("os.geteuid", lambda: 0)
+    monkeypatch.setattr(system, "BACKUPS", tmp_path / "backups")
+    found = [system_leftover(good), system_leftover(bad)]
+    monkeypatch.setattr(plugins, "scan", lambda _disabled: found)
+
+    assert system.main([str(bad), str(good)]) == 0
+
+    archive, refusal = capsys.readouterr().out.splitlines()
+    assert Path(archive).exists()
+    assert refusal.startswith(f"{bad}: its folder")
+    assert bad.exists()
+    assert not good.exists()
+
+    # Alone, it is an error, and no empty archive is made.
+    assert system.main([str(bad)]) == 1
+    assert f"{bad}: its folder" in capsys.readouterr().err
+    assert list((tmp_path / "backups").iterdir()) == [Path(archive)]
+
+
+def test_ctrl_c_before_the_deletion_is_said_without_a_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def interrupted(_disabled: set[str]) -> list[Residue]:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("os.geteuid", lambda: 0)
+    monkeypatch.setattr(plugins, "scan", interrupted)
+
+    assert system.main(["/etc/vlc/vlcrc"]) == 1
+    assert capsys.readouterr().err == "Cancelled: system files kept.\n"

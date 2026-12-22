@@ -58,3 +58,27 @@ def test_ctrl_c_keeps_the_exit_code_of_plumeau(tmp_path: Path) -> None:
     result = run(appdir)
 
     assert result.returncode == 0
+
+
+def test_python_never_runs_code_from_the_current_folder(tmp_path: Path) -> None:
+    # "python3 -c" would look for its modules in the current folder first:
+    # a file json.py there would run. -I (isolated) prevents it.
+    appdir = fake_appdir(tmp_path, 'echo "$1"')
+
+    for argument in ["clean", "scan", "--version", "--system", ""]:
+        result = subprocess.run(
+            [str(appdir / "AppRun"), argument],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert result.stdout == "-I\n", argument
+
+
+def test_folder_name_with_special_characters(tmp_path: Path) -> None:
+    # The mount folder starts like the name of the AppImage file.
+    appdir = fake_appdir(tmp_path / "R&D|a\\b", 'cat "$GDK_PIXBUF_MODULE_FILE"')
+    cache = appdir / "usr" / "lib" / "gdk-pixbuf" / "loaders.cache"
+    cache.write_text("@APPDIR@/svg.so")
+
+    assert run(appdir).stdout == f"{appdir}/svg.so"

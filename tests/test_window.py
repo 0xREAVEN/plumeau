@@ -1,5 +1,8 @@
 import os
+import subprocess
+import sys
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -307,3 +310,51 @@ def test_nothing_is_announced_without_the_accessibility_bus(
     win.show_results([])
 
     assert heard == []
+
+
+def test_texts_quoting_an_odd_name_are_shown_escaped(win: window.Window) -> None:
+    # GTK refuses text that is not valid UTF-8: the window would stay on
+    # "Scanning…".
+    odd = os.fsdecode(b"copy of a\xff")
+    item = residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)
+    item = replace(item, description=odd, reason=odd, origin=odd)
+
+    win.show_results([item])
+
+    shown = labels(win.stack.get_child_by_name("results"))
+    assert "copy of a\\xff" in shown
+    assert "/etc/a\ncopy of a\\xff" in shown
+
+
+def test_without_a_screen_the_window_says_so() -> None:
+    # In a program of its own: GTK looks for the screen only once.
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in ("DISPLAY", "WAYLAND_DISPLAY")
+    }
+    code = "import sys; from plumeau.gui import main; sys.exit(main())"
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
+    )
+
+    assert result.returncode == 1
+    assert "needs a graphical session" in result.stderr
+
+
+def test_removal_error_quoting_an_odd_name_is_shown(
+    win: window.Window, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(win, "scan", lambda: None)
+    item = residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)
+
+    win.removed([item], [os.fsdecode(b"cannot read a\xff")], None)
+
+    dialog = win.window.get_visible_dialog()
+    assert "cannot read a\\udcff" in dialog.get_body()

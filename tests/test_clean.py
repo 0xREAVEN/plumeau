@@ -1,12 +1,11 @@
 import os
-from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Any, Self
 
 import pytest
 
-from plumeau import clean, deb
+from plumeau import clean, plugins
 from plumeau.model import Caution, Confidence, Residue, to_json
 
 
@@ -29,6 +28,17 @@ def residue(path: Path, needs_root: bool = False) -> Residue:
 def trash_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     return tmp_path / "data" / "Trash"
+
+
+@pytest.fixture(autouse=True)
+def scan_again(monkeypatch: pytest.MonkeyPatch) -> list[Residue]:
+    """The leftovers that the new scan made by clean() finds.
+
+    A test that removes home files adds them here.
+    """
+    found: list[Residue] = []
+    monkeypatch.setattr(plugins, "scan", lambda _disabled: found)
+    return found
 
 
 # Safety rule 6: files of the home go to the trash, never deleted for good.
@@ -82,9 +92,12 @@ def test_trash_failure_leaves_the_item_and_no_info(
     assert list((trash_dir / "info").iterdir()) == []
 
 
-def test_clean_sends_home_files_to_the_trash(tmp_path: Path, trash_dir: Path) -> None:
+def test_clean_sends_home_files_to_the_trash(
+    tmp_path: Path, trash_dir: Path, scan_again: list[Residue]
+) -> None:
     item = tmp_path / "vlcrc"
     item.write_text("x")
+    scan_again.append(residue(item))
 
     assert clean.clean([residue(item)]) == ([], None)
 
@@ -102,10 +115,14 @@ def test_clean_reports_what_could_not_be_trashed(
 
 
 def test_item_on_another_disk_stays_and_says_why(
-    tmp_path: Path, trash_dir: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    trash_dir: Path,
+    scan_again: list[Residue],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     item = tmp_path / "vlcrc"
     item.write_text("x")
+    scan_again.append(residue(item))
 
     def cross_device(*_args: Any) -> None:
         raise OSError(18, "Invalid cross-device link")
@@ -349,8 +366,6 @@ def test_ctrl_c_while_root_removes_still_reports_the_backup(
 def test_check_as_root_asks_pkexec_to_read_only(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Root writes the texts in English (pkexec gives it no language):
-    # they are written again in the user's language.
     found = residue(Path("/etc/sudoers.d/vlc"), needs_root=True)
     commands = fake_pkexec(monkeypatch, 0, to_json([found]))
 
@@ -358,9 +373,7 @@ def test_check_as_root_asks_pkexec_to_read_only(
 
     assert commands[0][-1] == "--check"
     assert problem == ""
-    assert residues == [
-        replace(found, description=deb.description("vlc"), reason=deb.reason("vlc"))
-    ]
+    assert residues == [found]
 
 
 def test_check_as_root_without_the_password_goes_on_without(
@@ -372,3 +385,71 @@ def test_check_as_root_without_the_password_goes_on_without(
 
     assert residues == []
     assert problem == "Administrator password not given: those files were not checked."
+
+
+def test_app_installed_again_since_the_scan_keeps_its_data(
+    tmp_path: Path, trash_dir: Path, scan_again: list[Residue]
+) -> None:
+    # The window stayed open since its scan, and the user installed the
+    # app again meanwhile: its folder is in use, no longer a leftover.
+    old, back = tmp_path / "old", tmp_path / "back"
+    old.mkdir()
+    back.mkdir()
+    scan_again.append(residue(old))
+
+    errors, _backup = clean.clean([residue(old), residue(back)])
+
+    assert errors == [f"{back}: no longer a leftover, left in place"]
+    assert back.exists()
+    assert not old.exists()
+
+
+def test_only_the_plugins_that_found_the_items_scan_again(
+    tmp_path: Path, trash_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The user may have disabled another plugin because it fails.
+    asked: list[set[str]] = []
+
+    def scan(disabled: set[str]) -> list[Residue]:
+        asked.append(disabled)
+        return []
+
+    monkeypatch.setattr(plugins, "scan", scan)
+
+    clean.clean([residue(tmp_path / "x")])
+
+    assert asked == [{"flatpak", "rpm"}]
+
+
+def test_home_files_stay_when_the_new_scan_fails(
+    tmp_path: Path, trash_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(_disabled: set[str]) -> list[Residue]:
+        raise plugins.PluginError("flatpak: broken")
+
+    monkeypatch.setattr(plugins, "scan", fail)
+    item = tmp_path / "x"
+    item.write_text("x")
+
+    assert clean.clean([residue(item)]) == (["flatpak: broken"], None)
+    assert item.exists()
+
+
+def test_files_refused_by_root_are_reported_with_the_backup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_pkexec(monkeypatch, 0, "/var/backups/plumeau/a.tar.gz\n/etc/redis/x: no\n")
+
+    errors, backup = clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
+
+    assert errors == ["/etc/redis/x: no"]
+    assert backup == Path("/var/backups/plumeau/a.tar.gz")
+
+
+def test_nothing_is_said_about_the_trash_when_nothing_went_there(
+    tmp_path: Path,
+) -> None:
+    still_there = tmp_path / "vlcrc"
+    still_there.write_text("x")
+
+    assert clean.notes([residue(still_there)], None) == []

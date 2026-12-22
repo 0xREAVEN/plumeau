@@ -49,9 +49,12 @@ grep -q '/etc/passwd' /tmp/scan.json && fail "/etc/passwd reported"
 echo "the root helper backs up, then deletes"
 archive="$("$@" "$saved")"
 [ ! -e "$saved" ] || fail "$saved is still there"
-tar -tzf "$archive" | grep -qx "${saved#/}" || fail "$saved is not in $archive"
+# Written to a file first: see integration.sh.
+tar -tzf "$archive" >/tmp/list.txt
+grep -qx "${saved#/}" /tmp/list.txt || fail "$saved is not in $archive"
 
 echo "a new scan no longer reports it"
-"$PLUMEAU" scan --json | grep -q "$saved" && fail "$saved still reported"
+"$PLUMEAU" scan --json >/tmp/scan.json
+grep -q "$saved" /tmp/scan.json && fail "$saved still reported"
 
 echo "OK"

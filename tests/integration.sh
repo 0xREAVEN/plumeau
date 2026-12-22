@@ -144,4 +144,15 @@ grep -qF "To check them: sudo $(realpath -s "$PLUMEAU") scan" /tmp/err.txt ||
 grep -qF "\"path\": \"$closed\"" /tmp/check.json || fail "root --check misses $closed"
 [ -f "$closed" ] || fail "--check changed something"
 
+echo "a file in a folder that another account can change stays, the others go"
+# Like /etc/redis, which Debian gives to the account "redis": as root,
+# plumeau refuses to touch it, but still removes the rest.
+apt-get remove -y -qq nano >/dev/null
+[ -f /etc/nanorc ] || fail "no /etc/nanorc to remove"
+chown nobody /etc/plumeau-closed
+"$@" "$closed" /etc/nanorc >/tmp/out.txt || fail "the root helper stopped"
+[ -f "$closed" ] || fail "$closed was deleted"
+[ ! -e /etc/nanorc ] || fail "/etc/nanorc is still there"
+grep -qF "$closed: " /tmp/out.txt || fail "nothing is said about $closed"
+
 echo "OK"

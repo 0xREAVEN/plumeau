@@ -75,6 +75,11 @@ removed one of them, and refused `/etc/passwd`.
   Running plumeau after removing a package, before the next update, finds
   them.
 - On Fedora, the origin of a `.rpmsave` file stays unknown.
+- Some folders of `/etc` can only be opened by root (`/etc/sudoers.d`,
+  `/etc/audit`... nine on Fedora 43). On Bazzite, the older image names the
+  files in them, and plumeau says which ones it could not check. On Fedora,
+  nothing tells whether a `.rpmsave` file is there: only
+  `sudo plumeau scan` finds it.
 - Files added by the user and data in `/var/lib` are not reported.
 - On the virtual machine, without hardware acceleration, the scan took
   23 seconds; rpm lists every file of every package, twice on Bazzite.

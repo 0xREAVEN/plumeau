@@ -63,6 +63,17 @@ def shown_path(path: Path) -> str:
     home = str(Path.home())
     if text == home or text.startswith(home + "/"):
         text = "~" + text[len(home) :]
+    return shown(text)
+
+
+def shown(text: str) -> str:
+    """Return a text that may hold a file name, in a form safe to show.
+
+    See shown_path(). The description and the reason of a leftover come
+    from a plugin and may quote a path: a byte that is not valid UTF-8
+    would stop the display with an error, a line break would look like
+    another leftover.
+    """
     return "".join(_escape(char) for char in text)
 
 

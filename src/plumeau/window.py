@@ -8,6 +8,7 @@ keeps the code short and lets mypy check it without GTK's type stubs.
 """
 
 import functools
+import sys
 import threading
 from collections.abc import Sequence
 from itertools import groupby
@@ -22,10 +23,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from plumeau import _, deb, plugins
+from plumeau import _, deb, plugins, rpm
 from plumeau.clean import check_as_root, clean, notes
 from plumeau.model import Caution, Confidence, Residue
-from plumeau.selection import human_size, preselected, shown_path, summary
+from plumeau.selection import human_size, preselected, shown, shown_path, summary
 
 # Unique name of the application on the desktop. A part may not start with
 # a digit, hence the "_" before 0xREAVEN (the Flathub convention).
@@ -102,6 +103,16 @@ def confidence_text(confidence: Confidence) -> str:
     }[confidence]
 
 
+def valid_utf8(text: str) -> str:
+    """Return an error message in a form that GTK accepts.
+
+    It may quote a file name holding bytes that are not valid UTF-8. GTK
+    only takes valid UTF-8: write those bytes as "\\udcff", or the window
+    would stay on "Scanning…" without a word.
+    """
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def spoken(residue: Residue) -> str:
     """Return what a screen reader says about a line, after its title.
 
@@ -110,7 +121,7 @@ def spoken(residue: Residue) -> str:
     vlc" would sound the same. Safety rule 2 applies to them too, so this
     text holds everything the line shows: path, reason, size, tags.
     """
-    parts = [shown_path(residue.path), residue.reason, human_size(residue.size)]
+    parts = [shown_path(residue.path), shown(residue.reason), human_size(residue.size)]
     parts.append(confidence_text(residue.confidence))
     if residue.caution == Caution.HIGH:
         parts.append(_("May hold data you care about"))
@@ -260,7 +271,7 @@ class Window:
         try:
             residues = plugins.scan(set())
             # What could not be checked without administrator rights.
-            hint = deb.unchecked_hint(deb.unchecked())
+            hint = deb.unchecked_hint(deb.unchecked() + rpm.unchecked())
         except Exception as error:  # noqa: BLE001
             GLib.idle_add(self.scan_ended, number, self.show_error, error)
             return
@@ -287,10 +298,7 @@ class Window:
         self.scan_action.set_enabled(True)
 
     def show_error(self, error: Exception) -> bool:
-        # An error may quote a file name holding bytes that are not valid
-        # UTF-8. GTK only takes valid UTF-8: write those bytes as "\udcff",
-        # or the window would stay on "Scanning…" without a word.
-        text = str(error).encode("utf-8", "backslashreplace").decode("utf-8")
+        text = valid_utf8(str(error))
         self.error_page.set_description(GLib.markup_escape_text(text))
         self.show_page("error", f"{_('Scan failed')}. {text}")
         self.scan_finished()
@@ -323,7 +331,7 @@ class Window:
             items = list(group)
             # The title of a group is read as markup: escape "&" and "<".
             box = Adw.PreferencesGroup(
-                title=GLib.markup_escape_text(origin or _("Unknown origin")),
+                title=GLib.markup_escape_text(shown(origin or _("Unknown origin"))),
                 header_suffix=self.size_label(items),
             )
             for residue in items:
@@ -422,7 +430,9 @@ class Window:
         found, problem = result
         if problem:
             # e.g. the password was not given: keep the results as they were.
-            self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(problem)))
+            self.toasts.add_toast(
+                Adw.Toast(title=GLib.markup_escape_text(valid_utf8(problem)))
+            )
             return self.show_results(self.residues, self.hint)
         known = {r.path for r in self.residues}
         return self.show_results(
@@ -440,8 +450,8 @@ class Window:
         """Return the line of one leftover, with its check box."""
         # Safety rule 2: path, size, origin (the group) and reason, all shown.
         row = Adw.ActionRow(
-            title=residue.description,
-            subtitle=f"{shown_path(residue.path)}\n{residue.reason}",
+            title=shown(residue.description),
+            subtitle=f"{shown_path(residue.path)}\n{shown(residue.reason)}",
             use_markup=False,  # paths are shown as they are, never as markup
             subtitle_lines=0,  # 0: show every line
         )
@@ -559,7 +569,9 @@ class Window:
         lines = errors + notes(selected, backup)
         if lines:
             heading = _("Some leftovers were not removed") if errors else _("Done.")
-            dialog = Adw.AlertDialog(heading=heading, body="\n\n".join(lines))
+            dialog = Adw.AlertDialog(
+                heading=heading, body=valid_utf8("\n\n".join(lines))
+            )
             dialog.add_response("close", _("Close"))
             dialog.present(self.window)
         else:
@@ -574,6 +586,15 @@ class Window:
 
 def run(argv: list[str]) -> int:
     """Start the application and return its exit code when it ends."""
+    # Without a screen (e.g. over SSH), GTK would print pages of warnings.
+    if Gdk.Display.get_default() is None:
+        print(
+            _(
+                "plumeau-gtk needs a graphical session. In a terminal, use: plumeau scan"
+            ),
+            file=sys.stderr,
+        )
+        return 1
     app = Adw.Application(application_id=APP_ID)
 
     def activate(app: Any) -> None:

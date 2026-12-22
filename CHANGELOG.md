@@ -83,6 +83,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Rpm: a file name that is not valid UTF-8, or that holds a rare line
+  separator, in any installed package no longer stops the scan. A
+  `.rpmsave` copy next to a leftover of the same removed package is no
+  longer missed. On Bazzite, files in folders that only root can open are
+  mentioned, as for deb.
+- One system file that plumeau refuses to touch no longer keeps all the
+  others from being removed. Seen with redis on Debian: its folder
+  `/etc/redis` can be changed by the account `redis`. That file stays, with
+  the reason.
+- An app installed again between the scan and the removal (e.g. in a window
+  left open) keeps its data: home items are checked again just before they
+  go to the trash, as system files already were.
+- A backup that fails halfway (disk full, Ctrl+C) no longer leaves a broken
+  archive in `/var/backups/plumeau`. A complete one is written to the disk
+  before anything is deleted, so a power cut cannot lose both.
+- The AppImage no longer runs Python files of the current folder: started
+  from a folder holding a `json.py`, it ran that file. Its icons show even
+  if its file name holds `&`.
+- `plumeau-gtk` without a graphical session says so in one line and exits
+  with code 1, instead of printing pages of errors and exiting with 0.
+- Texts of a plugin that quote an odd file name are shown escaped, instead
+  of stopping the list or the window.
+- After a failed removal, plumeau no longer says that items are in the
+  trash, nor how to install again a package whose files are still there.
+- `plumeau clean` accepts `yes` and `oui`, not only `y` and `o`. Ctrl+C
+  during the removal no longer shows a Python error.
 - Configuration files of removed packages that cannot be checked without
   administrator rights (in folders such as `/etc/sudoers.d`) are no longer
   skipped in silence: the scan lists them, with the command that checks

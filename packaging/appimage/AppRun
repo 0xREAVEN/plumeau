@@ -35,14 +35,21 @@ trap 'rm -f "$CACHE"' EXIT
 # code: "exit 130" here would replace it once plumeau has ended.
 trap ':' INT
 trap 'exit 143' TERM
-sed "s|@APPDIR@|$HERE|g" "$HERE/usr/lib/gdk-pixbuf/loaders.cache" >"$CACHE"
+# In the replacement text of sed, "&", "|" and "\" have a special meaning,
+# and the name of the folder may hold them (it starts like the name of the
+# AppImage file): put a "\" before each.
+ESCAPED="$(printf '%s' "$HERE" | sed 's/[&|\]/\\&/g')"
+sed "s|@APPDIR@|$ESCAPED|g" "$HERE/usr/lib/gdk-pixbuf/loaders.cache" >"$CACHE"
 export GDK_PIXBUF_MODULE_FILE="$CACHE"
 
+# -I (isolated): Python must not look for its modules in the current folder
+# (a file json.py there would run instead of Python's own), nor follow the
+# PYTHON* variables of the system's Python.
 PYTHON="$HERE/usr/bin/python3"
 case "$1" in
     --system) shift; set -- -I -m plumeau.system "$@" ;;
-    scan | clean | -h | --help | --version) set -- -c 'import sys; from plumeau.cli import main; sys.exit(main())' "$@" ;;
-    *) set -- -c 'import sys; from plumeau.gui import main; sys.exit(main())' "$@" ;;
+    scan | clean | -h | --help | --version) set -- -I -c 'import sys; from plumeau.cli import main; sys.exit(main())' "$@" ;;
+    *) set -- -I -c 'import sys; from plumeau.gui import main; sys.exit(main())' "$@" ;;
 esac
 status=0
 "$PYTHON" "$@" || status=$?

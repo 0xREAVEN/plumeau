@@ -21,8 +21,9 @@ import tarfile
 from datetime import datetime
 from pathlib import Path
 
-from plumeau import plugins
+from plumeau import _, plugins
 from plumeau.model import to_json
+from plumeau.selection import shown_path
 
 # Where Debian keeps its own backups (dpkg, passwd...). Plumeau never
 # deletes its archives: the user decides when they are no longer needed.
@@ -52,7 +53,11 @@ def check_safe(path: Path) -> None:
             or info.st_uid not in (0, os.geteuid())
             or (shared and not info.st_mode & stat.S_ISVTX)
         ):
-            raise OSError(f"{folder} is a link, or another user can change it")
+            raise OSError(
+                _("its folder {folder} is a link, or others can change it").format(
+                    folder=shown_path(folder)
+                )
+            )
 
 
 def backup_and_remove(paths: list[Path], backups: Path) -> Path:
@@ -73,9 +78,20 @@ def backup_and_remove(paths: list[Path], backups: Path) -> Path:
     # O_EXCL refuses to overwrite an archive that already exists; 0o600:
     # only root may read it, whatever the rights of the folder.
     descriptor = os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with open(descriptor, "wb") as file, tarfile.open(fileobj=file, mode="w:gz") as tar:
-        for path in paths:
-            tar.add(path)
+    try:
+        with open(descriptor, "wb") as file:
+            with tarfile.open(fileobj=file, mode="w:gz") as tar:
+                for path in paths:
+                    tar.add(path)
+            # Have the backup really written to the disk before deleting:
+            # a power cut just after could otherwise lose both.
+            file.flush()
+            os.fsync(file.fileno())
+    except BaseException:
+        # e.g. the disk is full, or Ctrl+C: do not leave half an archive,
+        # which could pass for a backup.
+        archive.unlink()
+        raise
     # Ctrl+C in the terminal that started "plumeau clean" reaches us too.
     # Stopping halfway through the deletions would leave some files
     # deleted and the path of their backup never printed: now that the
@@ -114,7 +130,24 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             print(f"not a system leftover: {unknown[0]}", file=sys.stderr)
             return 1
-        print(backup_and_remove(paths, BACKUPS))
+        # A file we must not touch does not keep the others from being
+        # removed. e.g. Debian gives /etc/redis to the account redis.
+        safe, refused = [], []
+        for path in paths:
+            try:
+                check_safe(path)
+                safe.append(path)
+            except OSError as error:
+                refused.append(f"{shown_path(path)}: {error}")
+        if refused and not safe:
+            print("\n".join(refused), file=sys.stderr)
+            return 1
+        # First line: the backup. Then one line per file left in place.
+        print(backup_and_remove(safe, BACKUPS), *refused, sep="\n")
+    except KeyboardInterrupt:
+        # Ctrl+C before the first deletion (after it, it is ignored).
+        print(_("Cancelled: system files kept."), file=sys.stderr)
+        return 1
     except (plugins.PluginError, OSError) as error:
         print(error, file=sys.stderr)
         return 1

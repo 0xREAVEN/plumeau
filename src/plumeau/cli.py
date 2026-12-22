@@ -7,10 +7,10 @@ import sys
 from itertools import groupby
 from pathlib import Path
 
-from plumeau import _, __version__, deb, plugins, selection
+from plumeau import _, __version__, deb, plugins, rpm, selection
 from plumeau.clean import clean, notes
 from plumeau.model import Residue, to_json
-from plumeau.selection import human_size, shown_path
+from plumeau.selection import human_size, shown, shown_path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -55,7 +55,12 @@ def main(argv: list[str] | None = None) -> int:
         # Files we may not look at without administrator rights: the list
         # is not complete, say so (after the result, on stderr, so that
         # the JSON on stdout stays as it is).
-        hint = [] if "deb" in args.disable else deb.unchecked_hint(deb.unchecked())
+        unchecked = []
+        if "deb" not in args.disable:
+            unchecked += deb.unchecked()
+        if "rpm" not in args.disable:
+            unchecked += rpm.unchecked()
+        hint = deb.unchecked_hint(unchecked)
     except (plugins.PluginError, subprocess.CalledProcessError, ValueError) as error:
         # Stop rather than show a partial result.
         print(_("plumeau: scan failed: {error}").format(error=error), file=sys.stderr)
@@ -75,7 +80,12 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         for line in hint:
             print(line, file=sys.stderr)
-        return clean_command(residues, args.paths, args.dry_run, args.yes)
+        code = clean_command(residues, args.paths, args.dry_run, args.yes)
+        sys.stdout.flush()
+        return code
+    except KeyboardInterrupt:
+        print(_("plumeau: cancelled"), file=sys.stderr)
+        return 130
     except BrokenPipeError:
         # The reader of our output went away, e.g. "plumeau scan | head":
         # not our error. Send what is left to /dev/null, so that Python
@@ -118,7 +128,9 @@ def clean_command(
             else _("to the trash")
         )
         print(f"  {shown_path(r.path)}  ({human_size(r.size)}) -> {where}")
-    print(selection.summary(selected, len(residues)))
+    # flush: when the output goes to a file or another program, Python keeps
+    # it for later, but the summary must come before the password prompt.
+    print(selection.summary(selected, len(residues)), flush=True)
     if dry_run:
         return 0
     if not yes and not confirmed():
@@ -162,7 +174,7 @@ def confirmed() -> bool:
     except (EOFError, KeyboardInterrupt):  # no keyboard, or Ctrl+C
         print()
         return False
-    return answer.strip().lower() in ("y", "o")
+    return answer.strip().lower() in ("y", "yes", "o", "oui")
 
 
 def table(residues: list[Residue]) -> str:
@@ -175,7 +187,7 @@ def table(residues: list[Residue]) -> str:
     lines = []
     for origin, group in groupby(residues, key=lambda r: r.origin):
         # Safety rule 4: say when the origin is unknown, never guess.
-        lines.append(origin or _("Unknown origin"))
+        lines.append(shown(origin or _("Unknown origin")))
         for r in group:
             # Safety rule 2: path, size, origin and reason for each item.
             # Say which plugin found it, and warn when it is not one of ours.
@@ -186,8 +198,8 @@ def table(residues: list[Residue]) -> str:
             )
             details = f"{human_size(r.size)}, {r.confidence}, {r.modified}, {found_by}"
             lines.append(f"  {shown_path(r.path)}  ({details})")
-            lines.append(f"    {r.description}")
-            lines.append(f"    {r.reason}")
+            lines.append(f"    {shown(r.description)}")
+            lines.append(f"    {shown(r.reason)}")
         lines.append("")
     total = human_size(sum(r.size for r in residues))
     lines.append(

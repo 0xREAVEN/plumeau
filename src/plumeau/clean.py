@@ -21,13 +21,12 @@ import errno
 import os
 import subprocess
 import sys
-from dataclasses import replace
 from datetime import datetime
 from itertools import count
 from pathlib import Path
 from urllib.parse import quote
 
-from plumeau import _, deb
+from plumeau import _, deb, plugins
 from plumeau.model import Residue, from_json
 from plumeau.selection import shown_path
 
@@ -87,8 +86,10 @@ def notes(selected: list[Residue], backup: Path | None) -> list[str]:
 
     backup is the archive of the system files, or None if there was none.
     """
+    # What could not be removed is still there: say nothing about it here.
+    removed = [r for r in selected if not os.path.lexists(r.path)]
     lines = []
-    if any(not r.needs_root for r in selected):
+    if any(not r.needs_root for r in removed):
         # A file in the trash still takes its space on the disk: say so,
         # rather than let the user believe the space is already free.
         lines.append(
@@ -101,10 +102,23 @@ def notes(selected: list[Residue], backup: Path | None) -> list[str]:
             # extracting from "/" puts each file back where it was.
             _("To put them back: sudo tar -xzf {path} -C /").format(path=backup),
         ]
-        hint = deb.reinstall_hint([r for r in selected if r.needs_root])
+        hint = deb.reinstall_hint([r for r in removed if r.needs_root])
         if hint:
             lines.append(hint)
     return lines
+
+
+def still_leftovers(home: list[Residue]) -> set[Path]:
+    """Scan again, and return the paths of home that are still leftovers.
+
+    The window may have stayed open for hours since its scan: an app
+    installed again meanwhile uses its data. (For system files, the root
+    helper does the same.) Only the plugins that found them run.
+    """
+    if not home:
+        return set()
+    found = plugins.scan(plugins.others({r.backend for r in home}))
+    return {r.path for r in found} & {r.path for r in home}
 
 
 def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
@@ -114,8 +128,17 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     of the system files, if there were any.
     """
     errors = []
-    for residue in selected:
-        if not residue.needs_root:
+    home = [r for r in selected if not r.needs_root]
+    try:
+        leftovers = still_leftovers(home)
+    except plugins.PluginError as error:
+        errors.append(str(error))
+        home = []
+    for residue in home:
+        if residue.path not in leftovers:
+            reason = _("no longer a leftover, left in place")
+            errors.append(f"{shown_path(residue.path)}: {reason}")
+        else:
             try:
                 trash(residue.path)
             except OSError as error:
@@ -135,8 +158,10 @@ def clean(selected: list[Residue]) -> tuple[list[str], Path | None]:
     if output is None:
         errors.append(problem)
         return errors, None
-    # plumeau.system prints the path of the backup, and only that.
-    return errors, Path(output.strip())
+    # plumeau.system prints the path of the backup, then one line for each
+    # file it refused to remove.
+    archive, *refusals = output.splitlines()
+    return errors + refusals, Path(archive)
 
 
 def check_as_root() -> tuple[list[Residue], str]:
@@ -150,14 +175,8 @@ def check_as_root() -> tuple[list[Residue], str]:
     output, error = as_root(["--check"], refused)
     if output is None:
         return [], error
-    # pkexec runs root without the user's language, so the texts of deb
-    # come in English: write them again in the user's language.
-    return [
-        replace(r, description=deb.description(r.origin), reason=deb.reason(r.origin))
-        if r.backend == "deb" and r.origin
-        else r
-        for r in from_json(output)
-    ], ""
+    # The texts are in the user's language: pkexec passes LANG and the like.
+    return from_json(output), ""
 
 
 def as_root(args: list[str], refused: str) -> tuple[str | None, str]:
