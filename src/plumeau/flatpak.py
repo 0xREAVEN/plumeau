@@ -106,10 +106,17 @@ def _measure(folder: Path) -> tuple[int, date]:
     size = 0
     latest = folder.lstat().st_mtime
     # walk() does not follow symbolic links, so we never count files that
-    # live outside the folder.
-    for directory, _subfolders, files in folder.walk():
+    # live outside the folder. By default it skips a subfolder it cannot
+    # read, without a word: the size shown before removing would then be
+    # too small (safety rule 5). Stop with the error instead.
+    for directory, _subfolders, files in folder.walk(on_error=_stop):
         for name in files:
             info = (directory / name).lstat()
             size += info.st_size
             latest = max(latest, info.st_mtime)
     return size, date.fromtimestamp(latest)
+
+
+def _stop(error: OSError) -> None:
+    """Make walk() stop on an error, instead of skipping a folder."""
+    raise error

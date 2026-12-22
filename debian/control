@@ -24,9 +24,10 @@ Recommends:
  python3-gi,
 Description: find and explain files left behind by uninstalled software
  plumeau scans the system for leftovers of software that is already
- uninstalled: configuration files of removed Debian packages and data of
- uninstalled Flatpak apps. It tells what each one was for and how sure it
- is, and removes only what the user selects.
+ uninstalled: configuration files of removed Debian packages, data of
+ uninstalled Flatpak apps and, on systems that use rpm, configuration files
+ it kept. It tells what each one was for and how sure it is, and removes
+ only what the user selects.
  .
  Files of the home folder go to the trash. System files are saved in an
  archive in /var/backups/plumeau before they are deleted.

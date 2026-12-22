@@ -5,18 +5,25 @@ pkexec asks for the administrator password, then runs it as root. As root,
 it trusts nothing it is given: it scans again and removes only paths that
 the scan still reports as system leftovers.
 
+With "--check" instead of paths, it only lists the system leftovers it
+finds as root, as JSON, and changes nothing: the window uses it to check
+files in folders that only root may open.
+
 Only plumeau's own plugins run here. Third-party plugins are skipped: their
 code never gets administrator rights, and cannot add a path to delete.
 """
 
 import os
+import signal
 import stat
 import sys
 import tarfile
 from datetime import datetime
 from pathlib import Path
 
-from plumeau import plugins
+from plumeau import _, plugins
+from plumeau.model import to_json
+from plumeau.selection import shown_path
 
 # Where Debian keeps its own backups (dpkg, passwd...). Plumeau never
 # deletes its archives: the user decides when they are no longer needed.
@@ -36,7 +43,7 @@ def check_safe(path: Path) -> None:
     forbids renaming what belongs to someone else.
     """
     # lstat looks at the link itself, never at what it points to.
-    if not stat.S_ISREG(path.lstat().st_mode) and not path.is_symlink():
+    if not stat.S_ISREG(path.lstat().st_mode):
         raise OSError(f"not a file: {path}")
     for folder in path.parents:
         info = folder.lstat()
@@ -46,7 +53,11 @@ def check_safe(path: Path) -> None:
             or info.st_uid not in (0, os.geteuid())
             or (shared and not info.st_mode & stat.S_ISVTX)
         ):
-            raise OSError(f"{folder} is a link, or another user can change it")
+            raise OSError(
+                _("its folder {folder} is a link, or others can change it").format(
+                    folder=shown_path(folder)
+                )
+            )
 
 
 def backup_and_remove(paths: list[Path], backups: Path) -> Path:
@@ -54,6 +65,8 @@ def backup_and_remove(paths: list[Path], backups: Path) -> Path:
 
     Return the archive. If a check or the backup fails, nothing is deleted.
     """
+    # A path given twice would be deleted once, then fail the second time.
+    paths = list(dict.fromkeys(paths))
     for path in paths:
         check_safe(path)
     # 0o700: only root may open the folder, as /etc may hold secrets.
@@ -65,28 +78,76 @@ def backup_and_remove(paths: list[Path], backups: Path) -> Path:
     # O_EXCL refuses to overwrite an archive that already exists; 0o600:
     # only root may read it, whatever the rights of the folder.
     descriptor = os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with open(descriptor, "wb") as file, tarfile.open(fileobj=file, mode="w:gz") as tar:
+    try:
+        with open(descriptor, "wb") as file:
+            with tarfile.open(fileobj=file, mode="w:gz") as tar:
+                for path in paths:
+                    tar.add(path)
+            # Have the backup really written to the disk before deleting:
+            # a power cut just after could otherwise lose both.
+            file.flush()
+            os.fsync(file.fileno())
+    except BaseException:
+        # e.g. the disk is full, or Ctrl+C: do not leave half an archive,
+        # which could pass for a backup.
+        archive.unlink()
+        raise
+    # Ctrl+C in the terminal that started "plumeau clean" reaches us too.
+    # Stopping halfway through the deletions would leave some files
+    # deleted and the path of their backup never printed: now that the
+    # backup is made, finish the job (it takes a moment).
+    previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        # unlink() deletes a file or a link, never a folder and its content.
         for path in paths:
-            tar.add(path)
-    # unlink() deletes a file or a link, never a folder and its content.
-    for path in paths:
-        path.unlink()
+            try:
+                path.unlink()
+            except OSError as error:
+                # Some files may be deleted already: say where they are saved.
+                raise OSError(f"{error} (backup of all of them: {archive})") from error
+    finally:
+        signal.signal(signal.SIGINT, previous)
     return archive
 
 
 def main(argv: list[str] | None = None) -> int:
-    paths = [Path(p) for p in (sys.argv[1:] if argv is None else argv)]
+    args = sys.argv[1:] if argv is None else argv
     if os.geteuid() != 0:
         print("plumeau.system must run as root", file=sys.stderr)
         return 1
     try:
         residues = plugins.scan(plugins.third_party())
+        if args == ["--check"]:
+            # Read only: list the system leftovers, including those in
+            # folders that only root can open (e.g. /etc/sudoers.d). The
+            # window asks for this when the user's own scan could not
+            # check some files. Nothing is changed.
+            print(to_json([r for r in residues if r.needs_root]))
+            return 0
+        paths = [Path(p) for p in args]
         found = {r.path for r in residues if r.needs_root}
         unknown = [str(p) for p in paths if p not in found]
         if unknown:
             print(f"not a system leftover: {unknown[0]}", file=sys.stderr)
             return 1
-        print(backup_and_remove(paths, BACKUPS))
+        # A file we must not touch does not keep the others from being
+        # removed. e.g. Debian gives /etc/redis to the account redis.
+        safe, refused = [], []
+        for path in paths:
+            try:
+                check_safe(path)
+                safe.append(path)
+            except OSError as error:
+                refused.append(f"{shown_path(path)}: {error}")
+        if refused and not safe:
+            print("\n".join(refused), file=sys.stderr)
+            return 1
+        # First line: the backup. Then one line per file left in place.
+        print(backup_and_remove(safe, BACKUPS), *refused, sep="\n")
+    except KeyboardInterrupt:
+        # Ctrl+C before the first deletion (after it, it is ignored).
+        print(_("Cancelled: system files kept."), file=sys.stderr)
+        return 1
     except (plugins.PluginError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
