@@ -2,13 +2,13 @@
 """Survey what snap apps leave in the home folder after `snap remove`.
 
 Same measure as survey_native.py, for snaps. Snaps need systemd and the snapd
-service, so all the apps share one long-lived container instead of one each;
+service, so the apps share a few long-lived containers instead of one each;
 every app gets a new user, whose home is compared before and after.
 
-    survey_snap.py start               build the image, start the container
+    survey_snap.py start               build the image, start the containers
     survey_snap.py run NAME [NAME...]  install, launch, remove, compare
     survey_snap.py report              Markdown table from the results
-    survey_snap.py cleanup             remove the container and the image
+    survey_snap.py cleanup             remove the containers and the image
 
 The container is privileged: snapd mounts each snap as a disk. Use a machine
 you can throw away. Docker gives no AppArmor to the snaps inside, so the
@@ -17,13 +17,17 @@ to a hidden folder of the home that AppArmor would refuse on Ubuntu.
 """
 
 import argparse
+import fcntl
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from survey import LABEL, OUT, cell, human, in_parallel, new_roots, ran_text, snapshot
@@ -35,11 +39,18 @@ CONTAINER = "plumeau-survey-snap"
 RESULTS = OUT / "results-snap"
 TIMEOUT = 1200
 
+# The second list: what an Ubuntu desktop has, and "classic" snaps count on.
 DOCKERFILE = f"""\
 FROM {BASE}
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \\
        snapd systemd systemd-sysv dbus dbus-user-session dbus-x11 \\
        squashfs-tools fuse3 xvfb xauth python3 procps udev kmod
+RUN DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+       libnss3 libgtk-3-0t64 libxkbcommon-x11-0 libegl1 libopengl0 libgl1 \\
+       libgl1-mesa-dri libglu1-mesa libxfixes3 libxi6 libxss1 libxtst6 libsm6 \\
+       libasound2t64 libpulse0 libcups2t64 libgbm1 libwebkit2gtk-4.1-0 \\
+       libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-keysyms1 \\
+       libxcb-shape0 libxcb-image0 libxcb-xkb1 libxcb-render-util0 default-jre
 RUN systemctl mask systemd-logind.service getty.target \\
        systemd-udev-trigger.service systemd-modules-load.service
 CMD ["/sbin/init"]
@@ -57,17 +68,17 @@ def cmd_start(args: argparse.Namespace) -> None:
             env={**os.environ, "DOCKER_BUILDKIT": "0"},
         )
     here = os.path.dirname(os.path.abspath(__file__))
-    options = ["--privileged", "--tmpfs", "/run", "--tmpfs", "/tmp"]
+    options = ["-d", "--privileged", "--tmpfs", "/run", "--tmpfs", "/tmp"]
     options += ["--label", LABEL, "-v", f"{here}:/survey:ro"]
-    subprocess.run(
-        ["docker", "run", "-d", "--name", CONTAINER, *options, IMAGE], check=True
-    )
     # snapd must not update a snap in the middle of a measure
     setup = (
         "until systemctl is-active -q snapd.socket; do sleep 1; done; "
         "snap wait system seed.loaded; snap set system refresh.hold=forever"
     )
-    subprocess.run(["docker", "exec", CONTAINER, "sh", "-c", setup], check=True)
+    for number in range(1, args.containers + 1):
+        name = f"{CONTAINER}-{number}"
+        subprocess.run(["docker", "run", "--name", name, *options, IMAGE], check=True)
+        subprocess.run(["docker", "exec", name, "sh", "-c", setup], check=True)
 
 
 def cmd_run(args: argparse.Namespace) -> None:
@@ -76,11 +87,21 @@ def cmd_run(args: argparse.Namespace) -> None:
     if args.skip_done:
         names = [n for n in names if not (RESULTS / f"{n}.json").exists()]
 
+    found = subprocess.run(
+        ["docker", "ps", "--format", "{{.Names}}", "--filter", f"name={CONTAINER}-"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    if not found:
+        sys.exit("no container: run `survey_snap.py start` first")
+
     def work(name: str, slot: int) -> str:
+        container = found[slot % len(found)]
         script = ["python3", "/survey/survey_snap.py", "inside", name]
         result = subprocess.run(
             # `timeout` runs inside: stopping docker exec would not stop the app
-            ["docker", "exec", CONTAINER, "timeout", str(TIMEOUT), *script]
+            ["docker", "exec", container, "timeout", str(TIMEOUT), *script]
             + ["--seconds", str(args.seconds)],
             check=False,
             capture_output=True,
@@ -112,21 +133,45 @@ def snap(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+@contextmanager
+def alone() -> Iterator[None]:
+    """Let one app at a time change the installed snaps.
+
+    Installs and removals that share a library (nearly all of them do) make
+    snapd wait and retry, for minutes when there are several.
+    """
+    with open("/run/survey.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def install(name: str) -> bool:
-    """Install a snap; True if it asked for --classic (no confinement)."""
-    options: list[str] = []
-    for _ in range(5):
-        result = snap("install", *options, name)
-        if result.returncode == 0:
-            return bool(options)
-        if "--classic" in result.stderr:
-            options = ["--classic"]
-        elif (
-            # the machine was too busy, or another snap needs the same library
-            "sanity timeout" not in result.stderr and "in progress" not in result.stderr
-        ):
-            break
-        time.sleep(5)
+    """Install a snap; True if it asked for --classic (no confinement).
+
+    It is downloaded first, with its signatures (the .assert file), so that
+    the other apps wait only for the install itself. The result is the same as
+    a plain `snap install`.
+    """
+    with tempfile.TemporaryDirectory(dir="/var/tmp") as folder:
+        got = snap("download", "--basename=app", f"--target-directory={folder}", name)
+        if got.returncode != 0:
+            sys.exit(f"snap download failed:\n{got.stderr}")
+        options: list[str] = []
+        with alone():
+            snap("ack", f"{folder}/app.assert")
+            for _ in range(5):
+                result = snap("install", *options, f"{folder}/app.snap")
+                if result.returncode == 0:
+                    return bool(options)
+                if "--classic" in result.stderr:
+                    options = ["--classic"]
+                elif (
+                    # the machine was too busy, or snapd is still working
+                    "sanity timeout" not in result.stderr
+                    and "in progress" not in result.stderr
+                ):
+                    break
+                time.sleep(5)
     sys.exit(f"snap install failed:\n{result.stderr}")
 
 
@@ -171,13 +216,15 @@ def cmd_inside(args: argparse.Namespace) -> None:
         before = snapshot(str(home))
         run, exit_code = launch(command, args.seconds, user, ("env", bus))
         own_data = folder_size(home / "snap" / name)
-        removed = snap("remove", name)
+        with alone():
+            removed = snap("remove", name)
         if removed.returncode != 0:
             sys.exit(f"snap remove failed:\n{removed.stderr}")
         after = snapshot(str(home))
     finally:
         # after a failure: leave nothing for the next app
-        snap("remove", "--purge", name)
+        with alone():
+            snap("remove", "--purge", name)
         subprocess.run(["systemctl", "stop", f"user@{uid}.service"], check=False)
         subprocess.run(["pkill", "-KILL", "-u", user], check=False)
         subprocess.run(["userdel", "-r", user], check=False, capture_output=True)
@@ -235,14 +282,18 @@ def cmd_report(args: argparse.Namespace) -> None:
 
 
 def cmd_cleanup(args: argparse.Namespace) -> None:
-    subprocess.run(["docker", "rm", "-f", CONTAINER], check=False)
+    for number in range(1, 100):
+        name = f"{CONTAINER}-{number}"
+        if subprocess.run(["docker", "rm", "-f", "-v", name], check=False).returncode:
+            break
     subprocess.run(["docker", "image", "rm", IMAGE, BASE], check=False)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("start")
+    start = sub.add_parser("start")
+    start.add_argument("--containers", type=int, default=1, help="separate snapd's")
     run = sub.add_parser("run")
     run.add_argument("names", nargs="+")
     run.add_argument("--seconds", type=int, default=90)

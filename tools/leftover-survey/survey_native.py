@@ -590,6 +590,30 @@ SHARED = {
     "~/.password-store",
     "~/.sh_history",
     "~/.viminfo",
+    # Eighth survey batch (Fedora, Arch, snaps): libraries...
+    "~/.cache/champlain",
+    "~/.cache/glycin",
+    "~/.cache/libdnf5",
+    "~/.cache/org.kde.ki18n",
+    "~/.config/Trolltech.conf",  # Qt 4 settings, in 51 Fedora apps
+    "~/.qt",  # the same for Qt 3
+    "~/.config/autostart",  # what starts with the session
+    "~/.config/systemd",  # the same, for services
+    # ... settings of a whole desktop, old ones included...
+    "~/.cache/compizconfig",
+    "~/.config/cosmic",
+    "~/.config/gconf",
+    "~/.config/lumina-desktop",
+    "~/.gnome2",
+    "~/.gnome2_private",
+    "~/.kde",
+    "~/.local/state/cosmic",
+    "~/.mcop",
+    "~/.mcoprc",
+    # ... and the user's own
+    "~/.local/share/containers",  # Podman's containers and images
+    "~/.subversion",  # settings and saved passwords of svn
+    "~/snap",  # the data of every snap
 }
 
 

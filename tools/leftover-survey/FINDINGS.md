@@ -1,6 +1,6 @@
 # What apps leave in the home folder after uninstall
 
-Survey of 2026-12-03 to 2026-12-22, **about 5,400 apps** in all: 23 popular apps,
+Survey of 2026-12-03 to 2026-12-22, **about 7,200 apps** in all: 23 popular apps,
 then 15 heavier ones (see [Second batch](#second-batch-heavier-apps-2026-12-06)),
 33 more (see [Third batch](#third-batch-33-more-popular-apps-2026-12-07)),
 35 games and popular apps (see [Fourth batch](#fourth-batch-games-and-popular-apps-2026-12-15))
@@ -8,7 +8,9 @@ then 15 heavier ones (see [Second batch](#second-batch-heavier-apps-2026-12-06))
 [Fifth batch](#fifth-batch-412-flatpaks-deb-and-rpm-2026-12-16)) 488
 more (see [Sixth batch](#sixth-batch-488-more-apps-2026-12-16)), then nearly
 all the apps of Debian 13 and Flathub (see
-[Seventh batch](#seventh-batch-all-of-debian-and-flathub-2026-12-22)). The first
+[Seventh batch](#seventh-batch-all-of-debian-and-flathub-2026-12-22)), of
+Fedora and Arch, and about a thousand snaps (see
+[Eighth batch](#eighth-batch-fedora-arch-and-snaps-2026-12-22)). The first
 batches were each measured twice,
 once as a **Flatpak** (`survey.py`) and once as a **system package**
 (`survey_native.py`, pacman in an Arch Linux container). Each app was
@@ -533,6 +535,117 @@ left the same places of their own.
   Flatpak, even one that had crashed. The older runs now read "not known".
 - As always: one start, 90 seconds, nobody using the app.
 
+## Eighth batch: Fedora, Arch and snaps (2026-12-22)
+
+The same measure for the other formats: every Fedora 43 package and every
+Arch package (core, extra, multilib) with a menu entry, and, for the first
+time, snaps.
+
+| | Candidates | Measured | Not measured |
+|---|---|---|---|
+| Fedora packages | 2020 | 1805 | 195 have no visible menu entry, 11 changed name, 9 did not install or could not be removed |
+| Arch packages | 1447 | 1278 | 169 have no visible menu entry |
+| Snaps | about 5,800 with a window | 967 | see the limits |
+
+With the earlier batches: 2004 Fedora packages, 1457 Arch packages, 967
+snaps, and about 7,200 different apps in all formats (an estimate, by id
+and name).
+
+**What this batch adds**
+
+1. **The same share of apps leave a folder, whatever the distribution**:
+   1088 of 2004 on Fedora (54 %), 808 of 1457 on Arch (55 %), against 53 % on
+   Debian. About a quarter leave nothing (21 % and 25 %).
+2. **A definition written for one distribution works on the others.** For the
+   packages with the same name that left something of their own in both:
+
+   | | In both | Exactly the same places | Some in common | None |
+   |---|---|---|---|---|
+   | Debian and Fedora | 589 | 495 (84 %) | 81 | 13 |
+   | Debian and Arch | 464 | 341 (73 %) | 105 | 18 |
+   | Fedora and Arch | 422 | 350 (83 %) | 68 | 4 |
+
+   The differences are mostly versions, not distributions: newer releases
+   move to the standard folders (`~/.qet` then `~/.config/QElectroTech`,
+   `~/.sauerbraten` then `~/.config/sauerbraten`), or put the version in the
+   name (`~/.config/ardour8`, `~/.config/ardour9`). So a definition needs the
+   old places too: a user who upgraded has both.
+3. **A name still does not tell whose folder it is.** 24 % of the places on
+   Fedora and 23 % on Arch have a name unrelated to the package (26 % on
+   Debian).
+4. **Old desktops live on in Fedora.** It still ships apps made for KDE 3,
+   GNOME 2 and Qt 4: `~/.kde` (27 apps), `~/.config/gconf` (18), `~/.qt` (15),
+   `~/.gnome2` (10), and `~/.config/Trolltech.conf` (51), where every Qt 4 app
+   writes. For 291 of the 1088 Fedora packages (27 %), everything they leave is
+   outside the standard folders; on Arch, 86 of 808 (11 %).
+5. **The system folders are much cleaner than on Debian.** After the removal,
+   something new was left in `/etc`, `/var`, `/opt`, `/srv` or `/usr/local` by
+   256 of 1805 Fedora packages (14 %) and 70 of 1278 Arch packages (5 %),
+   against 51 % on Debian. Neither has Debian's "removed but configured" state:
+   untouched configuration files go with the package. What stays is mostly made
+   at install time and listed by no package (font links, TeX and Java
+   indexes, `/var/lib/geoclue`, `/var/lib/lightdm`). One app start left a
+   single `.rpmsave` file and no `.pacsave`: those come from files the user
+   edited (see `docs/rpm.md`). 101 Fedora and 80 Arch packages leave a system
+   user. These numbers miss what comes from the common libraries, which were in
+   the image from the start.
+6. **Snaps leave almost nothing in the home, and a copy elsewhere.**
+   `snap remove` deletes `~/snap/<name>`, and first saves it in
+   `/var/lib/snapd/snapshots`, a folder only root can read, where snapd keeps
+   it for 31 days (`snap saved` lists the copies, `snap forget` deletes
+   one). That happened for all 967 snaps. The empty `~/snap` stays too.
+   - Of the 917 snaps with the usual sandbox ("strict"), 35
+     (4 %) left something else, nearly always a visible file or folder in
+     `~/Documents`, such as `~/Documents/Twine`.
+   - Of the 50 without sandbox ("classic"), 32 left folders
+     like a normal package: `~/.config/Code`, `~/.config/sublime-text`,
+     `~/.vscode-oss`...
+   - A snap must ask for each hidden folder it wants to write (the
+     `personal-files` permission). Read in the store for all 9807 snaps
+     available on a PC: **64 ask for it**
+     ([list](data/snap-home-permissions.json)). GIMP does for `~/.config/GIMP`,
+     Inkscape for `~/.config/inkscape`, KeePassXC and Bitwarden for the
+     folders of the browsers they connect to.
+
+   For a snap plugin, this means: list the saved copies (they can be big,
+   328 MB for the biggest), and leave the rest to the app definitions.
+7. **Families and shared folders**, new ones: `~/.config/cosmic`,
+   `~/.cache/deepin` (19 Arch packages), `~/.config/lumina-desktop`,
+   `~/.config/Maui`, and `~/.wine`, 800 MB after one start, which holds the
+   Windows programs the user installed.
+
+**What changed in plumeau.** 19 more shared places in the list that app
+definitions are checked against (`tests/test_app_definitions.py`, safety rule
+8) and in the survey's own list: libraries (`~/.config/Trolltech.conf`,
+`~/.qt`, `~/.cache/glycin`), whole desktops (`~/.kde`, `~/.gnome2`,
+`~/.config/gconf`, `~/.config/cosmic`), and the user's own
+(`~/.subversion`, which holds passwords, `~/.local/share/containers`,
+`~/snap`). The numbers above use this longer list.
+
+**Can the fast method be trusted?** Up to 50 apps ran at once on 4
+processors, and the disk was full for a few minutes. So 182 Fedora packages
+were measured again (the 142 that ended around that time, and 40 drawn at
+random) and 36 Arch packages drawn at random: all 218 left the same places
+of their own, except one file with a random name (`~/.DCOPserver_...`).
+
+**Limits of this batch**
+
+- Some apps did not really run: 199 of 1805 Fedora packages (11 %), 154 of
+  1278 Arch packages (12 %) and 77 of 967 snaps stopped with an error.
+  On Arch it is often an optional package that is missing. Their results may be
+  incomplete.
+- **Snaps are a sample.** The store gives no number of installs: these are
+  the first ones it lists in each category, then by letter, plus the
+  "classic" ones that look like they have a window.
+- **Snaps ran with a partial sandbox.** The container has no AppArmor, which
+  on Ubuntu also blocks hidden folders of the home. So a strict snap could
+  leave a hidden folder here and not on a real Ubuntu; it was rare
+  (`~/.java` for nine, `~/.pki` for three, `~/.config/systemd` for two).
+- snapd's own helper, `snap-confine`, was rebuilt for this survey without one
+  privilege that the cloud machine does not give (`CAP_SYS_RESOURCE`, needed
+  only before Linux 5.11). On a normal machine `survey_snap.py` needs no such
+  change.
+
 ## Shared places, measured (2026-12-16)
 
 Which places outside `~/.var/app` are written by **more than one app**?
@@ -666,6 +779,10 @@ app running at the same time (`--jobs`), so two containers never write to the
 same cache; `survey.py cleanup` and `survey_native.py cleanup` remove the
 images, the base images and all these volumes.
 
+Snaps are the exception: snapd needs systemd and mounts each snap as a disk, so
+`survey_snap.py` uses a few long-lived `--privileged` containers. Run it on a
+machine you can throw away.
+
 ## Running it again
 
 Needs Docker and a few GB of free disk. From this folder:
@@ -681,9 +798,14 @@ Needs Docker and a few GB of free disk. From this folder:
     ./survey_native.py --distro debian run gimp vlc --jobs 30 --skip-done \
         --preinstall data/debian-common-packages.txt \
         --apt-proxy http://172.17.0.1:3142   # a long run, with apt-cacher-ng
+    ./survey_native.py --distro fedora run gimp vlc --jobs 30 --skip-done \
+        --preinstall data/fedora-common-packages.txt   # same for arch
+    ./survey_snap.py start --containers 7   # snaps: start snapd first
+    ./survey_snap.py run gimp code --jobs 21 --skip-done
     ./survey.py report                 # Markdown tables from out/
     ./survey.py shared                 # places written by several apps
     ./survey_native.py report
+    ./survey_snap.py report
     ./survey.py cleanup && ./survey_native.py cleanup   # add --distro for the others
 
 `--jobs N` runs N apps at once, each in its own container with its own cache

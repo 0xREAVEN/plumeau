@@ -1,6 +1,6 @@
 # Raw results: Debian 13 packages (.deb), `survey_native.py --distro debian report`
 
-Generated from the JSON results in `data/` (fourth to seventh batches); see
+Generated from the JSON results in `data/` (fourth to eighth batches); see
 FINDINGS.md for the method, the limits and what it means. "Ran" says "not
 known" for the runs before 2026-12-22, which did not record it properly.
 
@@ -292,7 +292,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | cinnamon-control-center | exited | none | none |
 | cinnamon | yes | none | none |
 | circuslinux | yes | `~/.circuslinuxrc` (305 B) | none |
-| ckb-next | yes | `~/.config/autostart` (408 B)<br>`~/.config/ckb-next` (173 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
+| ckb-next | yes | `~/.config/ckb-next` (173 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/autostart` (408 B) |
 | clamtk | not known | `~/.clamtk` (224 B) | `~/.cache/fontconfig` (230 KB) |
 | clapper | not known | none | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/gstreamer-1.0` (1 MB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | claws-mail | yes | `~/.claws-mail` (3 KB) | none |
@@ -304,7 +304,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | clusterssh | yes | `~/.clusterssh` (2 KB) | `~/.cache/fontconfig` (230 KB) |
 | cmake-qt-gui | yes | `~/.config/Kitware` (66 B) | `~/.cache/fontconfig` (230 KB) |
 | cmatrix | yes | none | none |
-| cmst | yes | `~/.config/autostart` (0 B)<br>`~/.config/cmst` (9 KB) | `~/.cache/fontconfig` (230 KB) |
+| cmst | yes | `~/.config/cmst` (9 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.config/autostart` (0 B) |
 | codeblocks-common | yes | none | none |
 | codelite | yes | `~/.codelite` (4 MB) | `~/.cache/fontconfig` (230 KB) |
 | codfis | yes | none | `~/.cache/fontconfig` (230 KB) |
@@ -316,7 +316,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | colossal-cave-adventure | yes | none | none |
 | compiz-boxmenu | yes | none | `~/.config/compiz` (0 B) |
 | compiz-core | yes | none | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
-| compizconfig-settings-manager | yes | `~/.cache/compizconfig` (37 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.config/compiz` (41 B) |
+| compizconfig-settings-manager | yes | none | `~/.cache/compizconfig` (37 KB)<br>`~/.cache/fontconfig` (230 KB)<br>`~/.config/compiz` (41 B) |
 | comptext | yes | none | `~/.cache/fontconfig` (230 KB) |
 | compton | yes | none | none |
 | comptty | yes | none | `~/.cache/fontconfig` (230 KB) |
@@ -671,7 +671,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | furnace | yes | `~/.config/furnace` (31 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | fuse-emulator-gtk | yes | none | `~/.cache/fontconfig` (230 KB) |
 | fuse-emulator-sdl | yes | none | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
-| fusion-icon | yes | `~/.cache/compizconfig` (23 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/compiz` (368 B)<br>`~/.config/dconf` (288 B) |
+| fusion-icon | yes | none | `~/.cache/compizconfig` (23 KB)<br>`~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/compiz` (368 B)<br>`~/.config/dconf` (288 B) |
 | fwbuilder | yes | `~/.config/netcitadel.com` (2 KB) | `~/.cache/fontconfig` (230 KB) |
 | gajim | yes | `~/.cache/gajim` (60 KB)<br>`~/.config/gajim` (20 KB)<br>`~/.local/share/gajim` (172 KB) | `~/.cache/gstreamer-1.0` (1 MB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | galculator | not known | `~/.config/galculator` (0 B) | none |
@@ -1097,7 +1097,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | kaffeine | yes | `~/.local/share/kaffeine` (12 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/icon-cache.kcache` (10 MB)<br>`~/.cache/ksycoca5_en_E01BRl8kfwF1W1THfJU1yqCIokc=` (345 KB)<br>`~/.local/share/user-places.xbel` (4 KB)<br>`~/.local/share/user-places.xbel.bak` (4 KB)<br>`~/.local/share/user-places.xbel.tbcache` (0 B) |
 | kaidan | yes | `~/.cache/kaidan` (2 MB)<br>`~/.local/share/kaidan` (152 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (44 KB) |
 | kajongg | yes | `~/.config/kajonggrc` (692 B)<br>`~/.kajonggserver` (0 B)<br>`~/.local/share/kajongg` (56 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
-| kalarm | not known | `~/.config/akonadi` (365 B)<br>`~/.config/autostart` (5 KB)<br>`~/.config/emaildefaults` (107 B)<br>`~/.config/emailidentities` (225 B)<br>`~/.config/kalarmrc` (234 B)<br>`~/.local/share/akonadi` (749 KB)<br>`~/.local/share/kalarm` (144 B)<br>`~/.local/state/kalarmstaterc` (253 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.config/libaccounts-glib` (72 KB) |
+| kalarm | not known | `~/.config/akonadi` (365 B)<br>`~/.config/emaildefaults` (107 B)<br>`~/.config/emailidentities` (225 B)<br>`~/.config/kalarmrc` (234 B)<br>`~/.local/share/akonadi` (749 KB)<br>`~/.local/share/kalarm` (144 B)<br>`~/.local/state/kalarmstaterc` (253 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.config/autostart` (5 KB)<br>`~/.config/libaccounts-glib` (72 KB) |
 | kalgebra | not known | `~/.cache/kalgebra` (0 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (12 KB) |
 | kalgebramobile | yes | `~/.cache/kalgebramobile` (533 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (32 KB) |
 | kalk | not known | `~/.cache/kalk` (363 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (35 KB) |
@@ -1138,7 +1138,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | kdeconnect | not known | `~/.cache/kdeconnect.app` (487 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (56 KB) |
 | kdenlive | not known | `~/.cache/audioCache.kcache` (2 MB)<br>`~/.cache/kdenlive` (750 KB)<br>`~/.config/kdenlive-layoutsrc` (8 KB)<br>`~/.config/kdenliverc` (141 B)<br>`~/.local/share/kdenlive` (0 B)<br>`~/.local/state/kdenlivestaterc` (2 KB) | `~/.cache/fontconfig` (53 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (53 KB)<br>`~/.local/share/mime` (2 KB)<br>`~/.local/share/user-places.xbel` (5 KB)<br>`~/.local/share/user-places.xbel.bak` (4 KB)<br>`~/.local/share/user-places.xbel.tbcache` (0 B) |
 | kdepim-themeeditors | not known | `~/.local/state/headerthemeeditorstaterc` (308 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
-| kdesvn | yes | `~/.config/kdesvnrc` (354 B)<br>`~/.local/share/kdesvn` (0 B)<br>`~/.subversion` (20 KB)<br>`~/.svnqt` (0 B) | `~/.cache/icon-cache.kcache` (10 MB) |
+| kdesvn | yes | `~/.config/kdesvnrc` (354 B)<br>`~/.local/share/kdesvn` (0 B)<br>`~/.svnqt` (0 B) | `~/.cache/icon-cache.kcache` (10 MB)<br>`~/.subversion` (20 KB) |
 | kdevelop | not known | `~/.cache/kdevduchain` (41 MB)<br>`~/.config/katevirc` (419 B)<br>`~/.config/kdeveloprc` (2 KB)<br>`~/.local/share/kdevelop` (94 KB)<br>`~/.local/share/kdevscratchpad` (0 B)<br>`~/.local/state/kdevelopstaterc` (735 B) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.local/share/user-places.xbel` (4 KB)<br>`~/.local/share/user-places.xbel.bak` (4 KB)<br>`~/.local/share/user-places.xbel.tbcache` (0 B) |
 | kdf | yes | `~/.local/state/kdfstaterc` (185 B) | `~/.cache/fontconfig` (230 KB) |
 | kdiamond | yes | `~/.cache/kgamerenderer-kdiamond-themes` (10 MB)<br>`~/.local/state/kdiamondstaterc` (253 B) | `~/.cache/fontconfig` (230 KB) |
@@ -1263,7 +1263,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | ktimetracker | yes | `~/.config/ktimetrackerrc` (393 B)<br>`~/.local/share/ktimetracker` (0 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/icon-cache.kcache` (10 MB) |
 | ktorrent | not known | `~/.config/ktorrent_infowidgetrc` (47 B)<br>`~/.config/ktorrentrc` (6 KB)<br>`~/.local/share/ktorrent` (8 MB)<br>`~/.local/state/ktorrentstaterc` (286 B) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | ktouch | not known | `~/.cache/ktouch` (814 KB)<br>`~/.local/share/ktouch` (72 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (90 KB) |
-| ktrip | yes | `~/.cache/org.kde.ki18n` (5 KB)<br>`~/.config/ktriprc` (25 B) | `~/.cache/KDE` (547 KB)<br>`~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (30 KB) |
+| ktrip | yes | `~/.config/ktriprc` (25 B) | `~/.cache/KDE` (547 KB)<br>`~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/org.kde.ki18n` (5 KB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (30 KB) |
 | ktuberling | yes | `~/.config/ktuberlingrc` (150 B)<br>`~/.local/state/ktuberlingstaterc` (313 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | kturtle | yes | `~/.local/state/kturtlestaterc` (401 B) | `~/.cache/fontconfig` (230 KB) |
 | kubrick | yes | `~/.local/share/kubrick` (177 B)<br>`~/.local/state/kubrickstaterc` (308 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (20 KB) |
@@ -1351,7 +1351,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | lomiri-calendar-app | yes | `~/.cache/calendar.ubports` (2 MB)<br>`~/.config/calendar.ubports` (203 B)<br>`~/.local/share/system` (216 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (22 KB)<br>`~/.config/dconf` (2 KB)<br>`~/.config/libaccounts-glib` (40 KB)<br>`~/.config/lomiri-ui-toolkit` (50 B) |
 | lomiri-camera-app | yes | `~/.cache/camera.ubports` (0 B) | `~/.config/lomiri-ui-toolkit` (50 B) |
 | lomiri-clock-app | exited | `~/.cache/clock.ubports` (0 B) | `~/.config/lomiri-ui-toolkit` (50 B) |
-| lomiri-cloudsync-app | yes | `~/.cache/lomiri-online-accounts-service` (49 B)<br>`~/.cache/ubsync` (388 KB)<br>`~/.config/systemd` (213 B)<br>`~/.config/ubsync` (328 B)<br>`~/.local/share/ubsync` (16 KB) | `~/.cache/QtProject` (114 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (16 KB)<br>`~/.config/libaccounts-glib` (40 KB)<br>`~/.config/lomiri-ui-toolkit` (50 B) |
+| lomiri-cloudsync-app | yes | `~/.cache/lomiri-online-accounts-service` (49 B)<br>`~/.cache/ubsync` (388 KB)<br>`~/.config/ubsync` (328 B)<br>`~/.local/share/ubsync` (16 KB) | `~/.cache/QtProject` (114 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (16 KB)<br>`~/.config/libaccounts-glib` (40 KB)<br>`~/.config/lomiri-ui-toolkit` (50 B)<br>`~/.config/systemd` (213 B) |
 | lomiri-content-hub-testability | yes | none | `~/.config/dconf` (2 KB) |
 | lomiri-content-hub | yes | none | none |
 | lomiri-dialer-app | yes | `~/.cache/dialer-app.ubports` (1 MB)<br>`~/.config/dialer-app.ubports` (137 B)<br>`~/.local/share/history-service` (52 KB)<br>`~/.local/share/lomiri-history-service` (111 B)<br>`~/.local/share/system` (322 KB) | `~/.cache/gstreamer-1.0` (1 MB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (25 KB)<br>`~/.config/lomiri-ui-toolkit` (50 B)<br>`~/.local/share/telepathy` (21 B) |
@@ -1575,7 +1575,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | neurodebian-desktop | yes | none | none |
 | neverball | yes | `~/.neverball` (11 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | neverputt | yes | `~/.neverball` (11 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
-| nextcloud-desktop | not known | `~/.cache/Nextcloud` (639 KB)<br>`~/.config/Nextcloud` (10 KB)<br>`~/.config/autostart` (244 B) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (38 KB) |
+| nextcloud-desktop | not known | `~/.cache/Nextcloud` (639 KB)<br>`~/.config/Nextcloud` (10 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (38 KB)<br>`~/.config/autostart` (244 B) |
 | nexuiz | yes | `~/.nexuiz` (2 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | nfoview | yes | none | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | ngraph-gtk | yes | none | `~/.cache/fontconfig` (230 KB) |
@@ -1837,7 +1837,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | pt2-clone | yes | none | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | ptask | yes | `~/.ptask` (0 B)<br>`~/.task` (0 B)<br>`~/.taskrc` (1 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.config/gtk-3.0` (0 B) |
 | pterm | yes | none | `~/.cache/fontconfig` (230 KB) |
-| ptyxis | not known | `~/.local/share/containers` (0 B)<br>`~/.local/share/org.gnome.Ptyxis` (0 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/dconf` (355 B) |
+| ptyxis | not known | `~/.local/share/org.gnome.Ptyxis` (0 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/dconf` (355 B)<br>`~/.local/share/containers` (0 B) |
 | puddletag | yes | `~/.config/puddletag` (13 KB)<br>`~/.local/share/puddletag` (825 B) | `~/.cache/fontconfig` (230 KB) |
 | pulseeffects | not known | `~/.config/PulseEffects` (0 B) | none |
 | pulseview | yes | `~/.config/sigrok` (836 B) | `~/.cache/fontconfig` (230 KB) |
@@ -1926,7 +1926,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | qpwgraph | not known | none | none |
 | qpxtool | yes | none | `~/.cache/fontconfig` (230 KB) |
 | qrazercfg | yes | none | none |
-| qreator | yes | `~/.cache/champlain` (16 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
+| qreator | yes | none | `~/.cache/champlain` (16 KB)<br>`~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | qrq | yes | `~/.qrq` (6 KB) | none |
 | qsampler | yes | `~/.config/linuxsampler.org` (124 B) | `~/.cache/fontconfig` (230 KB) |
 | qshutdown | yes | `~/.qshutdown` (817 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.config/Unknown Organization` (28 B) |
@@ -1999,7 +1999,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | recollgui | yes | `~/.cache/Recoll.org` (0 B)<br>`~/.recoll` (3 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (12 KB) |
 | redeclipse | yes | `~/.redeclipse` (34 KB) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | rednotebook | yes | `~/.cache/rednotebook` (16 B)<br>`~/.local/share/rednotebook` (12 KB)<br>`~/.rednotebook` (16 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/gtk-3.0` (0 B)<br>`~/.local/share/recently-used.xbel` (218 B) |
-| redshift-gtk | yes | `~/.config/autostart` (3 KB) | `~/.cache/fontconfig` (230 KB) |
+| redshift-gtk | yes | none | `~/.cache/fontconfig` (230 KB)<br>`~/.config/autostart` (3 KB) |
 | redshift-qt | yes | none | none |
 | regexxer | yes | none | `~/.cache/fontconfig` (230 KB)<br>`~/.config/gtk-3.0` (0 B) |
 | relational | yes | `~/.config/None` (45 B) | `~/.cache/fontconfig` (230 KB) |
@@ -2041,7 +2041,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | rssguard | yes | `~/.cache/RSS Guard` (72 B)<br>`~/.config/RSS Guard 4` (52 KB)<br>`~/.local/share/RSS Guard` (693 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | rtcw | yes | `~/.wolf` (0 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | rxvt-unicode | yes | none | none |
-| rygel-preferences | yes | `~/.config/autostart` (0 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.config/gtk-3.0` (0 B) |
+| rygel-preferences | yes | none | `~/.cache/fontconfig` (230 KB)<br>`~/.config/autostart` (0 B)<br>`~/.config/gtk-3.0` (0 B) |
 | sabnzbdplus | yes | `~/.sabnzbd` (22 KB)<br>`~/Downloads/complete` (0 B)<br>`~/Downloads/incomplete` (0 B) | none |
 | sachesi | yes | `~/.cache/Qtness` (266 KB)<br>`~/.config/Qtness` (171 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/qtshadercache-x86_64-little_endian-lp64` (26 KB) |
 | saga | yes | none | `~/.cache/fontconfig` (230 KB) |
@@ -2102,12 +2102,12 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | shotwell | not known | `~/.cache/shotwell` (256 B)<br>`~/.config/shotwell` (0 B)<br>`~/.local/share/shotwell` (132 KB) | `~/.cache/gstreamer-1.0` (1 MB)<br>`~/.config/dconf` (904 B)<br>`~/.config/goa-1.0` (0 B)<br>`~/.config/ibus` (0 B) |
 | showfoto | yes | `~/.cache/showfoto` (0 B)<br>`~/.config/showfoto_systemrc` (245 B)<br>`~/.config/showfotorc` (37 B)<br>`~/.local/share/digikam` (0 B)<br>`~/.local/share/showfoto` (0 B)<br>`~/.local/state/showfotostaterc` (446 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.cache/thumbnails` (0 B) |
 | showtime | not known | `~/.cache/showtime` (598 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/gstreamer-1.0` (1 MB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.config/dconf` (272 B) |
-| shutter | yes | `~/.cache/shutter` (0 B)<br>`~/.config/autostart` (515 B)<br>`~/.shutter` (6 KB) | `~/.config/gtk-3.0` (0 B)<br>`~/.local/share/recently-used.xbel` (218 B) |
+| shutter | yes | `~/.cache/shutter` (0 B)<br>`~/.shutter` (6 KB) | `~/.config/autostart` (515 B)<br>`~/.config/gtk-3.0` (0 B)<br>`~/.local/share/recently-used.xbel` (218 B) |
 | sigil | yes | `~/.cache/sigil-ebook` (72 B)<br>`~/.local/share/sigil-ebook` (1 MB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | sigviewer | yes | `~/.config/SigViewer` (126 B) | `~/.cache/fontconfig` (230 KB) |
 | silverjuke | yes | `~/.Silverjuke-tester` (4 B)<br>`~/.config/silverjuke` (84 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/gstreamer-1.0` (1 MB) |
 | silx | yes | `~/.cache/matplotlib` (58 KB)<br>`~/.config/matplotlib` (0 B) | none |
-| simple-ccsm | yes | `~/.cache/compizconfig` (64 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.config/compiz` (41 B) |
+| simple-ccsm | yes | none | `~/.cache/compizconfig` (64 KB)<br>`~/.cache/fontconfig` (230 KB)<br>`~/.config/compiz` (41 B) |
 | simple-image-filter | yes | none | `~/.cache/fontconfig` (230 KB) |
 | simple-image-reducer | yes | none | `~/.cache/fontconfig` (230 KB) |
 | simple-scan | not known | `~/.cache/simple-scan` (0 B)<br>`~/.config/simple-scan` (97 B) | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
@@ -2418,7 +2418,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | volumecontrol.app | yes | none | `~/GNUstep` (712 B) |
 | vonsh | yes | none | none |
 | vor | yes | none | `~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
-| vorta | yes | `~/.cache/Vorta` (0 B)<br>`~/.config/autostart` (0 B)<br>`~/.local/share/Vorta` (471 KB)<br>`~/.local/state/Vorta` (1 KB) | `~/.cache/fontconfig` (230 KB) |
+| vorta | yes | `~/.cache/Vorta` (0 B)<br>`~/.local/share/Vorta` (471 KB)<br>`~/.local/state/Vorta` (1 KB) | `~/.cache/fontconfig` (230 KB)<br>`~/.config/autostart` (0 B) |
 | vprerex | yes | none | none |
 | vvmplayer | yes | none | `~/.cache/fontconfig` (230 KB)<br>`~/.cache/gstreamer-1.0` (1 MB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB) |
 | vym | yes | none | `~/.cache/fontconfig` (230 KB) |
@@ -2572,7 +2572,7 @@ known" for the runs before 2026-12-22, which did not record it properly.
 | xosview | yes | none | none |
 | xournal | not known | `~/.xournal` (0 B) | `~/.cache/fontconfig` (230 KB) |
 | xournalpp | not known | `~/.cache/xournalpp` (0 B)<br>`~/.config/xournalpp` (9 KB) | `~/.cache/fontconfig` (112 KB) |
-| xpad | yes | `~/.config/autostart` (659 B)<br>`~/.config/xpad` (636 B) | `~/.cache/fontconfig` (230 KB) |
+| xpad | yes | `~/.config/xpad` (636 B) | `~/.cache/fontconfig` (230 KB)<br>`~/.config/autostart` (659 B) |
 | xpaint | yes | `~/.xpaint` (0 B) | `~/.cache/fontconfig` (230 KB) |
 | xpat2 | yes | none | none |
 | xpdf | yes | none | `~/.cache/fontconfig` (230 KB) |
