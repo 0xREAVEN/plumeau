@@ -56,11 +56,18 @@ def files(root: Path | None = None) -> list[tuple[str, str, Path]]:
         command[1:1] = ["--root", str(root)]
     # check=True: if rpm fails we stop with an error, rather than believe
     # that no package owns anything and report files that are in use.
-    result = subprocess.run(command, capture_output=True, text=True, check=True)
+    # surrogateescape: a file name may hold bytes that are not valid UTF-8,
+    # keep them as they are (see deb.py).
+    result = subprocess.run(
+        command, capture_output=True, text=True, errors="surrogateescape", check=True
+    )
     found = []
-    for line in result.stdout.splitlines():
-        name, flags, path = line.split("\t", 2)
-        found.append((name, flags, Path(path)))
+    # Not splitlines(): it also cuts at rarer characters, which a file name
+    # may hold, e.g. U+2028.
+    for line in result.stdout.split("\n"):
+        if line:
+            name, flags, path = line.split("\t", 2)
+            found.append((name, flags, Path(path)))
     return found
 
 
@@ -84,6 +91,34 @@ def older_images() -> list[Path]:
         DEPLOY / image["osname"] / "deploy" / f"{image['checksum']}.{image['serial']}"
         for image in images[booted + 1 :]
     ]
+
+
+def removed_with_image(
+    current: list[tuple[str, str, Path]],
+) -> dict[Path, str]:
+    """Return the configuration files of packages that only an older image has.
+
+    Each path comes with its package. The file may be gone: on Bazzite,
+    only the ones the user changed stay. Empty on a system without images.
+    """
+    if not OSTREE_BOOTED.exists():
+        return {}
+    installed = {name for name, _flags, _path in current}
+    taken = {path for _name, _flags, path in current}
+    found: dict[Path, str] = {}
+    for image in older_images():
+        for name, flags, path in files(image):
+            if (
+                "c" in flags
+                and name not in installed
+                and path not in taken
+                and path.is_relative_to(ETC)
+                # If the current image ships its own version of this file,
+                # it belongs to the image, not to the removed package.
+                and not os.path.lexists(USR_ETC / path.relative_to(ETC))
+            ):
+                found.setdefault(path, name)  # once, even if two images own it
+    return found
 
 
 def residue(path: Path, origin: str | None) -> Residue | None:
@@ -142,37 +177,20 @@ def scan() -> list[Residue]:
     # then every file would look abandoned.
     if not current:
         return []
-    installed = {name for name, _flags, _path in current}
     # Never report a file that an installed package owns.
     taken = {path for _name, _flags, path in current}
-    residues = []
 
     # Bazzite: configuration files of packages that the older image had
     # and the running one no longer has.
-    if OSTREE_BOOTED.exists():
-        for image in older_images():
-            for name, flags, path in files(image):
-                if (
-                    "c" not in flags
-                    or name in installed
-                    or path in taken
-                    or not path.is_relative_to(ETC)
-                    # The current image ships its own version of this file:
-                    # it belongs to the image, not to the removed package.
-                    or os.path.lexists(USR_ETC / path.relative_to(ETC))
-                ):
-                    continue
-                taken.add(path)  # each file once, even if two images own it
-                found = residue(path, name)
-                if found is not None:
-                    residues.append(found)
+    removed = removed_with_image(current)
+    residues = [r for path, name in removed.items() if (r := residue(path, name))]
 
     # Fedora: copies made by rpm whose file no installed package owns.
     # os.walk skips the folders we may not read, and never follows links.
     for folder, _subfolders, names in os.walk(ETC):
         for filename in sorted(names):
             path = Path(folder) / filename
-            if path.suffix not in SUFFIXES or path in taken:
+            if path.suffix not in SUFFIXES or path in taken or path in removed:
                 continue
             if path.with_suffix("") in taken:
                 continue  # its package is still installed: not a leftover
@@ -180,3 +198,22 @@ def scan() -> list[Residue]:
             if found is not None:
                 residues.append(found)
     return residues
+
+
+def unchecked() -> list[Path]:
+    """Return the files of removed packages that we may not look at.
+
+    Same as deb.unchecked(), for Bazzite: the older image names the file,
+    but it is in a folder that only root can open.
+    """
+    if shutil.which("rpm") is None or not OSTREE_BOOTED.exists():
+        return []
+    hidden = []
+    for path in removed_with_image(files()):
+        try:
+            path.lstat()
+        except PermissionError:
+            hidden.append(path)
+        except OSError:
+            pass  # already deleted
+    return hidden

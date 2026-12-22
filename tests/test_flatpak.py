@@ -64,6 +64,28 @@ def test_data_of_uninstalled_app_is_reported(
     assert residue.needs_root is False
 
 
+def test_unreadable_subfolder_stops_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A subfolder we may not open (e.g. chmod 000) hides its size: the
+    # summary would show too small a size (safety rule 5). Stop instead.
+    # The tests may run as root, who can open anything: fake the refusal.
+    folder = make_app_data(tmp_path, "org.videolan.VLC")
+    locked = folder / "config"
+    scandir = os.scandir
+
+    def refuse(path: Path) -> object:
+        if Path(path) == locked:
+            raise PermissionError(13, "Permission denied", str(path))
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", refuse)
+    fake_installed(monkeypatch, set())
+
+    with pytest.raises(PermissionError):
+        flatpak.scan()
+
+
 def test_data_of_installed_app_is_not_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

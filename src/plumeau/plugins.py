@@ -66,6 +66,11 @@ def scan(disabled: set[str]) -> list[Residue]:
     return residues
 
 
+def others(names: set[str]) -> set[str]:
+    """Return the names of the installed plugins that are not in names."""
+    return {p.name for p in entry_points(group=GROUP)} - names
+
+
 def builtin(name: str) -> bool:
     """Tell whether the plugin of this name comes with plumeau itself."""
     own = distribution("plumeau").entry_points.select(group=GROUP)
