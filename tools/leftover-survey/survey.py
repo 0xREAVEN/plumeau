@@ -7,6 +7,9 @@ host keeps nothing. Standard library only.
     survey.py apps [--top N]   rank popular apps (pkgstats), match Flathub ids
     survey.py run ID [ID...]   install, launch, uninstall, compare (per app)
                 [--jobs N]     ... N apps at a time, each in its own container
+                [--skip-done]  ... only the apps that have no result yet
+    survey.py runtimes REF...  download runtimes once for all the jobs, e.g.
+                               org.gnome.Platform//51 (optional, saves time)
     survey.py report           Markdown table from the results
     survey.py shared           places written by several apps (all formats)
     survey.py cleanup          remove the Docker image and the runtime cache
@@ -31,6 +34,7 @@ import subprocess
 import sys
 import tarfile
 import urllib.request
+import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -40,10 +44,26 @@ IMAGE = "plumeau-survey:latest"
 # Flatpak's own install folder, kept in a volume so that runtimes are
 # downloaded once. It is left out of the home snapshots.
 VOLUME = "plumeau-survey-flatpak"
+# Runtimes shared by every job (`survey.py runtimes`), read only during `run`.
+# Flatpak finds them there, as if the administrator had installed them.
+RUNTIMES_VOLUME = "plumeau-survey-runtimes"
+SYSTEM_DIR = "/var/lib/flatpak"
 FLATPAK_DIR = "/home/tester/.local/share/flatpak"
 LABEL = "plumeau-survey=1"
 OUT = Path(__file__).resolve().parent / "out"
 HOME = "/home/tester"
+# Longest time for one app, download included (some are over 1 GB)
+TIMEOUT = 1200
+# These three options let bubblewrap (Flatpak's own sandbox) start inside the
+# container; --privileged is not needed.
+SANDBOX = [
+    "--security-opt",
+    "seccomp=unconfined",
+    "--security-opt",
+    "apparmor=unconfined",
+    "--security-opt",
+    "systempaths=unconfined",
+]
 
 DOCKERFILE = """\
 FROM debian:trixie-slim
@@ -198,6 +218,32 @@ def ensure_image() -> None:
         )
 
 
+def run_container(options: list[str]) -> tuple[str, str]:
+    """`docker run` with limits; returns the output and the error, if any.
+
+    The limits keep one runaway app from starving or blocking the others.
+    """
+    name = f"plumeau-survey-{uuid.uuid4().hex}"
+    limits = ["--memory=4g", "--cpus=2", "--pids-limit=2000"]
+    run = subprocess.Popen(
+        ["docker", "run", "--rm", "--name", name, "--label", LABEL, *limits, *options],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        output, errors = run.communicate(timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        # stopping the docker command alone would leave the container running
+        subprocess.run(["docker", "kill", name], check=False, capture_output=True)
+        run.communicate()
+        return "", f"not finished after {TIMEOUT} s"
+    if run.returncode != 0:
+        last_lines = "\n".join(errors.splitlines()[-10:])
+        return "", last_lines or f"exit code {run.returncode}"
+    return output, ""
+
+
 def in_parallel(items: list[str], jobs: int, work: Callable[[str, int], str]) -> None:
     """Call work(item, slot) for every item, `jobs` at a time.
 
@@ -255,24 +301,14 @@ def cmd_run(args: argparse.Namespace) -> None:
                 "--unused",
                 capture_output=True,
             )
-        result = subprocess.run(
+        output, error = run_container(
             [
-                "docker",
-                "run",
-                "--rm",
-                "--label",
-                LABEL,
-                # The container runs as a plain user, never root. These three
-                # options let bubblewrap (Flatpak's own sandbox) start inside it;
-                # --privileged is not needed.
+                # The container runs as a plain user, never root.
                 "--user",
                 "tester",
-                "--security-opt",
-                "seccomp=unconfined",
-                "--security-opt",
-                "apparmor=unconfined",
-                "--security-opt",
-                "systempaths=unconfined",
+                *SANDBOX,
+                "-v",
+                f"{RUNTIMES_VOLUME}:{SYSTEM_DIR}:ro",
                 "-v",
                 f"{volume}:{FLATPAK_DIR}",
                 "-v",
@@ -285,21 +321,34 @@ def cmd_run(args: argparse.Namespace) -> None:
                 app_id,
                 "--seconds",
                 str(args.seconds),
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
+            ]
         )
-        if result.returncode != 0:
-            return "   FAILED:\n" + "\n".join(result.stderr.splitlines()[-10:])
-        (OUT / "results" / f"{app_id}.json").write_text(result.stdout)
-        data = json.loads(result.stdout)
+        if error:
+            return f"   FAILED:\n{error}"
+        (OUT / "results" / f"{app_id}.json").write_text(output)
+        data = json.loads(output)
         return (
             f"   still running at stop: {data['still_running_at_stop']}, "
             f"leftovers: {[item['path'] for item in data['leftovers']]}"
         )
 
-    in_parallel(args.ids, args.jobs, work)
+    ids = args.ids
+    if args.skip_done:
+        ids = [i for i in ids if not (OUT / "results" / f"{i}.json").exists()]
+    in_parallel(ids, args.jobs, work)
+
+
+def cmd_runtimes(args: argparse.Namespace) -> None:
+    ensure_image()
+    docker("volume", "create", "--label", LABEL, RUNTIMES_VOLUME)
+    script = (
+        "flatpak remote-add --system --if-not-exists flathub "
+        "https://dl.flathub.org/repo/flathub.flatpakrepo && "
+        'flatpak install --system -y --noninteractive flathub "$@"'
+    )
+    mount = f"{RUNTIMES_VOLUME}:{SYSTEM_DIR}"
+    inside = ["sh", "-c", script, "sh", *args.refs]
+    docker("run", "--rm", "--label", LABEL, *SANDBOX, "-v", mount, IMAGE, *inside)
 
 
 # ------------------------------------------- inside the container only ----
@@ -627,6 +676,11 @@ def main() -> None:
     inside = sub.add_parser("inside")  # used by `run`, inside the container
     inside.add_argument("id")
     inside.add_argument("--seconds", type=int, default=90)
+    run.add_argument(
+        "--skip-done", action="store_true", help="skip apps that have a result"
+    )
+    runtimes = sub.add_parser("runtimes")
+    runtimes.add_argument("refs", nargs="+")
     sub.add_parser("report")
     sub.add_parser("shared")
     sub.add_parser("cleanup")
