@@ -58,3 +58,20 @@ def to_json(residues: list[Residue]) -> str:
     # the output is always valid, and json.loads() then os.fsencode() give
     # back the exact bytes of the name.
     return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
+def from_json(text: str) -> list[Residue]:
+    """Read back the residues of a document written by to_json().
+
+    The window uses it for what the root helper found (see system.py).
+    """
+    residues = []
+    for item in json.loads(text)["residues"]:
+        item |= {
+            "path": Path(item["path"]),
+            "confidence": Confidence(item["confidence"]),
+            "caution": Caution(item["caution"]),
+            "modified": date.fromisoformat(item["modified"]),
+        }
+        residues.append(Residue(**item))
+    return residues

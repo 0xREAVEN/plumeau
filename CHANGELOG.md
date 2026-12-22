@@ -83,6 +83,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Rpm: a file name that is not valid UTF-8, or that holds a rare line
+  separator, in any installed package no longer stops the scan. A
+  `.rpmsave` copy next to a leftover of the same removed package is no
+  longer missed. On Bazzite, files in folders that only root can open are
+  mentioned, as for deb.
+- One system file that plumeau refuses to touch no longer keeps all the
+  others from being removed. Seen with redis on Debian: its folder
+  `/etc/redis` can be changed by the account `redis`. That file stays, with
+  the reason.
+- An app installed again between the scan and the removal (e.g. in a window
+  left open) keeps its data: home items are checked again just before they
+  go to the trash, as system files already were.
+- A backup that fails halfway (disk full, Ctrl+C) no longer leaves a broken
+  archive in `/var/backups/plumeau`. A complete one is written to the disk
+  before anything is deleted, so a power cut cannot lose both.
+- The AppImage no longer runs Python files of the current folder: started
+  from a folder holding a `json.py`, it ran that file. Its icons show even
+  if its file name holds `&`.
+- `plumeau-gtk` without a graphical session says so in one line and exits
+  with code 1, instead of printing pages of errors and exiting with 0.
+- Texts of a plugin that quote an odd file name are shown escaped, instead
+  of stopping the list or the window.
+- `plumeau scan > file` on a full disk says so in one line, without a
+  Python error.
+- A relative `XDG_DATA_HOME` is ignored, as the specification asks, instead
+  of making a trash in the current folder.
+- After a failed removal, plumeau no longer says that items are in the
+  trash, nor how to install again a package whose files are still there.
+- `plumeau clean` accepts `yes` and `oui`, not only `y` and `o`. Ctrl+C
+  during the removal no longer shows a Python error.
+- Configuration files of removed packages that cannot be checked without
+  administrator rights (in folders such as `/etc/sudoers.d`) are no longer
+  skipped in silence: the scan lists them, with the command that checks
+  them (the right one for the AppImage, pipx or the Debian package). The
+  window offers a button that explains why the password is needed, checks
+  them as root without changing anything, and goes on without them if the
+  password is not given.
+- The window no longer crashes when no accessibility bus is running
+  (e.g. through `ssh -X`): GTK 4.18 crashed when asked to announce a page
+  change to screen readers.
+- Deb: a configuration file of a removed package that an installed
+  package now ships as an ordinary file is no longer reported. dpkg still
+  lists it for the removed package; deleting it would break the other one.
+- Deb: a configuration file flagged both `obsolete` and
+  `remove-on-upgrade` by dpkg is read correctly.
+- Flatpak: a subfolder that cannot be read stops the scan with an error,
+  instead of being left out of the size shown before removing.
+- `plumeau scan | head` no longer ends with a Python error.
+- `plumeau clean` accepts a folder typed with a trailing `/` (as the Tab
+  key writes it), and a path typed as it really is always names that
+  file, never another one shown the same way.
+- Ctrl+C while system files are being removed no longer stops halfway:
+  the root helper finishes, and `plumeau clean` still gives the path of
+  the backup. In the AppImage, Ctrl+C keeps plumeau's exit code.
+- The AppImage no longer asks root to start another AppImage (such as a
+  terminal) whose variables it inherited when started from an extracted
+  folder.
+- Sizes just under a unit are written `1.0 MB`, not `1000.0 kB`.
+- A home item whose name holds bytes that are not valid UTF-8 now goes to
+  the trash, instead of stopping `plumeau clean` with a Python error and
+  leaving an empty file in the trash.
+- If a system file cannot be deleted after the backup, the error says
+  where the backup archive is. A leftover named twice (full path and
+  `~/...`) is removed once.
+- The window shows a scan error that quotes such a name, instead of
+  staying on "Scanning…".
 - File names holding a line break, invisible characters or bytes that are
   not valid UTF-8 are shown escaped (`\n`, `\xff`) in the list, the
   window and the summary, so that one path can never look like two or like

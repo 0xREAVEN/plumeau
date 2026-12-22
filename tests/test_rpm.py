@@ -282,3 +282,57 @@ def test_scan_changes_nothing(tmp_path: Path, etc: Path) -> None:
     before = snapshot()
     assert len(rpm.scan()) == 2
     assert snapshot() == before
+
+
+def test_odd_file_names_do_not_stop_the_scan(tmp_path: Path, etc: Path) -> None:
+    # Bytes that are not valid UTF-8, and U+2028 (a rare line separator),
+    # in the files of an installed package and of a leftover.
+    odd = make_file(etc / os.fsdecode(b"caf\xff.conf.rpmsave"), 3)
+    fake_rpm(tmp_path, BASH)
+    with (tmp_path / "current").open("ab") as stream:
+        stream.write(b"bash\t\t/usr/share/\xff\n")
+        stream.write("bash\t\t/usr/share/a\u2028b\n".encode())
+
+    [residue] = rpm.scan()
+
+    assert residue.path == odd
+
+
+def test_rpmsave_next_to_a_file_of_a_removed_package_is_reported(
+    tmp_path: Path, etc: Path
+) -> None:
+    # Both are leftovers: the package of foo.conf is no longer installed.
+    conf = make_file(etc / "foo.conf", 10)
+    saved = make_file(etc / "foo.conf.rpmsave", 10)
+    bazzite(tmp_path)
+    fake_rpm(tmp_path, BASH, f"foo\tcn\t{conf}\n")
+
+    assert [r.path for r in rpm.scan()] == [conf, saved]
+
+
+def test_file_in_a_folder_only_root_can_open_is_unchecked(
+    tmp_path: Path, etc: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Like /etc/sudoers.d. The tests may run as root, which can open any
+    # folder: make lstat() refuse instead.
+    hidden = make_file(etc / "sudoers.d" / "tool", 10)
+    gone = etc / "gone.conf"
+    lines = f"tool\tcn\t{hidden}\ntool\tcn\t{gone}\n"
+    fake_rpm(tmp_path, BASH, lines)
+    lstat = Path.lstat
+
+    def refuse(path: Path) -> os.stat_result:
+        if path == hidden:
+            raise PermissionError(13, "Permission denied", str(path))
+        return lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", refuse)
+
+    assert rpm.unchecked() == []  # on Fedora, no image tells
+    bazzite(tmp_path)
+    assert rpm.unchecked() == [hidden]
+    assert rpm.scan() == []
+
+
+def test_nothing_is_unchecked_without_rpm(tmp_path: Path, etc: Path) -> None:
+    assert rpm.unchecked() == []

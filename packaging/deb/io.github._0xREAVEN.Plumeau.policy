@@ -2,8 +2,8 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "https://specifications.freedesktop.org/PolicyKit/1.0/policyconfig.dtd">
 <!--
-  Tells polkit what to show when plumeau asks to remove system files, and
-  who may do it: an administrator, who types the password every time
+  Tells polkit what to show when plumeau asks to look at system leftovers
+  that only root can see (read only), or to remove them, and who may do it: an administrator, who types the password every time
   (auth_admin, never remembered).
 -->
 <policyconfig>
@@ -11,10 +11,10 @@
   <vendor_url>https://github.com/0xREAVEN/plumeau</vendor_url>
   <icon_name>io.github._0xREAVEN.Plumeau</icon_name>
   <action id="io.github._0xREAVEN.Plumeau.remove-system-files">
-    <description>Remove leftover system files</description>
-    <description xml:lang="fr">Supprimer des fichiers système résiduels</description>
-    <message>Authentication is required to back up and remove the selected leftover system files</message>
-    <message xml:lang="fr">Authentification requise pour sauvegarder puis supprimer les fichiers système résiduels sélectionnés</message>
+    <description>Check or remove leftover system files</description>
+    <description xml:lang="fr">Vérifier ou supprimer des fichiers système résiduels</description>
+    <message>Authentication is required to check leftover system files, or to back up and remove the selected ones</message>
+    <message xml:lang="fr">Authentification requise pour vérifier des fichiers système résiduels, ou pour sauvegarder puis supprimer ceux qui sont sélectionnés</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
