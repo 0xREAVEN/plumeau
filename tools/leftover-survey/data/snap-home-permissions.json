@@ -1,0 +1,228 @@
+{
+ "ainfovac": [
+  "$HOME/.ainfovac"
+ ],
+ "amass": [
+  "$HOME/.amass",
+  "$HOME/.config/amass"
+ ],
+ "armaria": [
+  "$HOME/.config/chromium/NativeMessagingHosts"
+ ],
+ "atuin": [
+  "$HOME/.claude/settings.json"
+ ],
+ "autotrash-unofficial": [
+  "$HOME/.local/share/Trash"
+ ],
+ "bitbucket-cli": [
+  "$HOME/.config/bitbucket/config-cli.yml",
+  "$HOME/.bitbucket-cli"
+ ],
+ "bitwarden": [
+  "$HOME/.config/chromium/NativeMessagingHosts",
+  "$HOME/.config/microsoft-edge/NativeMessagingHosts",
+  "$HOME/.config/google-chrome/NativeMessagingHosts",
+  "$HOME/.mozilla/native-messaging-hosts"
+ ],
+ "boxwallet": [
+  "$HOME/.bitcoinplus"
+ ],
+ "calendar-tidy": [
+  "$HOME/.config/calendar-tidy"
+ ],
+ "ccv-clip-manager": [
+  "$HOME/.local/share/com.ansirotenko.ccv"
+ ],
+ "charmed-openstack-upgrader": [
+  "$HOME/.local/share/cou"
+ ],
+ "chromium": [
+  "$HOME/.local/share/applications"
+ ],
+ "deskconn-desktop": [
+  "$HOME/.deskconn/deskconn.sock"
+ ],
+ "deskconn-terminal": [
+  "$HOME/.deskconn/deskconn.sock"
+ ],
+ "doctl": [
+  "$HOME/.docker"
+ ],
+ "enclock": [
+  "$HOME/.enclock"
+ ],
+ "enonic": [
+  "$HOME/.enonic"
+ ],
+ "error-buddy": [
+  "$HOME/.error-buddy"
+ ],
+ "fbreader": [
+  "$HOME/.local/share/FBReader.ORG Limited",
+  "$HOME/.config/FBReader.ORG Limited"
+ ],
+ "fireflyluciferin": [
+  "$HOME/.config/systemd/user/luciferin_snap.service"
+ ],
+ "firefox": [
+  "$HOME/.local/share/applications"
+ ],
+ "gambol": [
+  "$HOME/.gambol"
+ ],
+ "gimp": [
+  "$HOME/.config/GIMP"
+ ],
+ "git-scm": [
+  "$HOME/.local/src"
+ ],
+ "glab": [
+  "$HOME/.kube/config",
+  "$HOME/.kube/config.lock"
+ ],
+ "gsequencer-8": [
+  "$HOME/.gsequencer/ags.conf",
+  "$HOME/.gsequencer/priority.conf"
+ ],
+ "gsequencer-9": [
+  "$HOME/.gsequencer/ags.conf",
+  "$HOME/.gsequencer/priority.conf"
+ ],
+ "httpie": [
+  "$HOME/.config/httpie"
+ ],
+ "hugo": [
+  "$HOME/.cache/hugo_cache"
+ ],
+ "inkscape": [
+  "$HOME/.config/inkscape"
+ ],
+ "jara": [
+  "$HOME/.jara"
+ ],
+ "jhack": [
+  "$HOME/.local/share/juju"
+ ],
+ "juju-bmc": [
+  "$HOME/.maascli.db"
+ ],
+ "jujumate": [
+  "$HOME/.config/jujumate"
+ ],
+ "kdebugsettings": [
+  "$HOME/.config/QtProject/qtlogging.ini"
+ ],
+ "keepassxc": [
+  "$HOME/.mozilla/native-messaging-hosts/org.keepassxc.keepassxc_browser.json",
+  "$HOME/.config/chromium/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json",
+  "$HOME/.config/google-chrome/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json",
+  "$HOME/.config/microsoft-edge/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json",
+  "$HOME/.config/vivaldi/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json",
+  "$HOME/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/org.keepassxc.keepassxc_browser.json",
+  "$HOME/.local/share/torbrowser/tbb/x86_64/tor-browser_en-US/Browser/TorBrowser/Data/Browser/.mozilla/native-messaging-hosts/org.keepassxc.keepassxc_browser.json"
+ ],
+ "kubeintellect": [
+  "$HOME/.kube-q"
+ ],
+ "localxpose": [
+  "$HOME/.localxpose"
+ ],
+ "lunacd-megasync": [
+  "$HOME/.local/share/data/Mega Limited/MEGAsync"
+ ],
+ "mc-installer": [
+  "$HOME/.minecraft"
+ ],
+ "motrix": [
+  "$HOME/.config/google-chrome/NativeMessagingHosts/app.motrix.bridge.json",
+  "$HOME/.config/microsoft-edge/NativeMessagingHosts/app.motrix.bridge.json",
+  "$HOME/.mozilla/native-messaging-hosts/app.motrix.bridge.json"
+ ],
+ "msbuild-structured-log-viewer": [
+  "$HOME/.nuget/packages"
+ ],
+ "mutt": [
+  "$HOME/.mutt",
+  "$HOME/.muttrc",
+  "$HOME/.config/mutt"
+ ],
+ "ngrok": [
+  "$HOME/.ngrok2"
+ ],
+ "openchrom": [
+  "$HOME/.eclipse/org.eclipse.swtchart.extensions"
+ ],
+ "paratext-10-studio": [
+  "$HOME/.paratext-10-studio"
+ ],
+ "passy": [
+  "$HOME/.mozilla/native-messaging-hosts",
+  "$HOME/.config/microsoft-edge/NativeMessagingHosts",
+  "$HOME/.config/google-chrome/NativeMessagingHosts",
+  "$HOME/.config/chromium/NativeMessagingHosts",
+  "$HOME/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts"
+ ],
+ "persian-download-manager": [
+  "$HOME/.config/google-chrome/NativeMessagingHosts/com.pdm.native_host.json",
+  "$HOME/.config/chromium/NativeMessagingHosts/com.pdm.native_host.json",
+  "$HOME/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.pdm.native_host.json",
+  "$HOME/.config/vivaldi/NativeMessagingHosts/com.pdm.native_host.json",
+  "$HOME/.config/microsoft-edge/NativeMessagingHosts/com.pdm.native_host.json",
+  "$HOME/.mozilla/native-messaging-hosts/com.pdm.native_host.json",
+  "$HOME/.librewolf/native-messaging-hosts/com.pdm.native_host.json"
+ ],
+ "pied": [
+  "$HOME/.config/speech-dispatcher",
+  "$HOME/.config/speech-dispatcher.orig"
+ ],
+ "portlight": [
+  "$HOME/.claude.json",
+  "$HOME/.config/Claude/claude_desktop_config.json"
+ ],
+ "rustconn": [
+  "$HOME/.aws/sso/cache"
+ ],
+ "savedesktop": [
+  "$HOME/.config"
+ ],
+ "scmd": [
+  "$HOME/.scmd"
+ ],
+ "steam": [
+  "$HOME/.local/share/Steam",
+  "$HOME/Steam"
+ ],
+ "stingray": [
+  "$HOME/.local/share/Trash"
+ ],
+ "thunderbird": [
+  "$HOME/.thunderbird"
+ ],
+ "trackself": [
+  "$HOME/.config/trackself"
+ ],
+ "typst": [
+  "$HOME/.cache/typst"
+ ],
+ "un-seal": [
+  "$HOME/.local/share/juju"
+ ],
+ "upgrade-cdk": [
+  "$HOME/.local/share/juju/cookies"
+ ],
+ "vale": [
+  "$HOME/.vale.ini",
+  "$HOME/.local/share/vale",
+  "$HOME/.config/vale"
+ ],
+ "vivaldi": [
+  "$HOME/.local/share/applications"
+ ],
+ "wtf-tui": [
+  "$HOME/.config/wtf/config.yml"
+ ],
+ "xonotic": [
+  "$HOME/.xonotic"
+ ]
+}

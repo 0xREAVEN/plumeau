@@ -1,31 +1,40 @@
 #!/usr/bin/env python3
 """Same survey as survey.py, for system packages instead of Flatpak.
 
-Uses an Arch Linux container, so package names are the pkgstats ones.
+Uses an Arch Linux container by default (package names are the pkgstats
+ones), a Debian 13 container with --distro debian (.deb packages) or a Fedora
+container with --distro fedora (.rpm packages, the base of Bazzite).
 
-    survey_native.py run PKG [PKG...]   install, launch, uninstall, compare
-    survey_native.py report             Markdown table from the results
-    survey_native.py cleanup            remove the Docker image and package cache
+    survey_native.py [--distro D] run PKG [PKG...]   install, launch, uninstall
+        [--jobs N] [--skip-done]                     see "Running it again"
+        [--preinstall FILE] [--apt-proxy URL]        in FINDINGS.md
+    survey_native.py [--distro D] report             Markdown table
+    survey_native.py [--distro D] cleanup            remove image and cache
 
 For each package, in a fresh container (home with the usual folders only):
-  1. install it with pacman, snapshot the home folder ("before");
+  1. install it (pacman, apt or dnf), snapshot the home folder ("before");
   2. launch the command of its .desktop file as an ordinary user, on a virtual
      screen, 90 seconds by default;
-  3. uninstall it with `pacman -Rns` (packages never touch the home, so this
-     removes nothing there) and snapshot again: what is new is a leftover.
+  3. uninstall it (`pacman -Rns`, `apt-get purge --autoremove`, `dnf remove`:
+     packages never touch the home, so this removes nothing there) and
+     snapshot again: what is new is a leftover.
+On Debian the system folders (/etc, /var...) are compared too, once after
+`apt-get remove` and once after `apt-get purge`.
 """
 
 import argparse
 import configparser
 import json
 import os
+import pwd
+import re
 import shlex
 import subprocess
 import sys
-from typing import Any
+from pathlib import Path
+from typing import Any, NamedTuple
 
 from survey import (
-    HOME,
     LABEL,
     OUT,
     cell,
@@ -33,14 +42,12 @@ from survey import (
     in_parallel,
     low_disk,
     new_roots,
+    ran_text,
     remove_volumes,
+    run_container,
     slot_volume,
     snapshot,
 )
-
-IMAGE = "plumeau-survey-arch:latest"
-VOLUME = "plumeau-survey-pacman"  # downloaded packages, kept between runs
-RESULTS = OUT / "results-native"
 
 # Electron apps whose own sandbox cannot start in a container with Docker's
 # default isolation. Turning it off changes nothing to the files they write.
@@ -48,14 +55,11 @@ EXTRA_ARGS = {
     "signal-desktop": ["--no-sandbox"],
     "code": ["--no-sandbox"],
     "element-desktop": ["--no-sandbox"],
+    "obsidian": ["--no-sandbox"],
+    "bitwarden": ["--no-sandbox"],
 }
 
-DOCKERFILE = """\
-FROM archlinux:latest
-# multilib holds 32-bit packages such as steam
-RUN printf '[multilib]\\nInclude = /etc/pacman.d/mirrorlist\\n' >> /etc/pacman.conf \\
-    && pacman -Syu --noconfirm xorg-server-xvfb xorg-xauth dbus python procps-ng \\
-    && pacman -Scc --noconfirm
+HOME_FOLDERS = """\
 RUN useradd -m -u 1000 tester \\
     && install -d -m 700 -o tester -g tester /run/user/1000 \\
     && cd /home/tester && install -d -o tester -g tester .config .cache \\
@@ -63,13 +67,131 @@ RUN useradd -m -u 1000 tester \\
 """
 
 
+class Distro(NamedTuple):
+    image: str
+    base: str  # base image, removed by cleanup
+    dockerfile: str
+    volume: str  # downloaded packages, kept between runs
+    cache: str  # where the package manager keeps them
+    results: str  # folder under out/
+    # Shell commands, {} is replaced by the package name
+    install: str
+    files: str  # list the files of an installed package
+    remove: str
+    preinstall: str  # install several packages while building the image
+    owned: str  # list the files of every installed package
+    # Also delete the configuration files that `remove` keeps (Debian only)
+    purge: str = ""
+
+
+DISTROS = {
+    "arch": Distro(
+        image="plumeau-survey-arch:latest",
+        base="archlinux:latest",
+        # multilib holds 32-bit packages such as steam
+        dockerfile="""\
+FROM archlinux:latest
+RUN printf '[multilib]\\nInclude = /etc/pacman.d/mirrorlist\\n' >> /etc/pacman.conf \\
+    && pacman -Syu --noconfirm xorg-server-xvfb xorg-xauth dbus python procps-ng \\
+    && pacman -Scc --noconfirm
+"""
+        + HOME_FOLDERS,
+        volume="plumeau-survey-pacman",
+        cache="/var/cache/pacman/pkg",
+        results="results-native",
+        install="pacman --noconfirm -Syu --needed {}",
+        files="pacman -Qlq {}",
+        remove="pacman --noconfirm -Rns {}",
+        preinstall="pacman --noconfirm -Syu --needed {} && pacman -Scc --noconfirm",
+        owned="pacman -Qlq",
+    ),
+    "debian": Distro(
+        image="plumeau-survey-debian:latest",
+        base="debian:trixie-slim",
+        # docker-clean would empty the package cache after each install;
+        # contrib and non-free hold apps such as steam-installer
+        dockerfile="""\
+FROM debian:trixie-slim
+RUN rm /etc/apt/apt.conf.d/docker-clean \\
+    && sed -i 's/^Components: main$/Components: main contrib non-free/' \\
+       /etc/apt/sources.list.d/debian.sources \\
+    && apt-get update && apt-get install -y --no-install-recommends \\
+       xvfb xauth dbus python3 procps ca-certificates eatmydata \\
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+"""
+        + HOME_FOLDERS,
+        volume="plumeau-survey-apt",
+        cache="/var/cache/apt/archives",
+        results="results-deb",
+        # recommended packages are installed, as apt does by default
+        # eatmydata skips the waits for the disk, useless in a throwaway container
+        install="apt-get update -q && eatmydata apt-get install -y -q -o Acquire::Retries=5 {}",
+        files="dpkg -L {}",
+        remove="eatmydata apt-get remove -y -q --autoremove {}",
+        preinstall="apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get "
+        "install -y -q --no-install-recommends {} && apt-get clean",
+        owned="dpkg-query -W -f '${{db:Status-Status}} ${{binary:Package}}\\n' "
+        "| sed -n 's/^installed //p' | xargs dpkg -L",
+        # "~c" is every removed package that still has configuration files:
+        # the package itself and the dependencies removed with it
+        purge="eatmydata apt-get purge -y -q '~c'",
+    ),
+    "fedora": Distro(
+        image="plumeau-survey-fedora:latest",
+        base="fedora:latest",
+        dockerfile="""\
+FROM fedora:latest
+RUN dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon python3 \\
+       procps-ng util-linux util-linux-script eatmydata \\
+    && dnf clean all
+"""
+        + HOME_FOLDERS,
+        volume="plumeau-survey-dnf",
+        cache="/var/cache/libdnf5",
+        results="results-rpm",
+        install="eatmydata dnf install -y -q --setopt=keepcache=True {}",
+        files="rpm -ql {}",
+        # dnf also removes the dependencies nothing else needs
+        remove="eatmydata dnf remove -y -q {}",
+        preinstall="eatmydata dnf install -y -q --allowerasing {}",
+        owned="rpm -qal",
+    ),
+}
+
+
 def docker(*args: str, **kwargs: Any) -> subprocess.CompletedProcess[Any]:
     return subprocess.run(["docker", *args], check=True, **kwargs)
 
 
+def preinstalled_image(distro: Distro, packages: list[str]) -> str:
+    """An image with common libraries already there, to save time.
+
+    Installing the same GTK, Qt and Python libraries for every app takes most
+    of the time of a long run. They never belong to one app, so having them
+    before the first snapshot does not hide any leftover.
+    """
+    image = distro.image.replace(":latest", "-preinstalled:latest")
+    dockerfile = (
+        f"FROM {distro.image}\nRUN {distro.preinstall.format(shlex.join(packages))}\n"
+    )
+    docker(
+        "build",
+        "-q",
+        "--label",
+        LABEL,
+        "-t",
+        image,
+        "-",
+        input=dockerfile.encode(),
+        env={**os.environ, "DOCKER_BUILDKIT": "0"},
+    )
+    return image
+
+
 def cmd_run(args: argparse.Namespace) -> None:
+    distro = DISTROS[args.distro]
     if subprocess.run(
-        ["docker", "image", "inspect", IMAGE], check=False, capture_output=True
+        ["docker", "image", "inspect", distro.image], check=False, capture_output=True
     ).returncode:
         # Classic builder: no separate build cache left behind (see survey.py).
         docker(
@@ -78,119 +200,216 @@ def cmd_run(args: argparse.Namespace) -> None:
             "--label",
             LABEL,
             "-t",
-            IMAGE,
+            distro.image,
             "-",
-            input=DOCKERFILE.encode(),
+            input=distro.dockerfile.encode(),
             capture_output=True,
             env={**os.environ, "DOCKER_BUILDKIT": "0"},
         )
-    RESULTS.mkdir(parents=True, exist_ok=True)
+    image = distro.image
+    if args.preinstall:
+        image = preinstalled_image(distro, args.preinstall.read_text().split())
+    results = OUT / distro.results
+    results.mkdir(parents=True, exist_ok=True)
+    packages = args.packages
+    if args.skip_done:
+        packages = [p for p in packages if not (results / f"{p}.json").exists()]
     here = os.path.dirname(os.path.abspath(__file__))
 
     def work(package: str, slot: int) -> str:
-        volume = slot_volume(VOLUME, slot)
-        if low_disk(args.jobs):
+        volume = slot_volume(distro.volume, slot)
+        # the cache can be outside, shared by all the slots
+        outside = args.apt_proxy or args.no_cache
+        cache = [] if outside else ["-v", f"{volume}:{distro.cache}"]
+        if cache and low_disk(args.jobs):
             print(f"   {package}: low disk space, emptying the package cache first")
             docker("volume", "rm", "-f", volume, capture_output=True)
+        proxy = ["-e", f"http_proxy={args.apt_proxy}"] if args.apt_proxy else []
         # Default Docker isolation; the container runs as root only for
-        # pacman, the app itself runs as the ordinary user "tester".
-        result = subprocess.run(
+        # the package manager, the app itself runs as the ordinary user "tester".
+        output, error = run_container(
             [
-                "docker",
-                "run",
-                "--rm",
-                "--label",
-                LABEL,
-                "-v",
-                f"{volume}:/var/cache/pacman/pkg",
+                *proxy,
+                *cache,
                 "-v",
                 f"{here}:/survey:ro",
-                IMAGE,
+                image,
                 "python3",
                 "/survey/survey_native.py",
+                "--distro",
+                args.distro,
                 "inside",
                 package,
                 "--seconds",
                 str(args.seconds),
-            ],
-            check=False,
-            capture_output=True,
-            text=True,
+            ]
         )
-        if result.returncode != 0:
-            return "   FAILED:\n" + "\n".join(result.stderr.splitlines()[-10:])
-        (RESULTS / f"{package}.json").write_text(result.stdout)
-        data = json.loads(result.stdout)
+        if error:
+            return f"   FAILED:\n{error}"
+        (results / f"{package}.json").write_text(output)
+        data = json.loads(output)
         return (
             f"   command: {data['command']}, still running: "
             f"{data['still_running_at_stop']}, leftovers: "
             f"{[item['path'] for item in data['leftovers']]}"
         )
 
-    in_parallel(args.packages, args.jobs, work)
+    in_parallel(packages, args.jobs, work)
 
 
 # ------------------------------------------- inside the container only ----
 
 
-def pacman(*args: str) -> str:
+def package_manager(command: str, package: str) -> str:
+    """Run one of a Distro's commands for this package, as root."""
+    script = command.format(shlex.quote(package))
     result = subprocess.run(
-        ["pacman", "--noconfirm", *args], check=False, capture_output=True, text=True
+        ["sh", "-c", script],
+        check=False,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        # never wait for an answer to a question
+        stdin=subprocess.DEVNULL,
+        env={
+            **os.environ,
+            "DEBIAN_FRONTEND": "noninteractive",
+            # sudo came as a dependency: it refuses to go if root has no password
+            "SUDO_FORCE_REMOVE": "yes",
+        },
     )
     if result.returncode != 0:
-        sys.exit(f"pacman {' '.join(args)} failed:\n{result.stderr}")
+        sys.exit(f"{script} failed:\n{result.stderr[-3000:]}")
     return result.stdout
 
 
-def desktop_command(package: str) -> list[str]:
+def desktop_command(package: str, files: list[str], folder: str) -> list[str]:
     """The command of the package's menu entry, without %U-style codes."""
-    for line in pacman("-Qlq", package).splitlines():
-        if line.startswith("/usr/share/applications/") and line.endswith(".desktop"):
+    # shortest name first: org.xfce.mousepad.desktop before its -settings entry
+    for line in sorted(files, key=len):
+        if line.startswith(folder) and line.endswith(".desktop"):
             entry = configparser.ConfigParser(interpolation=None, strict=False)
-            entry.read(line)
+            entry.read_string(Path(line).read_text(errors="replace"))
             # skip helper entries hidden from menus (URL handlers, Blu-ray...)
             hidden = entry.get("Desktop Entry", "NoDisplay", fallback="") == "true"
             if entry.has_option("Desktop Entry", "Exec") and not hidden:
-                words = shlex.split(entry["Desktop Entry"]["Exec"])
-                return [w for w in words if not w.startswith("%")]
+                # "\\" stands for one backslash in a .desktop file
+                words = shlex.split(
+                    entry["Desktop Entry"]["Exec"].replace("\\\\", "\\")
+                )
+                # %c is the name of the app; the other codes are files to open
+                name = entry.get("Desktop Entry", "Name", fallback=package)
+                words = [name if w == "%c" else w for w in words]
+                command = [w for w in words if not w.startswith("%")]
+                if entry.get("Desktop Entry", "Terminal", fallback="") == "true":
+                    # a text-mode app stops at once without a terminal:
+                    # `script` gives it one, and stty gives it a size
+                    in_terminal = f"stty rows 40 cols 120; {shlex.join(command)}"
+                    return ["script", "-qec", in_terminal, "/dev/null"]
+                return command
     sys.exit(f"{package} has no .desktop file")
+
+
+# Written by the package manager itself for any package, or rebuilt from what
+# is installed: never a leftover of the package.
+SYSTEM_NOISE = (
+    "/var/lib/dpkg",
+    "/var/lib/apt",
+    "/var/cache/apt",
+    "/var/cache/debconf",
+    "/var/cache/ldconfig",
+    "/var/cache/fontconfig",
+    "/var/cache/man",
+    "/var/log/apt",
+    "/var/lib/dnf",
+    "/var/cache/libdnf5",
+    "/var/lib/pacman",
+    "/var/cache/pacman",
+    "/var/lib/lastlog",  # written by runuser, not by the app
+)
+
+
+def system_snapshot() -> set[str]:
+    """Every file and folder of the system folders, without the home."""
+    found: set[str] = set()
+    for top in ("/etc", "/var", "/opt", "/srv", "/usr/local"):
+        for root, dirs, files in os.walk(top):
+            dirs[:] = [d for d in dirs if os.path.join(root, d) not in SYSTEM_NOISE]
+            found.update(os.path.join(root, name) for name in dirs + files)
+    return {path for path in found if not path.startswith("/var/log/dnf5.log")}
+
+
+def users() -> set[str]:
+    return {user.pw_name for user in pwd.getpwall()}
+
+
+def new_system_paths(distro: Distro, before: set[str]) -> list[str]:
+    """Top-most new system paths (a new folder is listed once).
+
+    The package manager can keep a dependency that something else recommends:
+    the files of a package that is still installed are not leftovers.
+    """
+    owned = {
+        line.rstrip("/") for line in package_manager(distro.owned, "").splitlines()
+    }
+    roots: list[str] = []
+    for path in sorted(system_snapshot() - before - owned):
+        if not any(path.startswith(root + "/") for root in roots):
+            roots.append(path)
+    return roots
 
 
 # Processes of the test user that are not part of the harness itself
 # (ps cuts names to 15 characters: dbus-run-sessio).
 APP_PIDS = (
-    "ps -u tester -o pid=,comm= | grep -vE "
-    "' (sh|sleep|ps|grep|Xvfb|xvfb-run|xauth|dbus-daemon|dbus-run-sessio)$' "
+    "ps -u $(id -u) -o pid=,comm= | grep -vE "
+    "' (sh|sleep|ps|grep|Xvfb|xvfb-run|xauth|dbus-daemon|dbus-run-sessio"
+    # the user's session, which survey_snap.py starts for real
+    "|systemd|[(]sd-pam[)]|snap)$' "
     "| awk '{print $1}'"
 )
 
 
-def cmd_inside(args: argparse.Namespace) -> None:
-    pacman("-Syu", "--needed", args.package)
-    command = desktop_command(args.package)
-    command[1:1] = EXTRA_ARGS.get(args.package, [])  # before a "--" if any
-    before = snapshot()
+def launch(
+    command: list[str],
+    seconds: int,
+    user: str = "tester",
+    session: tuple[str, ...] = ("dbus-run-session", "--"),
+) -> tuple[subprocess.CompletedProcess[str], int | None]:
+    """Run an app on a virtual screen, then ask it to quit.
 
+    `session` is the command that starts the session D-Bus.
+    Returns its output, and its exit code (None if it ran until the end).
+    """
     # After the wait: note if the app still runs, then ask it to quit
     # (SIGTERM, like closing its window) so it can save its settings.
     script = (
-        '"$@" & sleep "$0"; ' + APP_PIDS + " > /tmp/app; "
-        "[ -s /tmp/app ] && echo APP_STILL_RUNNING; "
-        "xargs -r kill -TERM < /tmp/app; sleep 10; "
+        '"$@" & sleep "$0"; '
+        # background helpers (D-Bus services) can outlive an app that failed
+        # to start: also note how the command itself ended, if it did
+        'kill -0 $! 2>/dev/null || { wait $!; echo "APP_EXIT_CODE=$?"; }; '
+        + APP_PIDS
+        + " > /tmp/app-$(id -u); "
+        "[ -s /tmp/app-$(id -u) ] && echo APP_STILL_RUNNING; "
+        "xargs -r kill -TERM < /tmp/app-$(id -u); sleep 10; "
         # an app that ignores SIGTERM is killed
-        "xargs -r kill -KILL < /tmp/app 2>/dev/null; true"
+        "xargs -r kill -KILL < /tmp/app-$(id -u) 2>/dev/null; true"
     )
     run = subprocess.run(
         [
             "runuser",
             "-u",
-            "tester",
+            user,
             "--",
             "env",
-            f"HOME={HOME}",
-            "XDG_RUNTIME_DIR=/run/user/1000",
-            "dbus-run-session",
-            "--",
+            "-u",
+            "http_proxy",  # --apt-proxy is for apt only
+            f"HOME=/home/{user}",
+            # Debian installs games in /usr/games, which is in a user's PATH
+            "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games:/snap/bin",
+            "TERM=xterm-256color",
+            f"XDG_RUNTIME_DIR=/run/user/{pwd.getpwnam(user).pw_uid}",
+            *session,
             "xvfb-run",
             "-a",
             "-s",
@@ -198,23 +417,59 @@ def cmd_inside(args: argparse.Namespace) -> None:
             "sh",
             "-c",
             script,
-            str(args.seconds),
+            str(seconds),
             *command,
         ],
         check=False,
         capture_output=True,
         text=True,
+        errors="replace",  # an app can print anything
     )
-    subprocess.run(["pkill", "-KILL", "-u", "tester"], check=False)
+    found = re.search(r"^APP_EXIT_CODE=(\d+)$", run.stdout, re.MULTILINE)
+    exit_code = int(found[1]) if found else None
+    subprocess.run(["pkill", "-KILL", "-u", user], check=False)
     subprocess.run(["sleep", "2"], check=False)
+    return run, exit_code
 
-    pacman("-Rns", args.package)
+
+def imitate_desktop() -> None:
+    """Give apps what they stop without, and a container does not have.
+
+    A sound card that plays nothing, and the system-wide D-Bus.
+    """
+    silent = "pcm.!default { type null }\n"
+    Path("/etc/asound.conf").write_text(silent)
+    Path("/run/dbus").mkdir(exist_ok=True)
+    subprocess.run(["dbus-daemon", "--system", "--fork"], check=False)
+
+
+def cmd_inside(args: argparse.Namespace) -> None:
+    imitate_desktop()
+    distro = DISTROS[args.distro]
+    system_before = system_snapshot()
+    users_before = users()
+    package_manager(distro.install, args.package)
+    files = package_manager(distro.files, args.package).splitlines()
+    command = desktop_command(args.package, files, "/usr/share/applications/")
+    command[1:1] = EXTRA_ARGS.get(args.package, [])  # before a "--" if any
+    before = snapshot()
+
+    run, exit_code = launch(command, args.seconds)
+
+    package_manager(distro.remove, args.package)
     after = snapshot()
+    system = {"after_remove": new_system_paths(distro, system_before)}
+    if distro.purge:
+        package_manager(distro.purge, args.package)
+        system["after_purge"] = new_system_paths(distro, system_before)
+    system["users"] = sorted(users() - users_before)
     json.dump(
         {
             "package": args.package,
             "command": command,
             "still_running_at_stop": "APP_STILL_RUNNING" in run.stdout,
+            # null: the command was still running at the end
+            "exit_code": exit_code,
             "log_tail": (run.stdout + run.stderr).splitlines()[-15:],
             "leftovers": [
                 {
@@ -229,6 +484,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
                 }
                 for path, size in new_roots(before, after).items()
             ],
+            "system": system,
         },
         sys.stdout,
         indent=2,
@@ -250,6 +506,28 @@ SHARED = {
     "~/.config/ibus",
     "~/.cache/fontconfig",
     "~/.cache/mesa_shader_cache",
+    "~/.cache/mesa_shader_cache_db",  # newer Mesa (Debian 13, Fedora)
+    "~/.local/share/Trash",  # the desktop's trash, created by file managers
+    "~/.bash_history",  # the shell history (KDevelop opens a terminal)
+    "~/.config/enchant",  # spell-checker dictionaries of all GTK apps
+    "~/.config/goa-1.0",  # GNOME online accounts
+    "~/.config/libaccounts-glib",  # KDE online accounts
+    "~/.cache/tracker3",  # GNOME file indexer
+    "~/.cache/gtk-4.0",
+    "~/.cache/flatpak",  # created by Flatpak itself
+    "~/.cache/icon-cache.kcache",
+    "~/.cache/fedoraproject.org",
+    "~/.config/KDE",
+    "~/.local/share/KDE",
+    "~/.config/dleyna-server-service.conf",
+    "~/.java",  # Java's preferences, shared by every Java app
+    # The user's own files, whoever created them
+    "~/.ssh",
+    "~/.gitconfig",
+    "~/.cert",
+    "~/.icons",
+    "~/.themes",
+    "~/.fonts",
     "~/.local/share/recently-used.xbel",
     "~/.local/share/mime",
     "~/.local/share/applications",
@@ -270,12 +548,78 @@ SHARED = {
     "~/.local/share/user-places.xbel",
     "~/.local/share/user-places.xbel.bak",
     "~/.local/share/user-places.xbel.tbcache",
+    # Libraries used by unrelated apps (seventh survey batch)
+    "~/.cache/QtProject",
+    "~/.cache/appstream",
+    "~/.cache/guile",
+    "~/.cache/kio_http",
+    "~/.cache/pocl",
+    "~/.cache/shumate",
+    "~/.cache/xine-lib",
+    "~/.config/Unknown Organization",
+    "~/.config/fltk.org",
+    "~/.config/lomiri-ui-toolkit",
+    "~/.fltk",
+    "~/.local/share/gravatar",
+    "~/.local/share/kpeople",
+    "~/.local/share/kpeoplevcard",
+    "~/.local/share/stalefiles",
+    "~/.local/share/telepathy",
+    "~/.local/share/zeitgeist",
+    "~/.mono",
+    "~/.net",
+    "~/.openjfx",
+    "~/.swt",
+    "~/.texlive2025",
+    # Settings of a whole desktop, not of one of its apps
+    "~/.cache/efreet",
+    "~/.config/compiz",
+    "~/.config/lxqt",
+    "~/.config/mate",
+    "~/.config/plasma-workspace",
+    "~/.config/wireplumber",
+    "~/.config/xfce4",
+    "~/.config/xsettingsd",
+    "~/.elementary",
+    "~/GNUstep",
+    # The user's own, whoever created them
+    "~/.Xauthority",
+    "~/.emacs.d",
+    "~/.ipython",
+    "~/.local/share/jupyter",
+    "~/.password-store",
+    "~/.sh_history",
+    "~/.viminfo",
+    # Eighth survey batch (Fedora, Arch, snaps): libraries...
+    "~/.cache/champlain",
+    "~/.cache/glycin",
+    "~/.cache/libdnf5",
+    "~/.cache/org.kde.ki18n",
+    "~/.config/Trolltech.conf",  # Qt 4 settings, in 51 Fedora apps
+    "~/.qt",  # the same for Qt 3
+    "~/.config/autostart",  # what starts with the session
+    "~/.config/systemd",  # the same, for services
+    # ... settings of a whole desktop, old ones included...
+    "~/.cache/compizconfig",
+    "~/.config/cosmic",
+    "~/.config/gconf",
+    "~/.config/lumina-desktop",
+    "~/.gnome2",
+    "~/.gnome2_private",
+    "~/.kde",
+    "~/.local/state/cosmic",
+    "~/.mcop",
+    "~/.mcoprc",
+    # ... and the user's own
+    "~/.local/share/containers",  # Podman's containers and images
+    "~/.subversion",  # settings and saved passwords of svn
+    "~/snap",  # the data of every snap
 }
 
 
 def is_shared(path: str) -> bool:
     return any(path == s or path.startswith(s + "/") for s in SHARED) or (
-        path.startswith("~/.cache/ksycoca")
+        path.startswith(("~/.cache/ksycoca", "~/.cache/qtshadercache"))
     )
 
 
@@ -285,30 +629,48 @@ def cmd_report(args: argparse.Namespace) -> None:
         "| Also written, shared with other apps |"
     )
     print("|---|---|---|---|")
-    for file in sorted(RESULTS.glob("*.json")):
+    for file in sorted((OUT / DISTROS[args.distro].results).glob("*.json")):
         data = json.loads(file.read_text())
         own: list[str] = []
         shared: list[str] = []
         for i in data["leftovers"]:
             text = f"`{i['path']}` ({human(i['size'])})"
             (shared if is_shared(i["path"]) else own).append(text)
-        ran = "yes" if data["still_running_at_stop"] else "exited"
+        ran = ran_text(data)
         print(f"| {data['package']} | {ran} | {cell(own)} | {cell(shared)} |")
 
 
 def cmd_cleanup(args: argparse.Namespace) -> None:
     """Leave Docker as it was before the survey (base image included)."""
-    subprocess.run(["docker", "image", "rm", IMAGE, "archlinux:latest"], check=False)
-    remove_volumes(VOLUME)
+    distro = DISTROS[args.distro]
+    subprocess.run(["docker", "image", "rm", distro.image, distro.base], check=False)
+    remove_volumes(distro.volume)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    parser.add_argument("--distro", choices=DISTROS, default="arch")
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run")
     run.add_argument("packages", nargs="+")
     run.add_argument("--seconds", type=int, default=90)
     run.add_argument("--jobs", type=int, default=1, help="apps run at the same time")
+    run.add_argument(
+        "--skip-done", action="store_true", help="skip packages that have a result"
+    )
+    run.add_argument(
+        "--preinstall",
+        type=Path,
+        help="file listing common libraries to install once, in the image",
+    )
+    run.add_argument(
+        "--apt-proxy", help="Debian: address of an apt cache (apt-cacher-ng)"
+    )
+    run.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="keep no downloaded package (the image uses a local mirror)",
+    )
     inside = sub.add_parser("inside")  # used by `run`, inside the container
     inside.add_argument("package")
     inside.add_argument("--seconds", type=int, default=90)
