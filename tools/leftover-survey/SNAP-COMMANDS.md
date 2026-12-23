@@ -2,7 +2,8 @@
 
 Asked by Alexis on 2026-12-23: survey many more packages, in every format.
 This is the part about snaps that have no window: command-line tools and
-services. The snaps with a window are in [FINDINGS.md](FINDINGS.md).
+services. The snaps with a window are in
+[FINDINGS.md](FINDINGS.md) and [FINDINGS-snap.md](FINDINGS-snap.md).
 
 **Almost nothing in the home folder, unless the snap runs without a sandbox.**
 As for the snaps with a window, what stays is the copy of the data that snapd
