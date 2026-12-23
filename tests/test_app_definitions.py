@@ -36,6 +36,7 @@ SHARED = {
         "~/.config/enchant",
         "~/.config/environment.d",
         "~/.config/fontconfig",
+        "~/.config/glib-2.0",  # settings of every GTK app when dconf is absent
         "~/.config/gtk-3.0",
         "~/.config/gtk-4.0",
         "~/.config/goa-1.0",
