@@ -3,8 +3,9 @@
 
 Uses an Arch Linux container by default (package names are the pkgstats
 ones), a Debian 13 container with --distro debian (.deb packages), a Fedora
-container with --distro fedora (.rpm packages, the base of Bazzite) or an
-Alpine container with --distro alpine (.apk packages, also used by
+container with --distro fedora (.rpm packages, the base of Bazzite), an
+openSUSE Tumbleweed container with --distro opensuse (.rpm packages, zypper),
+or an Alpine container with --distro alpine (.apk packages, also used by
 postmarketOS).
 
     survey_native.py [--distro D] run PKG [PKG...]   install, launch, uninstall
@@ -14,12 +15,12 @@ postmarketOS).
     survey_native.py [--distro D] cleanup            remove image and cache
 
 For each package, in a fresh container (home with the usual folders only):
-  1. install it (pacman, apt, dnf or apk), snapshot the home folder ("before");
+  1. install it (pacman, apt, dnf, zypper or apk), snapshot the home ("before");
   2. launch the command of its .desktop file as an ordinary user, on a virtual
      screen, 90 seconds by default;
   3. uninstall it (`pacman -Rns`, `apt-get purge --autoremove`, `dnf remove`,
-     `apk del`: packages never touch the home, so this removes nothing there) and
-     snapshot again: what is new is a leftover.
+     `zypper remove --clean-deps`, `apk del`: packages never touch the home,
+     so this removes nothing there) and snapshot again: what is new is a leftover.
 On Debian the system folders (/etc, /var...) are compared too, once after
 `apt-get remove` and once after `apt-get purge`.
 """
@@ -59,7 +60,11 @@ EXTRA_ARGS = {
     "element-desktop": ["--no-sandbox"],
     "obsidian": ["--no-sandbox"],
     "bitwarden": ["--no-sandbox"],
+    # openSUSE
     "chromium": ["--no-sandbox"],
+    "heroic-games-launcher": ["--no-sandbox"],
+    "opera": ["--no-sandbox"],
+    "winboat": ["--no-sandbox"],
 }
 
 # Alpine splits some apps: the menu entry is in one package, the program in
@@ -172,6 +177,31 @@ RUN dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon python3 \\
         # dnf also removes the dependencies nothing else needs
         remove="eatmydata dnf remove -y -q {}",
         preinstall="eatmydata dnf install -y -q --allowerasing {}",
+        owned="rpm -qal",
+    ),
+    "opensuse": Distro(
+        image="plumeau-survey-opensuse:latest",
+        base="registry.opensuse.org/opensuse/tumbleweed:latest",
+        # The container image turns recommended packages off, a real openSUSE
+        # installs them: zypp-no-recommends is the package that does it
+        dockerfile="""\
+FROM registry.opensuse.org/opensuse/tumbleweed:latest
+RUN rpm -e zypp-no-recommends \\
+    && zypper -n install --no-recommends xorg-x11-server-Xvfb xvfb-run xauth \\
+       dbus-1-daemon python3 procps findutils diffutils util-linux gawk eatmydata \\
+    && zypper clean
+"""
+        + HOME_FOLDERS,
+        volume="plumeau-survey-zypper",
+        cache="/var/cache/zypp/packages",
+        results="results-opensuse",
+        # 107: installed, but a script of a package failed (no systemd here);
+        # the same when removing
+        install="eatmydata zypper -n install -l {} || [ $? -eq 107 ]",
+        files="rpm -ql {}",
+        # without --clean-deps, zypper leaves the dependencies installed
+        remove="eatmydata zypper -n remove --clean-deps {} || [ $? -eq 107 ]",
+        preinstall="eatmydata zypper -n install -l --no-recommends {} && zypper clean",
         owned="rpm -qal",
     ),
     "alpine": Distro(
@@ -329,7 +359,9 @@ def package_manager(command: str, *packages: str) -> str:
         },
     )
     if result.returncode != 0:
-        sys.exit(f"{script} failed:\n{result.stderr[-3000:]}")
+        # zypper explains its errors on the standard output
+        said = result.stdout + result.stderr
+        sys.exit(f"{script} failed:\n{said[-3000:]}")
     return result.stdout
 
 
@@ -373,6 +405,10 @@ SYSTEM_NOISE = (
     "/var/log/apt",
     "/var/lib/dnf",
     "/var/cache/libdnf5",
+    "/var/lib/zypp",
+    "/var/cache/zypp",
+    "/var/log/zypp",
+    "/var/log/zypper.log",
     "/var/lib/pacman",
     "/var/cache/pacman",
     "/var/cache/apk",
