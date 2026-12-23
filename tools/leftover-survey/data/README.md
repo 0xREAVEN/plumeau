@@ -39,6 +39,11 @@ figure can be traced back to what was measured.
   earlier ones measured again; `results-rpm-commands/`: 11,818 packages without
   one (`survey_commands.py`). `fedora-commands-common-packages.txt`: what their
   image held from the start.
+- `raw-results-debian-2026-12-23.tar.xz`: `results-deb-commands/`, the 15,197
+  Debian packages without a window of `../FINDINGS-debian.md`
+  (`survey_commands.py`). `not_config_files` is what stayed after `apt remove`
+  and is not a configuration file listed by a package.
+  `debian-commands-common-packages.txt`: what their image held from the start.
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of

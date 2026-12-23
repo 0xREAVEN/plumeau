@@ -819,6 +819,14 @@ SHARED = {
     "~/.log",  # logs of the whole UKUI desktop, and of a2jmidid
     # ... and the user's own: the keys of their phones
     "~/.android",
+    # Debian's command-line tools: histories and choices of the user...
+    "~/.guile_history",
+    "~/.irb_history",
+    "~/.selected_editor",  # the editor chosen for crontab and others
+    "~/.erlang.cookie",  # the secret of every Erlang program
+    # ... and caches of libraries
+    "~/.cache/js-v8flags",
+    "~/.cache/menus",
 }
 
 
