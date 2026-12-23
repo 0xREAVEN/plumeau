@@ -16,10 +16,11 @@ code never gets administrator rights, and cannot add a path to delete.
 import os
 import signal
 import stat
+import subprocess
 import sys
-import tarfile
 from datetime import datetime
 from pathlib import Path
+from typing import BinaryIO
 
 from plumeau import _, plugins
 from plumeau.model import to_json
@@ -60,6 +61,30 @@ def check_safe(path: Path) -> None:
             )
 
 
+def write_archive(paths: list[Path], file: BinaryIO) -> None:
+    """Write a compressed tar archive of the paths to file.
+
+    Python can write tar archives too, but leaves out what Linux stores
+    beside the usual rights: access lists (rights given to one account),
+    extended attributes and the SELinux labels of Fedora and Bazzite. A
+    file put back without them may be closed to the service that reads it.
+    So we use the tar command, which every Linux system has.
+    """
+    command = ["tar", "--create", "--gzip"]
+    command += ["--acls", "--xattrs", "--xattrs-include=*", "--selinux"]
+    # The names are relative to /, as tar archives want them: extracting
+    # from / puts each file back. They are given on the standard input,
+    # each ended by a zero byte, the only one that a name cannot hold.
+    command += ["--directory=/", "--no-recursion", "--null", "--files-from=-"]
+    names = b"".join(os.fsencode(p.relative_to("/")) + b"\0" for p in paths)
+    # No check=True: its error would not say what tar complained about.
+    result = subprocess.run(
+        command, input=names, stdout=file, stderr=subprocess.PIPE, check=False
+    )
+    if result.returncode != 0:
+        raise OSError(result.stderr.decode(errors="replace").strip())
+
+
 def backup_and_remove(paths: list[Path], backups: Path) -> Path:
     """Put the paths in a new archive in backups, then delete them.
 
@@ -80,9 +105,7 @@ def backup_and_remove(paths: list[Path], backups: Path) -> Path:
     descriptor = os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with open(descriptor, "wb") as file:
-            with tarfile.open(fileobj=file, mode="w:gz") as tar:
-                for path in paths:
-                    tar.add(path)
+            write_archive(paths, file)
             # Have the backup really written to the disk before deleting:
             # a power cut just after could otherwise lose both.
             file.flush()

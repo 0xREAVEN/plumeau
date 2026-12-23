@@ -34,6 +34,23 @@ def test_backup_then_delete(tmp_path: Path) -> None:
     assert str(other).lstrip("/") in names
 
 
+def test_backup_keeps_extended_attributes(tmp_path: Path) -> None:
+    # Access lists and SELinux labels are stored the same way, but not
+    # every system can set them: tests/integration.sh checks access lists.
+    conf = tmp_path / "vlcrc"
+    conf.write_text("x")
+    try:
+        os.setxattr(conf, "user.plumeau", b"kept")
+    except OSError:
+        pytest.skip("no extended attributes on this disk")
+
+    archive = system.backup_and_remove([conf], tmp_path / "backups")
+
+    with tarfile.open(archive) as tar:
+        [member] = tar.getmembers()
+    assert member.pax_headers["SCHILY.xattr.user.plumeau"] == "kept"
+
+
 def test_ctrl_c_does_not_stop_the_deletions_halfway(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -302,10 +319,12 @@ def test_failed_backup_leaves_no_archive_and_deletes_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Half an archive could pass for a backup.
-    def disk_full(*_args: object, **_kwargs: object) -> None:
-        raise OSError(28, "No space left on device")
-
-    monkeypatch.setattr(tarfile.TarFile, "add", disk_full)
+    # A fake tar, alone on the PATH, that stops halfway.
+    tar = tmp_path / "bin" / "tar"
+    tar.parent.mkdir()
+    tar.write_text("#!/bin/sh\necho half; echo No space left >&2; exit 2\n")
+    tar.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tar.parent))
     conf = tmp_path / "vlcrc"
     conf.write_text("x")
 
