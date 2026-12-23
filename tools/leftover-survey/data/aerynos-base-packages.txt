@@ -59,6 +59,7 @@ flac-libs
 fontconfig
 freetype
 fribidi
+gawk
 gcr-libs
 gdbm-libs
 gdk-pixbuf
@@ -77,6 +78,7 @@ gobject-introspection
 gobject-introspection-runtime
 graphene
 graphite
+grep
 gsettings-desktop-schemas
 gsm
 gssdp
@@ -393,6 +395,7 @@ pipewire-libs
 pixman
 pkcs11-helper
 pkgset-aeryn-base
+pkgset-aeryn-base-desktop
 plasma-activities
 polkit
 polkit-libs
@@ -434,6 +437,7 @@ sane-libs
 sbc
 sdl2-compat
 sdl3
+sed
 serd
 shaderc
 shadow
@@ -508,7 +512,4 @@ zix
 zlib
 zlib-ng
 zstd-libs
-zxing-cppgrep
-gawk
-findutils
-sed
+zxing-cpp

@@ -4,7 +4,7 @@
 while [ "${1#-}" != "$1" ]; do
     case "$1" in -a) shift ;; -s) shift 2 ;; esac
 done
-weston --backend=headless --width=1280 --height=800 --shell=kiosk --xwayland \
+weston --backend=headless --width=1280 --height=800 --fake-seat --shell=kiosk --xwayland \
     --idle-time=0 --socket=wayland-9 >/tmp/weston.log 2>&1 &
 server=$!
 tries=0

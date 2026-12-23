@@ -6,7 +6,9 @@
 #
 #   aerynos-root.sh make PKG...       create /roots/base (needs moss in /moss,
 #                                     taken from its .stone package)
-#   aerynos-root.sh enter COMMAND...  run a command as root in a fresh copy
+#   aerynos-root.sh enter SLOT COMMAND...
+#                                     run a command as root in a copy; each app
+#                                     measured at the same time has its own slot
 #
 # Runs in a debian:trixie-slim container that may mount (CAP_SYS_ADMIN).
 set -eu
@@ -62,17 +64,37 @@ make_base() {
         moss -y cache prune'
 }
 
-enter() {
-    root=$(mktemp -d /roots/app-XXXXXX)
-    trap 'rm -rf "$root"' EXIT
-    chmod 755 "$root"
+new_copy() {
+    rm -rf "$1"
+    mkdir "$1"
+    chmod 755 "$1"
     # moss never changes an installed file, it links to it: do the same
-    mkdir "$root/.moss"
-    cp -al "$base/usr" "$root/"
-    cp -al "$base/.moss/assets" "$root/.moss/"
+    mkdir "$1/.moss"
+    cp -al "$base/usr" "$1/"
+    cp -al "$base/.moss/assets" "$1/.moss/"
     (cd "$base" && tar -cf - --exclude=./usr --exclude=./.moss/assets .) |
-        tar -xpf - -C "$root"
+        tar -xpf - -C "$1"
+}
+
+# enter SLOT COMMAND...: the copy of a slot serves again if it can be put back
+# as it was: /usr by moss, the rest from the base. Much faster than a new copy.
+enter() {
+    root=/roots/slot-$1
+    shift
+    [ -e "$root/.clean" ] || new_copy "$root"
+    rm -f "$root/.clean"
     run_in "$root" "$@"
+    # moss keeps the removed app until its old states are removed
+    run_in "$root" bash -ec '
+        states=$(moss state list | sed -n "s/^State #\([0-9]*\).*/\1/p" | sort -n)
+        for state in $(echo "$states" | sed "\$d"); do
+            moss -y state remove "$state"
+        done' >&2
+    for folder in etc home opt root run snap srv tmp var; do
+        rm -rf "${root:?}/$folder"
+        [ ! -e "$base/$folder" ] || cp -a "$base/$folder" "$root/"
+    done
+    touch "$root/.clean"
 }
 
 action=$1

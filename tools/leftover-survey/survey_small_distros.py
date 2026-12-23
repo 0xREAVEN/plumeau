@@ -127,7 +127,14 @@ FROM aclemons/slackware:15.0-full
 COPY xvfb-run-slackware /usr/local/bin/xvfb-run
 """
         + HOME_FOLDERS
-        + SIMPLE_LOGIN,
+        + SIMPLE_LOGIN
+        # As on a running Slackware: the machine id D-Bus makes when it starts,
+        # and the groups `adduser` proposes (JACK apps are only for "audio").
+        + """\
+RUN dbus-uuidgen --ensure && usermod -g users \\
+       -G audio,cdrom,floppy,plugdev,video,power,netdev,lp,scanner,input tester \\
+    && chown -R tester:users /home/tester /run/user/1000
+""",
         results="results-slackware",
         install="mkdir -p /var/tmp/survey && cd /var/tmp/survey && "
         'for url in {}; do wget -q -t 5 "$url" || exit 1; '
@@ -156,7 +163,7 @@ COPY xvfb-run-slackware /usr/local/bin/xvfb-run
         remove="moss -y pkg remove {}",
         files="moss pkg info -f {} | sed -n 's|^ *\\(/.*\\) ([0-9a-f]*)$|\\1|p'",
         owned="true",  # packages only hold files in /usr
-        noise=("/etc/moss",),
+        noise=("/etc/moss", "/var/lib/moss"),
         kept=("/.moss",),
         options=(
             "--cap-add=SYS_ADMIN",
@@ -165,7 +172,7 @@ COPY xvfb-run-slackware /usr/local/bin/xvfb-run
             "--security-opt=systempaths=unconfined",
             f"--volume={AERYNOS_ROOTS}:/roots",
         ),
-        enter=("/survey/aerynos-root.sh", "enter"),
+        enter=("/survey/aerynos-root.sh", "enter", "{slot}"),
     ),
 }
 
@@ -204,7 +211,7 @@ def cmd_run(args: argparse.Namespace) -> None:
     # gives for each one the package files to install, dependencies first.
     plan = json.loads(args.plan.read_text()) if args.plan else {}
 
-    def work(package: str, _slot: int) -> str:
+    def work(package: str, slot: int) -> str:
         output, error = run_container(
             [
                 *distro.options,
@@ -213,7 +220,7 @@ def cmd_run(args: argparse.Namespace) -> None:
                 "-v",
                 f"{HERE}:/survey:ro",
                 image_name(args.distro),
-                *distro.enter,
+                *[word.replace("{slot}", str(slot)) for word in distro.enter],
                 "python3",
                 "/survey/survey_small_distros.py",
                 args.distro,
@@ -348,6 +355,17 @@ def new_system_paths(distro: Distro, before: set[str]) -> list[str]:
     return roots
 
 
+def kept_configuration(files: list[str]) -> list[str]:
+    """Slackware: configuration files put in place by the packages.
+
+    A package holds /etc/x.new, and its install script renames it to /etc/x.
+    removepkg does not know about /etc/x, so it stays. This finds it even for
+    an official package, installed (and removed) before the first snapshot.
+    """
+    names = [f.removesuffix(".new") for f in files if f.endswith(".new")]
+    return [name for name in names if os.path.lexists(name)]
+
+
 def without_sandbox(command: list[str], files: list[str]) -> list[str]:
     """Chromium's own sandbox cannot start in a container: turn it off.
 
@@ -376,6 +394,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
         names = [file.rsplit("-", 3)[0] for file in files_in]
         if len(names) == 1:
             shell("removepkg {} || true", args.package)
+    owned_before = set(shell(distro.owned).splitlines())
     system_before = system_snapshot()
     users_before = users()
     kept_before = tree_size(distro.kept)
@@ -385,15 +404,28 @@ def cmd_inside(args: argparse.Namespace) -> None:
     command = without_sandbox(command, files)
     if distro.login_shell:
         command = ["bash", "-lc", f"exec {shlex.join(command)}"]
+    if args.distro == "slackware":
+        files = shell(distro.owned).splitlines()  # with the added dependencies
+        files = [f for f in files if f not in owned_before]
     before = snapshot()
 
     run, exit_code = launch(command, args.seconds)
+    if exit_code == 133 and "--no-sandbox" not in command:
+        # Chromium's sandbox stopped it, in an app whose files do not show it
+        if distro.login_shell:
+            command[-1] += " --no-sandbox"
+        else:
+            command.append("--no-sandbox")
+        run, exit_code = launch(command, args.seconds)
     if run.returncode != 0:
         # the app was not even started: "nothing left" would be wrong
         sys.exit(f"could not start a session: {run.stderr[-1000:]}")
 
     shell(distro.remove, *names)
     after = snapshot()
+    system = set(new_system_paths(distro, system_before))
+    if args.distro == "slackware":
+        system.update(kept_configuration(files))
     json.dump(
         {
             "package": args.package,
@@ -416,7 +448,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
                 for path, size in new_roots(before, after).items()
             ],
             "system": {
-                "after_remove": new_system_paths(distro, system_before),
+                "after_remove": sorted(system),
                 "users": sorted(users() - users_before),
                 # bytes the package manager still keeps for the removed packages
                 "kept_by_package_manager": tree_size(distro.kept) - kept_before,
@@ -443,7 +475,11 @@ def cmd_report(args: argparse.Namespace) -> None:
         for i in data["leftovers"]:
             text = f"`{i['path']}` ({human(i['size'])})"
             (shared if is_shared(i["path"]) else own).append(text)
-        system = [f"`{path}`" for path in data["system"]["after_remove"]]
+        system = [
+            f"`{path}`"
+            for path in data["system"]["after_remove"]
+            if not path.startswith(DISTROS[args.distro].noise)
+        ]
         print(
             f"| {data['package']} | {ran_text(data)} | {cell(own)} "
             f"| {cell(shared)} | {cell(system)} |"
