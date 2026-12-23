@@ -146,8 +146,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `flatpak build`, it was all selected although nothing had been
   uninstalled. `plumeau clean` says how to name leftovers when none is
   selected in advance.
-- Flatpak: a subfolder that cannot be read stops the scan with an error,
-  instead of being left out of the size shown before removing.
+- Flatpak: a subfolder that cannot be read no longer stops the whole scan.
+  The app is listed, and its reason says that it takes more space than
+  shown.
+- The backup of system files keeps their access lists, extended attributes
+  and SELinux labels, and the command that puts them back restores them.
 - `plumeau scan | head` no longer ends with a Python error.
 - `plumeau clean` accepts a folder typed with a trailing `/` (as the Tab
   key writes it), and a path typed as it really is always names that

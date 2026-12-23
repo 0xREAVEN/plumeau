@@ -45,6 +45,9 @@ fi
 [ -f /etc/passwd ] || fail "/etc/passwd was deleted"
 
 echo "the root helper backs up, then deletes"
+# An access list: the account "nobody" may read the file.
+apt-get install -y -qq --no-install-recommends acl >/dev/null
+setfacl --modify user:nobody:r /etc/nanorc
 archive="$("$@" /etc/nanorc)"
 [ ! -e /etc/nanorc ] || fail "/etc/nanorc is still there"
 # Lists are written to a file before grep reads them: with pipefail,
@@ -59,8 +62,10 @@ echo "a new scan no longer reports it"
 grep -q /etc/nanorc /tmp/scan.json && fail "/etc/nanorc still reported"
 
 echo "the backup puts the file back, as plumeau says"
-tar -xzf "$archive" -C /
+tar -xzf "$archive" -C / --acls --xattrs --xattrs-include='*' --selinux
 [ -f /etc/nanorc ] || fail "/etc/nanorc was not restored from $archive"
+getfacl --absolute-names /etc/nanorc >/tmp/acl.txt
+grep -qx "user:nobody:r--" /tmp/acl.txt || fail "the access list was not restored"
 rm /etc/nanorc
 
 echo "reinstalling with --force-confmiss gets the file back, as plumeau says"

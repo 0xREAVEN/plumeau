@@ -102,9 +102,14 @@ def notes(selected: list[Residue], backup: Path | None) -> list[str]:
     if backup is not None:
         lines += [
             _("Backup of the system files: {path}").format(path=backup),
-            # tar saved the paths without their leading "/" (etc/vlc/vlcrc):
-            # extracting from "/" puts each file back where it was.
-            _("To put them back: sudo tar -xzf {path} -C /").format(path=backup),
+            # The archive holds the paths without their leading "/"
+            # (etc/vlc/vlcrc): extracting from "/" puts each file back where
+            # it was. The options also put back the access lists, the
+            # extended attributes and the SELinux labels.
+            _("To put them back: {command}").format(
+                command=f"sudo tar -xzf {backup} -C / "
+                "--acls --xattrs --xattrs-include='*' --selinux"
+            ),
         ]
         hint = deb.reinstall_hint([r for r in removed if r.needs_root])
         if hint:

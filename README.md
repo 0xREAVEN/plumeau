@@ -39,8 +39,12 @@ To put system files back, extract the archive from `/`, as plumeau
 reminds you after removing:
 
 ```sh
-sudo tar -xzf /var/backups/plumeau/plumeau-<date>.tar.gz -C /
+sudo tar -xzf /var/backups/plumeau/plumeau-<date>.tar.gz -C / \
+    --acls --xattrs --xattrs-include='*' --selinux
 ```
+
+The options on the second line also put back access lists, extended
+attributes and SELinux labels.
 
 dpkg takes a missing configuration file for your own choice: if you
 install the package again, it does not put the file back. plumeau also
