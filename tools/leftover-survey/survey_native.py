@@ -72,8 +72,6 @@ EXTRA_ARGS = {
     "winboat": ["--no-sandbox"],
 }
 
-<<<<<<< HEAD
-=======
 # Alpine splits some apps: the menu entry is in one package, the program in
 # another one that nothing asks for. Both are installed and removed together.
 COMPANIONS = {
@@ -87,7 +85,6 @@ COMPANIONS = {
     "toxic-common": ["toxic"],
 }
 
->>>>>>> origin/dev
 # Each parent (.local) is named before what it holds: `install` would create it
 # for root, and the apps could not write in it.
 HOME_FOLDERS = """\
