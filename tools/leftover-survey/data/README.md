@@ -90,6 +90,10 @@ figure can be traced back to what was measured.
   28 systems of the Debian family (`survey_desktop.py base`). The tests refuse a
   definition that claims one of these paths. `raw-results-base-debian-2026-12-23.tar.gz`:
   `results-desktop/`, the full lists behind `../BASE-FILES-DEBIAN.md`.
+- `base-files-others.txt`: the same for Arch, Alpine, Void, Solus, NixOS, Gentoo,
+  Slackware and three distributions made from Arch (`base_files.py all base`).
+  `raw-results-base-others-2026-12-23.tar.gz`: `base-files/`, the full lists
+  behind `../BASE-FILES-OTHERS.md`.
 - `SHA256SUMS`: checksums of these archives and of the package map (`sha256sum -c SHA256SUMS`).
 
 To read them with the scripts:
