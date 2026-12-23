@@ -20,6 +20,9 @@ action, asked to quit (SIGTERM, as when closing its window), then removed
 home folder afterwards counts. What a Flatpak only **declares** it may write
 is listed apart.
 
+Homebrew packages, which Bazzite users install: see
+[FINDINGS-homebrew.md](FINDINGS-homebrew.md) (3139 packages, 2026-12-23).
+
 > **Measured on Arch Linux packages, not Debian.** plumeau targets Debian 13
 > and Bazzite; Debian paths are expected to match in most cases but were not
 > checked (see [Limits](#limits)).
@@ -804,11 +807,15 @@ Needs Docker and a few GB of free disk. From this folder:
         --apt-proxy http://172.17.0.1:3142   # a long run, with apt-cacher-ng
     ./survey_native.py --distro fedora run gimp vlc --jobs 30 --skip-done \
         --preinstall data/fedora-common-packages.txt   # same for arch
+    ./survey_commands.py --distro debian run htop tig --jobs 32 --skip-done \
+        --preinstall data/debian-common-packages.txt \
+        --apt-proxy http://172.17.0.1:3142   # packages without a menu entry
     ./survey_snap.py start --containers 7   # snaps: start snapd first
     ./survey_snap.py run gimp code --jobs 21 --skip-done
     ./survey.py report                 # Markdown tables from out/
     ./survey.py shared                 # places written by several apps
     ./survey_native.py report
+    ./survey_commands.py --distro debian report
     ./survey_snap.py report
     ./survey_snap_commands.py report   # snaps without a window: SNAP-COMMANDS.md
     ./survey.py cleanup && ./survey_native.py cleanup   # add --distro for the others
