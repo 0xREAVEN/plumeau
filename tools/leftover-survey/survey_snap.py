@@ -222,6 +222,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
         home = Path(f"/home/{user}")
         folders = [".config", ".cache", ".local", ".local/share", ".local/state"]
         folders += ["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos"]
+        folders += ["Public", "Templates"]
         for folder in folders:
             (home / folder).mkdir()
             os.chown(home / folder, uid, uid)
@@ -274,7 +275,8 @@ def cmd_inside(args: argparse.Namespace) -> None:
     for path in snapshots:
         number = re.match(r"\d+", path.name)
         if number:
-            snap("forget", number[0])
+            with alone():
+                snap("forget", number[0])
     shutil.rmtree(f"/tmp/snap-private-tmp/snap.{name}", ignore_errors=True)
 
 
