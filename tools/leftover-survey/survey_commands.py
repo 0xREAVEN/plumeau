@@ -70,6 +70,12 @@ DEBIAN_LISTS = (
     "--no-install-recommends {} && apt-get clean && apt-cache gencaches"
 )
 DEBIAN_INSTALL = "eatmydata apt-get install -y -q -o Acquire::Retries=5 {}"
+# To remove a package, apt does not need the list of the 70,000 it could install
+DEBIAN_REMOVE = (
+    "mkdir -p /tmp/apt/lists/partial /tmp/apt/archives/partial "
+    "&& eatmydata apt-get remove -y -q --autoremove "
+    "-o Dir::State::Lists=/tmp/apt/lists -o Dir::Cache=/tmp/apt {}"
+)
 # What `apt-get purge ~c` does, without starting apt when there is nothing to do
 DEBIAN_PURGE = (
     "dpkg-query -W -f '${{db:Status-Status}} ${{binary:Package}}\\n' "
@@ -81,7 +87,10 @@ def distro_named(name: str) -> Distro:
     distro = DISTROS[name]
     if name == "debian":
         return distro._replace(
-            install=DEBIAN_INSTALL, preinstall=DEBIAN_LISTS, purge=DEBIAN_PURGE
+            install=DEBIAN_INSTALL,
+            preinstall=DEBIAN_LISTS,
+            remove=DEBIAN_REMOVE,
+            purge=DEBIAN_PURGE,
         )
     return distro
 
