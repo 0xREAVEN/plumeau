@@ -172,7 +172,10 @@ plumeau clean         # shows what it will remove, asks, then removes
 
 `plumeau clean` takes only the leftovers that are certain and hold nothing
 precious, the ones ticked in advance in the window. Name others to take
-them instead: `plumeau clean /etc/vlc/vlcrc`. Removing system files asks
+them instead: `plumeau clean ~/.var/app/org.gimp.GIMP`. Data of Flatpak
+apps is never ticked in advance: Flatpak knows that an app is not
+installed, not that you uninstalled it. It may only be missing for now,
+e.g. after installing the system again and keeping `/home`. Removing system files asks
 for your administrator password through pkexec (`sudo apt install pkexec`
 if it is missing).
 

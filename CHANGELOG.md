@@ -140,6 +140,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   although `grub-pc` uses it.
 - Deb: a configuration file flagged both `obsolete` and
   `remove-on-upgrade` by dpkg is read correctly.
+- Flatpak: data of apps that are not installed is now `likely` instead of
+  `certain`, and never selected in advance. After installing the system
+  again and keeping `/home`, or for an app only built with
+  `flatpak build`, it was all selected although nothing had been
+  uninstalled. `plumeau clean` says how to name leftovers when none is
+  selected in advance.
 - Flatpak: a subfolder that cannot be read stops the scan with an error,
   instead of being left out of the size shown before removing.
 - `plumeau scan | head` no longer ends with a Python error.

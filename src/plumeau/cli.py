@@ -120,7 +120,17 @@ def clean_command(
         # Safety rule 3: only what would be ticked in advance.
         selected = [r for r in residues if selection.preselected(r)]
     if not selected:
-        print(_("Nothing to remove."))
+        if residues:
+            # Do not let the user believe that the scan found nothing.
+            print(
+                _(
+                    "Nothing is selected in advance. See the leftovers with "
+                    '"plumeau scan", then name the ones to remove: '
+                    "plumeau clean <path>"
+                )
+            )
+        else:
+            print(_("Nothing to remove."))
         return 0
 
     # Safety rule 5: a summary before any action.
