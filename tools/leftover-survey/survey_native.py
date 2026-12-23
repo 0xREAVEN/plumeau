@@ -59,10 +59,12 @@ EXTRA_ARGS = {
     "bitwarden": ["--no-sandbox"],
 }
 
+# Each parent (.local) is named before what it holds: `install` would create it
+# for root, and the apps could not write in it.
 HOME_FOLDERS = """\
 RUN useradd -m -u 1000 tester \\
     && install -d -m 700 -o tester -g tester /run/user/1000 \\
-    && cd /home/tester && install -d -o tester -g tester .config .cache \\
+    && cd /home/tester && install -d -o tester -g tester .config .cache .local \\
        .local/share .local/state Desktop Documents Downloads Music Pictures Videos
 """
 
