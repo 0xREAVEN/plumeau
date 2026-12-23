@@ -63,13 +63,15 @@ RESULTS = "results-gnome"
 
 # The desktop as each distribution installs it, plus what the survey needs:
 # python3-dbusmock imitates the system services a container does not have. The
-# libraries on the "gir" line are the ones extensions ask the user to install.
+# libraries named "gir1.2-..." are the ones extensions ask the user to install.
 DOCKERFILES = {
     "48": """\
 FROM debian:trixie-slim
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \\
        gnome-core dbus dconf-cli python3-dbusmock procps openssl python3-nautilus \\
-       gir1.2-gtop-2.0 gir1.2-gda-5.0 \\
+       gir1.2-gtop-2.0 gir1.2-gda-5.0 gir1.2-gmenu-3.0 gir1.2-ecal-2.0 \\
+       gir1.2-ebook-1.2 gir1.2-goa-1.0 gir1.2-gudev-1.0 gir1.2-gsound-1.0 \\
+       gir1.2-vte-3.91 gir1.2-dbusmenu-glib-0.4 gir1.2-webkit-6.0 \\
     && rm -rf /var/lib/apt/lists/*
 """
     + HOME_FOLDERS,
