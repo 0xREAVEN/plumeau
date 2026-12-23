@@ -352,6 +352,21 @@ SHARED = {
     ]
 }
 
+# What a new user finds in their home after the first login on a system just
+# installed, before any app. One file per family of distributions, measured by
+# tools/leftover-survey/survey_desktop.py and the like. "#" starts a comment.
+BASE_FILES = sorted(
+    (APPS.parents[2] / "tools" / "leftover-survey" / "data").glob("base-files-*.txt")
+)
+
+
+def read_base_files(text: str) -> set[PurePosixPath]:
+    lines = [line.partition("#")[0].strip() for line in text.splitlines()]
+    return {PurePosixPath(line) for line in lines if line}
+
+
+SHARED |= {path for file in BASE_FILES for path in read_base_files(file.read_text())}
+
 FILES = sorted(APPS.glob("*.toml"))
 
 
@@ -420,6 +435,20 @@ def test_there_are_definitions() -> None:
     assert FILES
 
 
+def test_there_are_base_files() -> None:
+    assert BASE_FILES
+
+
+@pytest.mark.parametrize("file", BASE_FILES, ids=lambda f: f.name)
+def test_base_files_are_exact_paths_in_the_home(file: Path) -> None:
+    # A line such as "~/.config" would silently refuse every definition.
+    too_wide = {PurePosixPath(path) for path in PLACEHOLDERS.values()}
+    too_wide.add(PurePosixPath("~/.local"))
+    for path in read_base_files(file.read_text()):
+        assert path.parts[0] == "~" and path not in too_wide, path
+        assert not any(c in str(path)[1:] for c in "~*?"), path
+
+
 @pytest.mark.parametrize("file", FILES, ids=lambda f: f.name)
 def test_definition_follows_the_specification(file: Path) -> None:
     check(read(file), file.name)
@@ -479,6 +508,7 @@ def paths(*entries: tuple[str, str]) -> list[dict[str, str]]:
         app(paths=paths(("{nope}/app", "settings"))),
         app(paths=paths(("{config}/dconf", "settings"))),  # shared
         app(paths=paths(("{config}/gtk-3.0/bookmarks", "settings"))),  # inside
+        app(paths=paths(("{config}/cinnamon-session", "settings"))),  # base file
         app(paths=paths(("{home}/.config/app", "settings"))),  # use {config}
         app(paths=paths(("{home}/Documents/app", "profile"))),
         app(paths=paths(("{config}/autostart", "autostart"))),
