@@ -37,6 +37,8 @@ def fake_dpkg_query(
     )
     command.chmod(0o755)
     monkeypatch.setenv("PATH", str(command.parent))
+    # Does not exist, unless the test writes it.
+    monkeypatch.setattr(deb, "UCF_REGISTRY", tmp_path / "registry")
 
 
 def make_file(path: Path, size: int) -> Path:
@@ -109,6 +111,40 @@ def test_file_now_shipped_by_installed_package_is_not_reported(
     )
 
     assert [r.path for r in deb.scan()] == [other]
+
+
+def test_file_handled_by_ucf_for_installed_package_is_not_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Seen on Debian 13 with /etc/default/grub: a conffile of
+    # grub-cloud-amd64 (removed), and used by grub-pc (installed) through
+    # ucf, which dpkg knows nothing about.
+    grub = make_file(tmp_path / "etc" / "default" / "grub", 10)
+    # Handled by ucf too, but for packages that are gone: still leftovers.
+    removed = make_file(tmp_path / "etc" / "removed.conf", 10)
+    purged = make_file(tmp_path / "etc" / "purged.conf", 10)
+    fake_dpkg_query(
+        tmp_path,
+        monkeypatch,
+        f"grub-cloud-amd64 config-files\n {grub} aaaa\n {removed} bbbb\n"
+        f" {purged} cccc\ngrub-pc installed\n\n",
+    )
+    # The separator that ucf writes: a space, a tab, a space.
+    (tmp_path / "registry").write_text(
+        f"grub-pc \t {grub}\ngrub-cloud-amd64 \t {removed}\nlong-gone \t {purged}\n"
+    )
+
+    assert [r.path for r in deb.scan()] == [removed, purged]
+
+
+def test_unexpected_ucf_registry_stops_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_dpkg_query(tmp_path, monkeypatch, "vlc installed\n\n")
+    (tmp_path / "registry").write_text("weird\n")
+
+    with pytest.raises(ValueError, match="weird"):
+        deb.scan()
 
 
 def test_unexpected_file_list_stops_the_scan(
