@@ -153,6 +153,8 @@ RUN dbus-uuidgen --ensure && usermod -g users \\
             "/var/log/removed_",
         ),
         kept=(),
+        # some audio apps have these rights and do not start without them
+        options=("--cap-add=SYS_NICE", "--cap-add=IPC_LOCK"),
         login_shell=True,
     ),
     "aerynos": Distro(

@@ -735,6 +735,11 @@ SHARED = {
     "~/.local/share/desktop-directories",
     "~/.local/share/fonts",
     "~/.local/share/gsettings-data-convert",  # old GTK apps (GConf), Slackware
+    # Solus, Slackware and AerynOS survey (2026-12-23): libraries and KDE families
+    "~/.cache/samba",
+    "~/.config/akonadi_akonotes_resource_0rc",
+    "~/.config/knfsshare",
+    "~/.local/share/akonadi_maildir_resource_0",
     "~/.local/share/keyrings",
     "~/.local/share/sounds",
     "~/.thumbnails",

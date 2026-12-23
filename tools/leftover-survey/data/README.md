@@ -15,6 +15,11 @@ figure can be traced back to what was measured.
   874 earlier ones measured again, to unpack over the first archive;
   `results-flatpak-other/`: 1513 apps of other sources, named
   `<source>__<id>.json`.
+- `raw-results-small-distros-2026-12-23.tar.gz`: 949 Solus, 1986 Slackware and
+  252 AerynOS packages (`survey_small_distros.py`), for
+  `../FINDINGS-small-distros.md`. `small-distros-apps.json`: the candidates of
+  Solus and AerynOS; `solus-common-packages.txt` and
+  `aerynos-base-packages.txt`: what their test systems hold.
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of
