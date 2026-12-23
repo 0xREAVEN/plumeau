@@ -17,26 +17,26 @@ Gentoo compiles packages on the user's machine, from recipes (*ebuilds*). Since
 
 ## Main results
 
-1. **Half of the apps leave something of their own in the home**: 456 of 910
-   (50 %), 185 (20 %) only touch shared places, 269 (30 %) leave nothing.
+1. **Half of the apps leave something of their own in the home**: 452 of 910
+   (50 %), 189 (21 %) only touch shared places, 269 (30 %) leave nothing.
    Debian, Fedora and Arch gave 53 to 55 %.
 2. **The places are the same as on the other distributions.** For the packages
    with the same name that left something of their own in both:
 
    | | In both | Exactly the same places | Some in common | None |
    |---|---|---|---|---|
-   | Gentoo and Debian | 281 | 206 (73 %) | 67 | 8 |
-   | Gentoo and Fedora | 266 | 200 (75 %) | 61 | 5 |
-   | Gentoo and Arch | 258 | 222 (86 %) | 31 | 5 |
+   | Gentoo and Debian | 279 | 207 (74 %) | 64 | 8 |
+   | Gentoo and Fedora | 265 | 202 (76 %) | 58 | 5 |
+   | Gentoo and Arch | 258 | 228 (88 %) | 25 | 5 |
 
    The few with nothing in common are other versions: Scribus 1.7 writes
    `~/.config/scribus-1.7`, 1.6 writes `~/.config/scribus`. So app definitions
    need no Gentoo variant, only the old and new places of each app.
-3. **A name does not tell whose folder it is**: 28 % of the 840 places have a
-   name unrelated to the package (23 to 26 % elsewhere). For 86 of the 456 apps,
+3. **A name does not tell whose folder it is**: 25 % of the 814 places have a
+   name unrelated to the package (23 to 26 % elsewhere). For 86 of the 452 apps,
    nothing is in `~/.config`, `~/.cache` or `~/.local`.
-4. **127 places, from 98 apps, had never been seen** in the earlier batches, in
-   any format. Gentoo ships apps the others do not, such as Moneydance
+4. **126 places, from 98 apps, had never been seen** in the results of
+   2026-12-22, in any format. Gentoo ships apps the others do not, such as Moneydance
    (`~/.moneydance`) and MegaMek (`~/.megamek`).
 5. **Nine apps make a visible folder**: `~/Zotero`, `~/Calibre Library`,
    `~/thunderbird`, `~/logseq`, `~/gPodder`, `~/gtk-gnutella-downloads`,
@@ -46,8 +46,7 @@ Gentoo compiles packages on the user's machine, from recipes (*ebuilds*). Since
    see this, see "Two faults" below.
 7. **`~/.local/share/keyrings` is written by 15 apps** (Slack, Spotify, Vivaldi,
    Edge, Geary...). It holds the user's saved passwords and must never be
-   offered. The survey's shared list does not have it yet, so the table shows
-   it as the app's own.
+   offered: it is in the shared list.
 8. **System folders**: 65 of 910 (7 %) leave something new in `/etc`, `/var`,
    `/opt`, `/srv` or `/usr/local`, nearly always made at install time and listed
    by no package: `/etc/ssl/certs/java` (27 apps), `/etc/java-config-2` (26),
