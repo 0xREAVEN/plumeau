@@ -602,6 +602,8 @@ def ran_text(data: dict[str, Any]) -> str:
     Before 2026-12-22 the test was fooled by background helpers and by
     processes that had already ended: those results cannot tell.
     """
+    if data.get("exit_code"):  # neither 0 nor null: see cmd_inside
+        return f"stopped (error {data['exit_code']})"
     if not data["still_running_at_stop"]:
         return "exited"
     return "yes" if "exit_code" in data else "not known"
@@ -640,6 +642,7 @@ FORMATS = {
     "results-native": "arch",
     "results-deb": "deb",
     "results-rpm": "rpm",
+    "results-xbps": "void",
     "results-snap": "snap",
 }
 
