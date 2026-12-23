@@ -642,6 +642,7 @@ FORMATS = {
     "results-deb": "deb",
     "results-rpm": "rpm",
     "results-snap": "snap",
+    "results-apk": "apk",
 }
 
 
