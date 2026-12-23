@@ -2,7 +2,12 @@
 
 Each Flatpak app keeps its user data in ~/.var/app/<app ID>. Uninstalling
 the app does not remove that folder (unless asked with --delete-data), so
-a folder there whose app is no longer installed is a leftover.
+a folder there whose app is not installed is probably a leftover.
+
+Only probably: Flatpak tells which apps are installed, not which ones were
+uninstalled. After installing the system again and keeping /home, the
+folders are there before their apps are back. So this data is reported as
+"likely", and never selected in advance.
 """
 
 import os
@@ -19,6 +24,10 @@ from plumeau.model import Caution, Confidence, Residue
 # periods, e.g. "org.videolan.VLC". A folder with another kind of name was
 # not created by Flatpak.
 APP_ID = re.compile(r"[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*){2,}", re.ASCII)
+
+# Flatpak creates these folders in ~/.var/app/<app ID> each time it starts
+# the app, before anything else.
+CREATED_AT_START = ("cache", "config", "data")
 
 # Files that exist only inside a container (Docker, Podman, Distrobox,
 # Toolbox). There, the home folder is often the real one, but "flatpak
@@ -120,19 +129,28 @@ def scan() -> list[Residue]:
             folder.name in installed
             or not folder.is_dir(follow_symlinks=False)
             or not APP_ID.fullmatch(folder.name)
+            or not _was_started(folder)
         ):
             continue
-        size, modified = _measure(folder)
+        size, modified, complete = _measure(folder)
+        reason = _("Flatpak app {app} is not installed on this system").format(
+            app=folder.name
+        )
+        if not complete:
+            # Safety rule 5: never show too small a size without saying so.
+            reason += " " + _(
+                "(some of its folders cannot be read: it takes more space than shown)"
+            )
         residues.append(
             Residue(
                 path=folder,
                 size=size,
                 origin=folder.name,
                 description=_("Data of the Flatpak app {app}").format(app=folder.name),
-                reason=_("Flatpak app {app} is no longer installed").format(
-                    app=folder.name
-                ),
-                confidence=Confidence.CERTAIN,
+                reason=reason,
+                # Not CERTAIN: the app may only be missing for now, see the
+                # top of this file.
+                confidence=Confidence.LIKELY,
                 caution=Caution.NORMAL,
                 backend="flatpak",
                 modified=modified,
@@ -142,22 +160,40 @@ def scan() -> list[Residue]:
     return residues
 
 
-def _measure(folder: Path) -> tuple[int, date]:
-    """Return the total size of the files in folder and their latest change."""
+def _was_started(folder: Path) -> bool:
+    """Tell whether the app that this folder is named after ever ran.
+
+    Other programs create such folders for apps that were never installed.
+    At the first login, KDE Plasma prepares one for each web browser it
+    knows, and Bazzite gives every new user one for virt-manager. Calling
+    them leftovers would be a guess (safety rule 4).
+    """
+    return all((folder / name).is_dir() for name in CREATED_AT_START)
+
+
+def _measure(folder: Path) -> tuple[int, date, bool]:
+    """Return the total size of the files in folder and their latest change.
+
+    The last value is False if some subfolders could not be read: the
+    real size is then larger.
+    """
+    refused: list[OSError] = []
+
+    def on_error(error: OSError) -> None:
+        # Without this function, walk() skips a subfolder it cannot read
+        # without a word. One closed folder must not stop the whole scan,
+        # but any other error, e.g. a failing disk, does.
+        if not isinstance(error, PermissionError):
+            raise error
+        refused.append(error)
+
     size = 0
     latest = folder.lstat().st_mtime
     # walk() does not follow symbolic links, so we never count files that
-    # live outside the folder. By default it skips a subfolder it cannot
-    # read, without a word: the size shown before removing would then be
-    # too small (safety rule 5). Stop with the error instead.
-    for directory, _subfolders, files in folder.walk(on_error=_stop):
+    # live outside the folder.
+    for directory, _subfolders, files in folder.walk(on_error=on_error):
         for name in files:
             info = (directory / name).lstat()
             size += info.st_size
             latest = max(latest, info.st_mtime)
-    return size, date.fromtimestamp(latest)
-
-
-def _stop(error: OSError) -> None:
-    """Make walk() stop on an error, instead of skipping a folder."""
-    raise error
+    return size, date.fromtimestamp(latest), not refused

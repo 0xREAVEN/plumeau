@@ -1,0 +1,1018 @@
+{
+ "docker": {
+  "homebrew": 740736,
+  "debian": 16932
+ },
+ "docker-buildx": {
+  "homebrew": 121003,
+  "debian": null
+ },
+ "docker-compose": {
+  "homebrew": 363157,
+  "debian": 14876
+ },
+ "podman": {
+  "homebrew": 210461,
+  "debian": 12500
+ },
+ "podman-compose": {
+  "homebrew": 38536,
+  "debian": 3287
+ },
+ "buildah": {
+  "homebrew": null,
+  "debian": 11763
+ },
+ "skopeo": {
+  "homebrew": 40288,
+  "debian": 3472
+ },
+ "nerdctl": {
+  "homebrew": 2826,
+  "debian": null
+ },
+ "distrobox": {
+  "homebrew": 1869,
+  "debian": 875
+ },
+ "lazydocker": {
+  "homebrew": 39988,
+  "debian": null
+ },
+ "ctop": {
+  "homebrew": 3778,
+  "debian": null
+ },
+ "dive": {
+  "homebrew": 9625,
+  "debian": null
+ },
+ "crane": {
+  "homebrew": 34158,
+  "debian": null
+ },
+ "regclient": {
+  "homebrew": 2505,
+  "debian": null
+ },
+ "oras": {
+  "homebrew": 119218,
+  "debian": null
+ },
+ "hadolint": {
+  "homebrew": 35628,
+  "debian": null
+ },
+ "lima": {
+  "homebrew": 228229,
+  "debian": null
+ },
+ "colima": {
+  "homebrew": 225942,
+  "debian": null
+ },
+ "incus": {
+  "homebrew": 4096,
+  "debian": 1203
+ },
+ "kubectl": {
+  "homebrew": 556764,
+  "debian": 375
+ },
+ "helm": {
+  "homebrew": 493847,
+  "debian": 911
+ },
+ "k9s": {
+  "homebrew": 162579,
+  "debian": null
+ },
+ "kustomize": {
+  "homebrew": 167823,
+  "debian": null
+ },
+ "kubectx": {
+  "homebrew": 52049,
+  "debian": 230
+ },
+ "stern": {
+  "homebrew": 28120,
+  "debian": null
+ },
+ "krew": {
+  "homebrew": 11643,
+  "debian": null
+ },
+ "kubecolor": {
+  "homebrew": 7735,
+  "debian": 80
+ },
+ "argocd": {
+  "homebrew": 150144,
+  "debian": null
+ },
+ "argo": {
+  "homebrew": 12105,
+  "debian": null
+ },
+ "fluxcd": {
+  "homebrew": 144611,
+  "debian": null
+ },
+ "kind": {
+  "homebrew": 56248,
+  "debian": null
+ },
+ "minikube": {
+  "homebrew": 52298,
+  "debian": null
+ },
+ "k3d": {
+  "homebrew": 100063,
+  "debian": null
+ },
+ "helmfile": {
+  "homebrew": 42338,
+  "debian": null
+ },
+ "kubeseal": {
+  "homebrew": 22398,
+  "debian": null
+ },
+ "velero": {
+  "homebrew": 16914,
+  "debian": null
+ },
+ "istioctl": {
+  "homebrew": 23785,
+  "debian": null
+ },
+ "cilium-cli": {
+  "homebrew": 15031,
+  "debian": null
+ },
+ "linkerd": {
+  "homebrew": 1160,
+  "debian": null
+ },
+ "skaffold": {
+  "homebrew": 17499,
+  "debian": null
+ },
+ "tilt": {
+  "homebrew": 110570,
+  "debian": null
+ },
+ "eksctl": {
+  "homebrew": 24566,
+  "debian": null
+ },
+ "talosctl": {
+  "homebrew": 20877,
+  "debian": null
+ },
+ "kubeadm": {
+  "homebrew": null,
+  "debian": null
+ },
+ "k0sctl": {
+  "homebrew": 310,
+  "debian": null
+ },
+ "kubeconform": {
+  "homebrew": 262339,
+  "debian": null
+ },
+ "kube-linter": {
+  "homebrew": 12472,
+  "debian": null
+ },
+ "popeye": {
+  "homebrew": 1629,
+  "debian": null
+ },
+ "kubescape": {
+  "homebrew": 7900,
+  "debian": null
+ },
+ "terraform": {
+  "homebrew": 291636,
+  "debian": null
+ },
+ "opentofu": {
+  "homebrew": 105729,
+  "debian": null
+ },
+ "terragrunt": {
+  "homebrew": 104724,
+  "debian": null
+ },
+ "terraform-docs": {
+  "homebrew": 72527,
+  "debian": null
+ },
+ "tflint": {
+  "homebrew": 41109,
+  "debian": null
+ },
+ "tfsec": {
+  "homebrew": 26351,
+  "debian": null
+ },
+ "terraform-ls": {
+  "homebrew": 5423,
+  "debian": null
+ },
+ "infracost": {
+  "homebrew": 12167,
+  "debian": null
+ },
+ "tfenv": {
+  "homebrew": 100047,
+  "debian": null
+ },
+ "tenv": {
+  "homebrew": 17676,
+  "debian": null
+ },
+ "pulumi": {
+  "homebrew": 40956,
+  "debian": null
+ },
+ "packer": {
+  "homebrew": 25376,
+  "debian": 312
+ },
+ "vagrant": {
+  "homebrew": null,
+  "debian": 1164
+ },
+ "aws-cdk": {
+  "homebrew": 28105,
+  "debian": null
+ },
+ "cfn-lint": {
+  "homebrew": 36100,
+  "debian": null
+ },
+ "checkov": {
+  "homebrew": 39137,
+  "debian": null
+ },
+ "jsonnet": {
+  "homebrew": 74440,
+  "debian": 58
+ },
+ "cue": {
+  "homebrew": 9212,
+  "debian": null
+ },
+ "atlantis": {
+  "homebrew": 1347,
+  "debian": null
+ },
+ "ansible": {
+  "homebrew": 236431,
+  "debian": 7083
+ },
+ "ansible-lint": {
+  "homebrew": 45590,
+  "debian": 778
+ },
+ "molecule": {
+  "homebrew": 2636,
+  "debian": null
+ },
+ "salt": {
+  "homebrew": null,
+  "debian": 2865
+ },
+ "puppet": {
+  "homebrew": null,
+  "debian": 2345
+ },
+ "chezmoi": {
+  "homebrew": 166920,
+  "debian": 127
+ },
+ "fabric": {
+  "homebrew": 1005,
+  "debian": 108
+ },
+ "aws-cli": {
+  "homebrew": 2359254,
+  "debian": 2455
+ },
+ "aws-sam-cli": {
+  "homebrew": 77257,
+  "debian": null
+ },
+ "aws-vault": {
+  "homebrew": 46497,
+  "debian": null
+ },
+ "azure-cli": {
+  "homebrew": 282711,
+  "debian": 837
+ },
+ "azcopy": {
+  "homebrew": 108938,
+  "debian": null
+ },
+ "google-cloud-cli": {
+  "homebrew": null,
+  "debian": 1435
+ },
+ "doctl": {
+  "homebrew": 56065,
+  "debian": null
+ },
+ "hcloud": {
+  "homebrew": 23528,
+  "debian": 79
+ },
+ "scaleway-cli": {
+  "homebrew": 7835,
+  "debian": null
+ },
+ "oci-cli": {
+  "homebrew": 46554,
+  "debian": null
+ },
+ "openstackclient": {
+  "homebrew": 7195,
+  "debian": 360
+ },
+ "flyctl": {
+  "homebrew": 202758,
+  "debian": null
+ },
+ "heroku-cli": {
+  "homebrew": 18626,
+  "debian": null
+ },
+ "cloudflared": {
+  "homebrew": 372434,
+  "debian": null
+ },
+ "rclone": {
+  "homebrew": 248589,
+  "debian": 10482
+ },
+ "s3cmd": {
+  "homebrew": 10408,
+  "debian": 810
+ },
+ "minio-client": {
+  "homebrew": 5536,
+  "debian": null
+ },
+ "github-cli": {
+  "homebrew": 3488152,
+  "debian": 10069
+ },
+ "glab": {
+  "homebrew": 467687,
+  "debian": 897
+ },
+ "tea": {
+  "homebrew": 11480,
+  "debian": null
+ },
+ "git": {
+  "homebrew": 1405532,
+  "debian": 189787
+ },
+ "git-lfs": {
+  "homebrew": 275799,
+  "debian": 5647
+ },
+ "lazygit": {
+  "homebrew": 338502,
+  "debian": 1314
+ },
+ "tig": {
+  "homebrew": 16593,
+  "debian": 3185
+ },
+ "pre-commit": {
+  "homebrew": 126215,
+  "debian": 544
+ },
+ "act": {
+  "homebrew": 65949,
+  "debian": null
+ },
+ "actionlint": {
+  "homebrew": 235806,
+  "debian": null
+ },
+ "gitlab-runner": {
+  "homebrew": 29289,
+  "debian": 1702
+ },
+ "jenkins-cli": {
+  "homebrew": null,
+  "debian": null
+ },
+ "circleci-cli": {
+  "homebrew": 28235,
+  "debian": null
+ },
+ "goreleaser": {
+  "homebrew": 25333,
+  "debian": null
+ },
+ "dagger": {
+  "homebrew": 5935,
+  "debian": null
+ },
+ "sonar-scanner": {
+  "homebrew": 44289,
+  "debian": null
+ },
+ "jfrog-cli": {
+  "homebrew": 85027,
+  "debian": null
+ },
+ "just": {
+  "homebrew": 449826,
+  "debian": 687
+ },
+ "go-task": {
+  "homebrew": 93991,
+  "debian": null
+ },
+ "make": {
+  "homebrew": 96499,
+  "debian": 167253
+ },
+ "commitizen": {
+  "homebrew": 15341,
+  "debian": null
+ },
+ "renovate": {
+  "homebrew": 22646,
+  "debian": null
+ },
+ "vault": {
+  "homebrew": 60097,
+  "debian": null
+ },
+ "openbao": {
+  "homebrew": 7725,
+  "debian": null
+ },
+ "sops": {
+  "homebrew": 100626,
+  "debian": 156
+ },
+ "age": {
+  "homebrew": 86680,
+  "debian": 1656
+ },
+ "pass": {
+  "homebrew": 6261,
+  "debian": 4899
+ },
+ "bitwarden-cli": {
+  "homebrew": 53258,
+  "debian": null
+ },
+ "1password-cli": {
+  "homebrew": null,
+  "debian": null
+ },
+ "trivy": {
+  "homebrew": 153902,
+  "debian": null
+ },
+ "grype": {
+  "homebrew": 37790,
+  "debian": null
+ },
+ "syft": {
+  "homebrew": 40486,
+  "debian": null
+ },
+ "cosign": {
+  "homebrew": 65310,
+  "debian": null
+ },
+ "gitleaks": {
+  "homebrew": 152181,
+  "debian": 215
+ },
+ "trufflehog": {
+  "homebrew": 70603,
+  "debian": null
+ },
+ "semgrep": {
+  "homebrew": 82845,
+  "debian": null
+ },
+ "snyk": {
+  "homebrew": 17828,
+  "debian": null
+ },
+ "nuclei": {
+  "homebrew": 18488,
+  "debian": null
+ },
+ "mkcert": {
+  "homebrew": 309565,
+  "debian": 810
+ },
+ "step-cli": {
+  "homebrew": 11348,
+  "debian": null
+ },
+ "certbot": {
+  "homebrew": 38923,
+  "debian": 22548
+ },
+ "lego": {
+  "homebrew": 5552,
+  "debian": 179
+ },
+ "nmap": {
+  "homebrew": 276032,
+  "debian": 54169
+ },
+ "zenmap": {
+  "homebrew": null,
+  "debian": 1110
+ },
+ "lynis": {
+  "homebrew": 2299,
+  "debian": 2691
+ },
+ "opa": {
+  "homebrew": 20516,
+  "debian": null
+ },
+ "conftest": {
+  "homebrew": 13142,
+  "debian": null
+ },
+ "wireshark-cli": {
+  "homebrew": 53648,
+  "debian": 7055
+ },
+ "wireshark-qt": {
+  "homebrew": null,
+  "debian": 11535
+ },
+ "prometheus": {
+  "homebrew": 19394,
+  "debian": 928
+ },
+ "alertmanager": {
+  "homebrew": null,
+  "debian": 194
+ },
+ "logcli": {
+  "homebrew": 13249,
+  "debian": null
+ },
+ "k6": {
+  "homebrew": 69052,
+  "debian": null
+ },
+ "htop": {
+  "homebrew": 251860,
+  "debian": 110333
+ },
+ "btop": {
+  "homebrew": 152314,
+  "debian": 24463
+ },
+ "bpytop": {
+  "homebrew": 1337,
+  "debian": 1526
+ },
+ "glances": {
+  "homebrew": 46987,
+  "debian": 3699
+ },
+ "bottom": {
+  "homebrew": 37531,
+  "debian": 349
+ },
+ "atop": {
+  "homebrew": 560,
+  "debian": 9306
+ },
+ "iotop": {
+  "homebrew": null,
+  "debian": 31221
+ },
+ "nvtop": {
+  "homebrew": 8371,
+  "debian": 5051
+ },
+ "lnav": {
+  "homebrew": 9013,
+  "debian": 2384
+ },
+ "goaccess": {
+  "homebrew": 4550,
+  "debian": 1879
+ },
+ "ncdu": {
+  "homebrew": 35708,
+  "debian": 26405
+ },
+ "sysstat": {
+  "homebrew": 383,
+  "debian": 49511
+ },
+ "fio": {
+  "homebrew": 6409,
+  "debian": 5211
+ },
+ "stress-ng": {
+  "homebrew": 38621,
+  "debian": 4017
+ },
+ "openssh": {
+  "homebrew": 62793,
+  "debian": 297004
+ },
+ "mosh": {
+  "homebrew": 65265,
+  "debian": 5908
+ },
+ "sshfs": {
+  "homebrew": 9530,
+  "debian": 54974
+ },
+ "sshuttle": {
+  "homebrew": 28450,
+  "debian": 674
+ },
+ "sshpass": {
+  "homebrew": 81412,
+  "debian": 13238
+ },
+ "autossh": {
+  "homebrew": 12601,
+  "debian": 2705
+ },
+ "teleport": {
+  "homebrew": 11565,
+  "debian": null
+ },
+ "tailscale": {
+  "homebrew": 171280,
+  "debian": 22049
+ },
+ "wireguard-tools": {
+  "homebrew": 36444,
+  "debian": 24620
+ },
+ "openvpn": {
+  "homebrew": 47936,
+  "debian": 26174
+ },
+ "rsync": {
+  "homebrew": 161028,
+  "debian": 161469
+ },
+ "lftp": {
+  "homebrew": 16601,
+  "debian": 6577
+ },
+ "filezilla": {
+  "homebrew": null,
+  "debian": 10029
+ },
+ "putty": {
+  "homebrew": 22833,
+  "debian": 3215
+ },
+ "remmina": {
+  "homebrew": null,
+  "debian": 17549
+ },
+ "tigervnc": {
+  "homebrew": null,
+  "debian": 3871
+ },
+ "freerdp": {
+  "homebrew": 40888,
+  "debian": 2147
+ },
+ "anydesk": {
+  "homebrew": null,
+  "debian": 6049
+ },
+ "rustdesk": {
+  "homebrew": null,
+  "debian": null
+ },
+ "mtr": {
+  "homebrew": 37569,
+  "debian": 11583
+ },
+ "bind": {
+  "homebrew": 17207,
+  "debian": 250008
+ },
+ "doggo": {
+  "homebrew": 11916,
+  "debian": null
+ },
+ "iperf3": {
+  "homebrew": 93071,
+  "debian": 19689
+ },
+ "tcpdump": {
+  "homebrew": 12995,
+  "debian": 55479
+ },
+ "socat": {
+  "homebrew": 65500,
+  "debian": 93420
+ },
+ "termshark": {
+  "homebrew": 526,
+  "debian": 241
+ },
+ "ngrok": {
+  "homebrew": null,
+  "debian": null
+ },
+ "postgresql": {
+  "homebrew": 176907,
+  "debian": 8602
+ },
+ "pgcli": {
+  "homebrew": 15129,
+  "debian": 262
+ },
+ "mycli": {
+  "homebrew": 31258,
+  "debian": 457
+ },
+ "mariadb-clients": {
+  "homebrew": 110751,
+  "debian": 34813
+ },
+ "redis": {
+  "homebrew": 350340,
+  "debian": 14058
+ },
+ "mongosh": {
+  "homebrew": 126321,
+  "debian": null
+ },
+ "dbeaver": {
+  "homebrew": null,
+  "debian": 3323
+ },
+ "pgadmin4": {
+  "homebrew": null,
+  "debian": 791
+ },
+ "kcat": {
+  "homebrew": 10418,
+  "debian": 128
+ },
+ "mosquitto": {
+  "homebrew": 25443,
+  "debian": 5121
+ },
+ "etcd": {
+  "homebrew": 9025,
+  "debian": 259
+ },
+ "consul": {
+  "homebrew": null,
+  "debian": null
+ },
+ "nomad": {
+  "homebrew": 3,
+  "debian": null
+ },
+ "restic": {
+  "homebrew": 32038,
+  "debian": 5560
+ },
+ "borg": {
+  "homebrew": 4756,
+  "debian": 8461
+ },
+ "borgmatic": {
+  "homebrew": 2334,
+  "debian": 1320
+ },
+ "kopia": {
+  "homebrew": 2439,
+  "debian": null
+ },
+ "duplicity": {
+  "homebrew": 2747,
+  "debian": 12899
+ },
+ "qemu": {
+  "homebrew": 256480,
+  "debian": 31392
+ },
+ "libvirt": {
+  "homebrew": 20232,
+  "debian": 21420
+ },
+ "virt-manager": {
+  "homebrew": 7021,
+  "debian": 14154
+ },
+ "virtualbox": {
+  "homebrew": null,
+  "debian": 1086
+ },
+ "quickemu": {
+  "homebrew": null,
+  "debian": 235
+ },
+ "tmux": {
+  "homebrew": 673191,
+  "debian": 52806
+ },
+ "screen": {
+  "homebrew": 14901,
+  "debian": 56043
+ },
+ "zellij": {
+  "homebrew": 75020,
+  "debian": null
+ },
+ "byobu": {
+  "homebrew": 9854,
+  "debian": 4423
+ },
+ "zsh": {
+  "homebrew": 243576,
+  "debian": 19924
+ },
+ "fish": {
+  "homebrew": 161316,
+  "debian": 6083
+ },
+ "nushell": {
+  "homebrew": 50718,
+  "debian": null
+ },
+ "powershell": {
+  "homebrew": 180990,
+  "debian": 1192
+ },
+ "starship": {
+  "homebrew": 320436,
+  "debian": 1099
+ },
+ "fzf": {
+  "homebrew": 636204,
+  "debian": 11136
+ },
+ "atuin": {
+  "homebrew": 225002,
+  "debian": 264
+ },
+ "zoxide": {
+  "homebrew": 208444,
+  "debian": 2709
+ },
+ "direnv": {
+  "homebrew": 150631,
+  "debian": 1248
+ },
+ "tealdeer": {
+  "homebrew": 34955,
+  "debian": 1035
+ },
+ "bat": {
+  "homebrew": 214657,
+  "debian": 6874
+ },
+ "jq": {
+  "homebrew": 832422,
+  "debian": 141350
+ },
+ "yq": {
+  "homebrew": 645225,
+  "debian": 1964
+ },
+ "shellcheck": {
+  "homebrew": 352476,
+  "debian": 5425
+ },
+ "shfmt": {
+  "homebrew": 96479,
+  "debian": 732
+ },
+ "bats": {
+  "homebrew": 122455,
+  "debian": 235
+ },
+ "ranger": {
+  "homebrew": 5623,
+  "debian": 2690
+ },
+ "mc": {
+  "homebrew": 19706,
+  "debian": 51384
+ },
+ "neovim": {
+  "homebrew": 499922,
+  "debian": 11118
+ },
+ "vim": {
+  "homebrew": 302507,
+  "debian": 99005
+ },
+ "ripgrep": {
+  "homebrew": 777668,
+  "debian": 15043
+ },
+ "httpie": {
+  "homebrew": 71353,
+  "debian": 1031
+ },
+ "curl": {
+  "homebrew": 799811,
+  "debian": 223789
+ },
+ "wget": {
+  "homebrew": 319657,
+  "debian": 292541
+ },
+ "asciinema": {
+  "homebrew": 15306,
+  "debian": 553
+ },
+ "mise": {
+  "homebrew": 925720,
+  "debian": null
+ },
+ "asdf": {
+  "homebrew": 95832,
+  "debian": null
+ },
+ "uv": {
+  "homebrew": 2289287,
+  "debian": null
+ },
+ "pipx": {
+  "homebrew": 852661,
+  "debian": 16180
+ },
+ "poetry": {
+  "homebrew": 94502,
+  "debian": 627
+ },
+ "pyenv": {
+  "homebrew": 678166,
+  "debian": 540
+ },
+ "go": {
+  "homebrew": 1711683,
+  "debian": 10421
+ },
+ "npm": {
+  "homebrew": 3515829,
+  "debian": 20548
+ },
+ "nvm": {
+  "homebrew": 511617,
+  "debian": null
+ },
+ "maven": {
+  "homebrew": 309249,
+  "debian": 3686
+ },
+ "gradle": {
+  "homebrew": 213128,
+  "debian": 1687
+ },
+ "postman": {
+  "homebrew": null,
+  "debian": null
+ },
+ "insomnia": {
+  "homebrew": null,
+  "debian": null
+ },
+ "bruno": {
+  "homebrew": null,
+  "debian": null
+ },
+ "grpcurl": {
+  "homebrew": 30591,
+  "debian": null
+ },
+ "code": {
+  "homebrew": null,
+  "debian": 19385
+ }
+}

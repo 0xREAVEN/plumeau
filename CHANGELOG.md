@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `plumeau-gtk`: a GTK 4 window that scans, explains each leftover and lets you
   tick what to remove.
   Modern libadwaita look: total size at the top, size per origin, coloured
-  confidence tags, dark theme.
+  confidence tags, dark theme. A line at the top of the results unfolds to
+  explain what each confidence tag means.
 - `plumeau clean` and the Remove button: a summary, a confirmation, then home
   files go to the trash and system files are backed up in
   `/var/backups/plumeau` before being deleted, with the administrator
@@ -83,6 +84,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Flatpak: a folder of `~/.var/app` that belongs to an app that was never
+  started is no longer reported. On a new Bazzite, plumeau pre-selected nine
+  of them: KDE Plasma makes one for each web browser it knows, installed or
+  not, and Bazzite ships one for virt-manager.
 - Flatpak: the data of an app that was renamed by an update, and not started
   since, is no longer reported as a leftover. The app is still installed,
   under its new name, and takes that data back when it starts.
@@ -129,10 +134,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deb: a configuration file of a removed package that an installed
   package now ships as an ordinary file is no longer reported. dpkg still
   lists it for the removed package; deleting it would break the other one.
+- Deb: a configuration file of a removed package that an installed package
+  uses through `ucf` is no longer reported. Seen on Debian 13:
+  `/etc/default/grub` was pre-selected after removing `grub-cloud-amd64`,
+  although `grub-pc` uses it.
 - Deb: a configuration file flagged both `obsolete` and
   `remove-on-upgrade` by dpkg is read correctly.
-- Flatpak: a subfolder that cannot be read stops the scan with an error,
-  instead of being left out of the size shown before removing.
+- Flatpak: data of apps that are not installed is now `likely` instead of
+  `certain`, and never selected in advance. After installing the system
+  again and keeping `/home`, or for an app only built with
+  `flatpak build`, it was all selected although nothing had been
+  uninstalled. `plumeau clean` says how to name leftovers when none is
+  selected in advance.
+- Flatpak: a subfolder that cannot be read no longer stops the whole scan.
+  The app is listed, and its reason says that it takes more space than
+  shown.
+- The backup of system files keeps their access lists, extended attributes
+  and SELinux labels, and the command that puts them back restores them.
 - `plumeau scan | head` no longer ends with a Python error.
 - `plumeau clean` accepts a folder typed with a trailing `/` (as the Tab
   key writes it), and a path typed as it really is always names that
