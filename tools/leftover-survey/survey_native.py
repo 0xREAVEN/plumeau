@@ -2,8 +2,11 @@
 """Same survey as survey.py, for system packages instead of Flatpak.
 
 Uses an Arch Linux container by default (package names are the pkgstats
-ones), a Debian 13 container with --distro debian (.deb packages) or a Fedora
-container with --distro fedora (.rpm packages, the base of Bazzite).
+ones), a Debian 13 container with --distro debian (.deb packages), a Fedora
+container with --distro fedora (.rpm packages, the base of Bazzite), an
+openSUSE Tumbleweed container with --distro opensuse (.rpm packages, zypper),
+an Alpine container with --distro alpine (.apk packages, also used by
+postmarketOS), or a Void Linux container with --distro void (.xbps packages).
 
     survey_native.py [--distro D] run PKG [PKG...]   install, launch, uninstall
         [--jobs N] [--skip-done]                     see "Running it again"
@@ -12,15 +15,17 @@ container with --distro fedora (.rpm packages, the base of Bazzite).
     survey_native.py [--distro D] cleanup            remove image and cache
 
 For each package, in a fresh container (home with the usual folders only):
-  1. install it (pacman, apt or dnf), snapshot the home folder ("before");
+  1. install it (pacman, apt, dnf, zypper or apk), snapshot the home ("before");
   2. launch the command of its .desktop file as an ordinary user, on a virtual
      screen, 90 seconds by default;
-  3. uninstall it (`pacman -Rns`, `apt-get purge --autoremove`, `dnf remove`:
-     packages never touch the home, so this removes nothing there) and
-     snapshot again: what is new is a leftover.
+  3. uninstall it (`pacman -Rns`, `apt-get purge --autoremove`, `dnf remove`,
+     `zypper remove --clean-deps`, `apk del`: packages never touch the home,
+     so this removes nothing there) and snapshot again: what is new is a leftover.
 On Debian the system folders (/etc, /var...) are compared too, once after
 `apt-get remove` and once after `apt-get purge`.
 """
+
+from __future__ import annotations  # Slackware 15.0 has Python 3.9
 
 import argparse
 import configparser
@@ -49,14 +54,39 @@ from survey import (
     snapshot,
 )
 
-# Electron apps whose own sandbox cannot start in a container with Docker's
+# Browsers and Electron apps whose own sandbox cannot start in a container with Docker's
 # default isolation. Turning it off changes nothing to the files they write.
 EXTRA_ARGS = {
     "signal-desktop": ["--no-sandbox"],
     "code": ["--no-sandbox"],
+    "vscode": ["--no-sandbox"],  # its name on Void
+    "vivaldi": ["--no-sandbox"],
+    "wire-desktop": ["--no-sandbox"],
     "element-desktop": ["--no-sandbox"],
     "obsidian": ["--no-sandbox"],
     "bitwarden": ["--no-sandbox"],
+    # openSUSE
+    "chromium": ["--no-sandbox"],
+    "heroic-games-launcher": ["--no-sandbox"],
+    "opera": ["--no-sandbox"],
+    "winboat": ["--no-sandbox"],
+}
+
+# Exit code (128 + SIGTRAP) of the other Chromium and Electron apps when their
+# sandbox cannot start: they are started again without it.
+SANDBOX_FAILED = 133
+
+# Alpine splits some apps: the menu entry is in one package, the program in
+# another one that nothing asks for. Both are installed and removed together.
+COMPANIONS = {
+    "bubblejail": ["bubblejail-config"],
+    "calf": ["calf-jack"],
+    "drawpile-base": ["drawpile-client"],
+    "emacs": ["emacs-gtk3"],
+    "fcitx5": ["fcitx5-configtool"],
+    "kitty": ["kitty-x11"],
+    "solaar-gui": ["solaar"],
+    "toxic-common": ["toxic"],
 }
 
 # Each parent (.local) is named before what it holds: `install` would create it
@@ -95,16 +125,24 @@ DISTROS = {
 FROM archlinux:latest
 RUN printf '[multilib]\\nInclude = /etc/pacman.d/mirrorlist\\n' >> /etc/pacman.conf \\
     && pacman -Syu --noconfirm xorg-server-xvfb xorg-xauth dbus python procps-ng \\
+       libeatmydata \\
     && pacman -Scc --noconfirm
 """
         + HOME_FOLDERS,
         volume="plumeau-survey-pacman",
         cache="/var/cache/pacman/pkg",
         results="results-native",
-        install="pacman --noconfirm -Syu --needed {}",
+        install="eatmydata pacman --noconfirm -Syu --needed {}",
         files="pacman -Qlq {}",
-        remove="pacman --noconfirm -Rns {}",
-        preinstall="pacman --noconfirm -Syu --needed {} && pacman -Scc --noconfirm",
+        remove="eatmydata pacman --noconfirm -Rns {}",
+        # Once the common libraries are there, turn off the hooks that rebuild
+        # lists in /usr after each install (icons, file types, hardware): minutes
+        # of work on a busy machine, for files that are not compared
+        preinstall="pacman --noconfirm -Syu --needed {} && pacman -Scc --noconfirm "
+        "&& mkdir -p /etc/pacman.d/hooks && cd /etc/pacman.d/hooks "
+        "&& for hook in 25-systemd-catalog 25-systemd-hwdb 30-update-mime-database "
+        "60-depmod gtk-update-icon-cache update-desktop-database; "
+        "do ln -s /dev/null $hook.hook; done",
         owned="pacman -Qlq",
     ),
     "debian": Distro(
@@ -138,6 +176,33 @@ RUN rm /etc/apt/apt.conf.d/docker-clean \\
         # the package itself and the dependencies removed with it
         purge="eatmydata apt-get purge -y -q '~c'",
     ),
+    "void": Distro(
+        image="plumeau-survey-void:latest",
+        base="ghcr.io/void-linux/void-glibc-full:latest",
+        # The image is smaller than an installed Void (package base-system), and
+        # no app brings a graphics driver or a font: many apps stop without them
+        dockerfile="""\
+FROM ghcr.io/void-linux/void-glibc-full:latest
+RUN xbps-install -Syu xbps && xbps-install -yu \\
+    && xbps-install -y void-repo-nonfree \\
+    && xbps-install -Sy xorg-server-xvfb xvfb-run xauth dbus python3 procps-ng \\
+       libeatmydata mesa-dri dejavu-fonts-ttf \\
+       ncurses bash file gawk glibc-locales iana-etc less openssh sudo tzdata which \\
+    && rm -rf /var/cache/xbps/*
+"""
+        + HOME_FOLDERS,
+        volume="plumeau-survey-xbps",
+        cache="/var/cache/xbps",
+        results="results-xbps",
+        install="eatmydata xbps-install -Sy {}",
+        # a link is listed as "link -> target"
+        files="xbps-query -f {} | sed 's/ -> .*//'",
+        # -R also removes the dependencies nothing else needs
+        remove="eatmydata xbps-remove -Ry {}",
+        preinstall="xbps-install -Sy {} && rm -rf /var/cache/xbps/*",
+        owned="xbps-query -l | awk '{{print $2}}' | xargs -n 1 xbps-query -f "
+        "| sed 's/ -> .*//'",
+    ),
     "fedora": Distro(
         image="plumeau-survey-fedora:latest",
         base="fedora:latest",
@@ -151,12 +216,71 @@ RUN dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon python3 \\
         volume="plumeau-survey-dnf",
         cache="/var/cache/libdnf5",
         results="results-rpm",
-        install="eatmydata dnf install -y -q --setopt=keepcache=True {}",
+        # --allowerasing: RPM Fusion's full ffmpeg replaces Fedora's reduced one
+        install="eatmydata dnf install -y -q --allowerasing --setopt=keepcache=True {}",
         files="rpm -ql {}",
-        # dnf also removes the dependencies nothing else needs
-        remove="eatmydata dnf remove -y -q {}",
+        # dnf also removes the dependencies nothing else needs. Some of them are
+        # part of any real system and protected: not in this small container.
+        remove="eatmydata dnf remove -y -q --setopt=protected_packages= {}",
         preinstall="eatmydata dnf install -y -q --allowerasing {}",
         owned="rpm -qal",
+    ),
+    "opensuse": Distro(
+        image="plumeau-survey-opensuse:latest",
+        base="registry.opensuse.org/opensuse/tumbleweed:latest",
+        # The container image turns recommended packages off, a real openSUSE
+        # installs them: zypp-no-recommends is the package that does it
+        dockerfile="""\
+FROM registry.opensuse.org/opensuse/tumbleweed:latest
+RUN rpm -e zypp-no-recommends \\
+    && zypper -n install --no-recommends xorg-x11-server-Xvfb xvfb-run xauth \\
+       dbus-1-daemon python3 procps findutils diffutils util-linux gawk eatmydata \\
+    && zypper clean
+"""
+        + HOME_FOLDERS,
+        volume="plumeau-survey-zypper",
+        cache="/var/cache/zypp/packages",
+        results="results-opensuse",
+        # 107: installed, but a script of a package failed (no systemd here);
+        # the same when removing
+        install="eatmydata zypper -n install -l {} || [ $? -eq 107 ]",
+        files="rpm -ql {}",
+        # without --clean-deps, zypper leaves the dependencies installed
+        remove="eatmydata zypper -n remove --clean-deps {} || [ $? -eq 107 ]",
+        preinstall="eatmydata zypper -n install -l --no-recommends {} && zypper clean",
+        owned="rpm -qal",
+    ),
+    "alpine": Distro(
+        image="plumeau-survey-alpine:latest",
+        base="alpine:3.25",
+        # Alpine's own tools (BusyBox) lack the options this script uses: hence
+        # procps-ng, util-linux-misc (script), coreutils (stty) and runuser.
+        # apk has no "recommended" packages: the second line is what Alpine's
+        # setup-desktop command gives every desktop, without which most
+        # graphical apps cannot start.
+        dockerfile="""\
+FROM alpine:3.25
+RUN apk add --no-cache xvfb xvfb-run xauth dbus dbus-x11 python3 \\
+       procps-ng util-linux-misc coreutils runuser shadow \\
+       mesa-dri-gallium mesa-egl mesa-gl font-dejavu adwaita-icon-theme gvfs \\
+       eudev polkit
+# Alpine's default language, set at login on a real system. The second line
+# is --no-sandbox for the apps that show web pages with WebKit.
+ENV LANG=C.UTF-8 \\
+    WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+"""
+        + HOME_FOLDERS,
+        volume="plumeau-survey-apk",
+        cache="/etc/apk/cache",
+        results="results-apk",
+        install="apk add -q {}",
+        files="apk info -qL {} | sed 's,^,/,'",
+        # apk keeps, without an error, a package that another one needs
+        remove="apk del -q {0} && ! apk info -qe {0}",
+        preinstall="apk add --no-cache -q {}",
+        owned="apk info -q | xargs apk info -qL | sed 's,^,/,'",
+        # no purge: `apk del` forgets the package, so the configuration files
+        # it kept can no longer be asked for afterwards
     ),
 }
 
@@ -227,12 +351,15 @@ def cmd_run(args: argparse.Namespace) -> None:
             print(f"   {package}: low disk space, emptying the package cache first")
             docker("volume", "rm", "-f", volume, capture_output=True)
         proxy = ["-e", f"http_proxy={args.apt_proxy}"] if args.apt_proxy else []
+        # Docker's default isolation refuses the sandbox of Chromium and Electron
+        app_sandbox = ["--security-opt", "seccomp=unconfined"]
         # Default Docker isolation; the container runs as root only for
         # the package manager, the app itself runs as the ordinary user "tester".
         output, error = run_container(
             [
                 *proxy,
                 *cache,
+                *(app_sandbox if args.app_sandbox else []),
                 "-v",
                 f"{here}:/survey:ro",
                 image,
@@ -262,9 +389,9 @@ def cmd_run(args: argparse.Namespace) -> None:
 # ------------------------------------------- inside the container only ----
 
 
-def package_manager(command: str, package: str) -> str:
-    """Run one of a Distro's commands for this package, as root."""
-    script = command.format(shlex.quote(package))
+def package_manager(command: str, *packages: str) -> str:
+    """Run one of a Distro's commands for these packages, as root."""
+    script = command.format(shlex.join(packages))
     result = subprocess.run(
         ["sh", "-c", script],
         check=False,
@@ -281,7 +408,9 @@ def package_manager(command: str, package: str) -> str:
         },
     )
     if result.returncode != 0:
-        sys.exit(f"{script} failed:\n{result.stderr[-3000:]}")
+        # zypper explains its errors on the standard output
+        said = result.stdout + result.stderr
+        sys.exit(f"{script} failed:\n{said[-3000:]}")
     return result.stdout
 
 
@@ -321,12 +450,20 @@ SYSTEM_NOISE = (
     "/var/cache/debconf",
     "/var/cache/ldconfig",
     "/var/cache/fontconfig",
+    "/var/db/xbps",
+    "/var/cache/xbps",
     "/var/cache/man",
     "/var/log/apt",
     "/var/lib/dnf",
     "/var/cache/libdnf5",
+    "/var/lib/zypp",
+    "/var/cache/zypp",
+    "/var/log/zypp",
+    "/var/log/zypper.log",
     "/var/lib/pacman",
     "/var/cache/pacman",
+    "/var/cache/apk",
+    "/etc/apk",
     "/var/lib/lastlog",  # written by runuser, not by the app
 )
 
@@ -351,9 +488,7 @@ def new_system_paths(distro: Distro, before: set[str]) -> list[str]:
     The package manager can keep a dependency that something else recommends:
     the files of a package that is still installed are not leftovers.
     """
-    owned = {
-        line.rstrip("/") for line in package_manager(distro.owned, "").splitlines()
-    }
+    owned = {line.rstrip("/") for line in package_manager(distro.owned).splitlines()}
     roots: list[str] = []
     for path in sorted(system_snapshot() - before - owned):
         if not any(path.startswith(root + "/") for root in roots):
@@ -367,7 +502,9 @@ APP_PIDS = (
     "ps -u $(id -u) -o pid=,comm= | grep -vE "
     "' (sh|sleep|ps|grep|Xvfb|xvfb-run|xauth|dbus-daemon|dbus-run-sessio"
     # the user's session, which survey_snap.py starts for real
-    "|systemd|[(]sd-pam[)]|snap)$' "
+    "|systemd|[(]sd-pam[)]|snap"
+    # the virtual screen of survey_small_distros.py on AerynOS
+    "|weston|weston-.*|Xwayland)$' "
     "| awk '{print $1}'"
 )
 
@@ -410,6 +547,9 @@ def launch(
             # Debian installs games in /usr/games, which is in a user's PATH
             "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games:/snap/bin",
             "TERM=xterm-256color",
+            # the same for apps that show web pages with WebKitGTK (Epiphany...):
+            # their sandbox cannot start in the container (see EXTRA_ARGS)
+            "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1",
             f"XDG_RUNTIME_DIR=/run/user/{pwd.getpwnam(user).pw_uid}",
             *session,
             "xvfb-run",
@@ -450,19 +590,25 @@ def cmd_inside(args: argparse.Namespace) -> None:
     distro = DISTROS[args.distro]
     system_before = system_snapshot()
     users_before = users()
-    package_manager(distro.install, args.package)
+    packages = [args.package]
+    if args.distro == "alpine":
+        packages += COMPANIONS.get(args.package, [])
+    package_manager(distro.install, *packages)
     files = package_manager(distro.files, args.package).splitlines()
     command = desktop_command(args.package, files, "/usr/share/applications/")
     command[1:1] = EXTRA_ARGS.get(args.package, [])  # before a "--" if any
     before = snapshot()
 
     run, exit_code = launch(command, args.seconds)
+    if exit_code == SANDBOX_FAILED and "--no-sandbox" not in command:
+        command[1:1] = ["--no-sandbox"]
+        run, exit_code = launch(command, args.seconds)
 
-    package_manager(distro.remove, args.package)
+    package_manager(distro.remove, *packages)
     after = snapshot()
     system = {"after_remove": new_system_paths(distro, system_before)}
     if distro.purge:
-        package_manager(distro.purge, args.package)
+        package_manager(distro.purge, *packages)
         system["after_purge"] = new_system_paths(distro, system_before)
     system["users"] = sorted(users() - users_before)
     json.dump(
@@ -499,6 +645,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
 # may write in them, but they are never its leftovers (plumeau rule 8).
 SHARED = {
     "~/.config/dconf",
+    "~/.config/glib-2.0",  # GSettings without dconf: GTK apps on Alpine, Void
     "~/.config/gtk-3.0",
     "~/.config/gtk-4.0",
     "~/.config/pulse",
@@ -593,6 +740,29 @@ SHARED = {
     "~/.sh_history",
     "~/.viminfo",
     # Eighth survey batch (Fedora, Arch, snaps): libraries...
+    # Void survey (2026-12-23): libraries...
+    "~/.cache/ksvg-elements",
+    "~/.cache/plasma_theme_default.kcache",
+    "~/.cache/webkitgtk",
+    "~/.local/share/gstreamer-1.0",
+    "~/.local/share/knewstuff3",
+    "~/.local/share/libgda",
+    "~/.local/share/webkitgtk",
+    "~/.texlive",
+    # ... and the user's own
+    "~/.local/bin",
+    "~/.local/lib",
+    "~/.local/share/desktop-directories",
+    "~/.local/share/fonts",
+    "~/.local/share/gsettings-data-convert",  # old GTK apps (GConf), Slackware
+    # Solus, Slackware and AerynOS survey (2026-12-23): libraries and KDE families
+    "~/.cache/samba",
+    "~/.config/akonadi_akonotes_resource_0rc",
+    "~/.config/knfsshare",
+    "~/.local/share/akonadi_maildir_resource_0",
+    "~/.local/share/keyrings",
+    "~/.local/share/sounds",
+    "~/.thumbnails",
     "~/.cache/champlain",
     "~/.cache/glycin",
     "~/.cache/libdnf5",
@@ -616,6 +786,39 @@ SHARED = {
     "~/.local/share/containers",  # Podman's containers and images
     "~/.subversion",  # settings and saved passwords of svn
     "~/snap",  # the data of every snap
+    # Fedora commands (2026-12-23), see tests/test_app_definitions.py
+    "~/.history",
+    "~/.local/state/lesshst",
+    "~/.local/state/lesshsQ",  # the same file, being written
+    "~/.node_repl_history",
+    "~/.python_history",
+    "~/.sqlite_history",
+    "~/.config/libvirt",
+    "~/.local/share/kwalletd",
+    "~/.virtualenvs",
+    "~/.cache/python-entrypoints",
+    "~/.local/share/virtualenv",
+    "~/.m2",
+    "~/.npm",
+    "~/.local/share/wget",
+    "~/.local/state/dnf5.log",
+    "~/.config/gtkrc",
+    "~/.config/gtkrc-2.0",
+    "~/.config/kconf_updaterc",
+    "~/.config/kdedefaults",
+    "~/.config/kglobalshortcutsrc",
+    "~/.config/ktimezonedrc",
+    "~/.config/kwinrc",
+    "~/.config/kwinrulesrc",
+    "~/.config/plasma-localerc",
+    "~/.config/user-dirs.locale",
+    # Arch and AUR survey (2026-12-23): libraries...
+    "~/.cache/JNA",  # lets Java apps call the system
+    "~/.cache/snowflake",  # database driver, in telegraf, grafana...
+    "~/.config/configstore",  # npm library
+    "~/.log",  # logs of the whole UKUI desktop, and of a2jmidid
+    # ... and the user's own: the keys of their phones
+    "~/.android",
 }
 
 
@@ -672,6 +875,11 @@ def main() -> None:
         "--no-cache",
         action="store_true",
         help="keep no downloaded package (the image uses a local mirror)",
+    )
+    run.add_argument(
+        "--app-sandbox",
+        action="store_true",
+        help="let apps start their own sandbox (Chromium, Electron)",
     )
     inside = sub.add_parser("inside")  # used by `run`, inside the container
     inside.add_argument("package")

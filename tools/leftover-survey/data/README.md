@@ -10,15 +10,51 @@ figure can be traced back to what was measured.
   - `results-native/`: 1457 Arch packages, `results-deb/`: 2647 Debian 13
     packages, `results-rpm/`: 2004 Fedora packages (`survey_native.py`);
   - `results-snap/`: 967 snaps (`survey_snap.py`).
+- `raw-results-flatpak-2026-12-23.tar.gz`: the Flatpaks of
+  `../FINDINGS-flatpak-2026-12-23.md`. `results/`: 737 new Flathub apps, and
+  874 earlier ones measured again, to unpack over the first archive;
+  `results-flatpak-other/`: 1513 apps of other sources, named
+  `<source>__<id>.json`.
+- `raw-results-small-distros-2026-12-23.tar.gz`: 949 Solus, 1986 Slackware and
+  252 AerynOS packages (`survey_small_distros.py`), for
+  `../FINDINGS-small-distros.md`. `small-distros-apps.json`: the candidates of
+  Solus and AerynOS; `solus-common-packages.txt` and
+  `aerynos-base-packages.txt`: what their test systems hold.
+- `raw-results-homebrew-2026-12-23.tar.gz`: `results-brew/`, the 3139 Homebrew
+  packages of `../FINDINGS-homebrew.md` (`survey_brew.py`). `prefix` is what
+  stayed in Homebrew's folder, where `~` stands for `/home/linuxbrew/.linuxbrew`;
+  `test_home` is what Homebrew's own test wrote.
+- `raw-results-nix-guix-2026-12-23.tar.gz`: `results-nix/`, 3379 Nix packages,
+  and `results-guix/`, 988 Guix packages, of `../FINDINGS-nix-guix.md`
+  (`survey_nix.py`). `nix-apps.json` and `guix-apps.json`: the packages with a
+  menu entry and their folders in the store (`survey_nix_apps.py`).
+- `raw-results-arch-2026-12-23.tar.xz`, for `../FINDINGS-arch.md`:
+  `results-native-commands/`, 14168 official Arch packages without a menu
+  entry; `results-aur/` and `results-aur-commands/`, 873 and 2356 AUR packages
+  with and without one; `results-native-again/`, 1456 of the Arch apps of
+  2026-12-22 measured again; `before-correction/`, the first measure of the
+  packages measured twice that night.
+- `raw-results-fedora-2026-12-23.tar.xz`: the packages of
+  `../FINDINGS-fedora.md`. `results-rpm/`: 398 apps with a window, and 6
+  earlier ones measured again; `results-rpm-commands/`: 11,818 packages without
+  one (`survey_commands.py`). `fedora-commands-common-packages.txt`: what their
+  image held from the start.
+- `raw-results-gentoo-2026-12-23.tar.gz`: the 910 Gentoo packages of
+  `../FINDINGS-gentoo.md` (`survey_gentoo.py`). `gentoo-common-packages.txt`:
+  the packages their image held from the start.
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of
   Debian's apps depend on, for `survey_native.py run --preinstall`;
   `fedora-common-packages.txt` and `arch-common-packages.txt`: the same.
+  `homebrew-common-packages.txt`: the 94 that at least 2 % of the 3000 most
+  installed Homebrew packages need.
+  `arch-commands-common-packages.txt`: the 177 packages that at least 5 % of
+  the Arch packages with commands need, for `survey_commands.py`.
 - `snap-home-permissions.json`: the 64 snaps, of the 9807 in the store for a
   PC on 2026-12-22, that ask to write to given places of the home
   (`personal-files`), and these places.
-- `SHA256SUMS`: checksums of the first two files (`sha256sum -c SHA256SUMS`).
+- `SHA256SUMS`: checksums of these archives and of the package map (`sha256sum -c SHA256SUMS`).
 
 To read them with the scripts:
 

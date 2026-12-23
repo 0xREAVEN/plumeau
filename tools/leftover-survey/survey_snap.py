@@ -175,6 +175,26 @@ def install(name: str) -> bool:
     sys.exit(f"snap install failed:\n{result.stderr}")
 
 
+def snap_command(name: str) -> tuple[list[str], bool]:
+    """The command that starts a snap, and True if a menu entry gives it.
+
+    Many snaps, mostly tools for the terminal, have no menu entry: for those,
+    take the command that has the snap's name, or else the first one by letter.
+    It gets a terminal, without which a text-mode app stops at once.
+    """
+    folder = Path("/var/lib/snapd/desktop/applications")
+    entries = [str(e) for e in folder.glob(f"{name}_*.desktop")]
+    try:
+        return desktop_command(name, entries, "/"), True
+    except SystemExit:  # no menu entry, or only hidden ones
+        commands = [Path(f"/snap/bin/{name}"), *Path("/snap/bin").glob(f"{name}.*")]
+        found = sorted(str(c) for c in commands if c.is_symlink())
+        if not found:
+            sys.exit(f"{name} has no command (only services, or data for others)")
+        in_terminal = f"stty rows 40 cols 120; {found[0]}"
+        return ["script", "-qec", in_terminal, "/dev/null"], False
+
+
 def folder_size(folder: Path) -> int:
     return sum(p.lstat().st_size for p in folder.rglob("*") if not p.is_dir())
 
@@ -211,8 +231,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
         subprocess.run(["systemctl", "start", f"user@{uid}.service"], check=True)
         bus = f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus"
         classic = install(name)
-        entries = Path("/var/lib/snapd/desktop/applications").glob(f"{name}_*.desktop")
-        command = desktop_command(name, [str(e) for e in entries], "/")
+        command, in_menu = snap_command(name)
         before = snapshot(str(home))
         run, exit_code = launch(command, args.seconds, user, ("env", bus))
         own_data = folder_size(home / "snap" / name)
@@ -235,6 +254,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
             "package": name,
             "classic": classic,
             "command": command,
+            "menu_entry": in_menu,  # False: the command was picked by its name
             "still_running_at_stop": "APP_STILL_RUNNING" in run.stdout,
             "exit_code": exit_code,
             "log_tail": (run.stdout + run.stderr).splitlines()[-15:],

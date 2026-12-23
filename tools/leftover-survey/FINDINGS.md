@@ -20,6 +20,19 @@ action, asked to quit (SIGTERM, as when closing its window), then removed
 home folder afterwards counts. What a Flatpak only **declares** it may write
 is listed apart.
 
+The rest of Arch, 17,397 official and AUR packages, and a second measure of its
+apps: see [FINDINGS-arch.md](FINDINGS-arch.md) (2026-12-23).
+
+Gentoo, whose packages are mostly compiled: see
+[FINDINGS-gentoo.md](FINDINGS-gentoo.md) (910 packages, 2026-12-23).
+
+Homebrew packages, which Bazzite users install: see
+[FINDINGS-homebrew.md](FINDINGS-homebrew.md) (3139 packages, 2026-12-23). Nix and Guix, which also run on any distribution:
+see [FINDINGS-nix-guix.md](FINDINGS-nix-guix.md) (4367 packages, 2026-12-23).
+
+Fedora's commands and services, RPM Fusion, Terra and vendors' repositories:
+see [FINDINGS-fedora.md](FINDINGS-fedora.md) (12,216 packages, 2026-12-23).
+
 > **Measured on Arch Linux packages, not Debian.** plumeau targets Debian 13
 > and Bazzite; Debian paths are expected to match in most cases but were not
 > checked (see [Limits](#limits)).
@@ -476,6 +489,10 @@ counted once when its id or name matches).
    the same share as among the popular ones (96 of 935). Biggest:
    `~/.xlcore_cn` (423 MB), `~/.alpineclient` (325 MB), `~/.ftba` (191 MB),
    `~/.stmcufinder` (156 MB), `~/.Scilab` (139 MB).
+   *Corrected on 2026-12-23: 371 of 3455 (11 %), 294 written by the app
+   itself. A fault in the test image hid what Flatpaks write in
+   `~/.local/share`; see
+   [FINDINGS-flatpak-2026-12-23.md](FINDINGS-flatpak-2026-12-23.md).*
 5. **Visible folders and files**: 98 Debian packages and 84 Flatpaks put
    something visible in the home, sometimes a user's library
    (`~/Calibre Library`, `~/grassdata`, `~/bibledit`), sometimes a plain log
@@ -800,12 +817,17 @@ Needs Docker and a few GB of free disk. From this folder:
         --apt-proxy http://172.17.0.1:3142   # a long run, with apt-cacher-ng
     ./survey_native.py --distro fedora run gimp vlc --jobs 30 --skip-done \
         --preinstall data/fedora-common-packages.txt   # same for arch
+    ./survey_commands.py --distro debian run htop tig --jobs 32 --skip-done \
+        --preinstall data/debian-common-packages.txt \
+        --apt-proxy http://172.17.0.1:3142   # packages without a menu entry
     ./survey_snap.py start --containers 7   # snaps: start snapd first
     ./survey_snap.py run gimp code --jobs 21 --skip-done
     ./survey.py report                 # Markdown tables from out/
     ./survey.py shared                 # places written by several apps
     ./survey_native.py report
+    ./survey_commands.py --distro debian report
     ./survey_snap.py report
+    ./survey_snap_commands.py report   # snaps without a window: SNAP-COMMANDS.md
     ./survey.py cleanup && ./survey_native.py cleanup   # add --distro for the others
 
 `--jobs N` runs N apps at once, each in its own container with its own cache

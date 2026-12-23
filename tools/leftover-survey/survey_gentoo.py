@@ -50,6 +50,7 @@ from survey import (
 from survey_native import (
     EXTRA_ARGS,
     HOME_FOLDERS,
+    SANDBOX_FAILED,
     desktop_command,
     imitate_desktop,
     is_shared,
@@ -452,7 +453,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
     # a login shell reads /etc/profile, where Gentoo puts /opt/bin and others
     login = ["bash", "-lc", 'exec "$@"', "bash"]
     run, exit_code = launch([*login, *command], args.seconds)
-    if exit_code == 133 and "--no-sandbox" not in command:
+    if exit_code == SANDBOX_FAILED and "--no-sandbox" not in command:
         # Chromium and Electron stop when their own sandbox cannot start, which
         # is the case in a container (see EXTRA_ARGS)
         command.insert(1, "--no-sandbox")
