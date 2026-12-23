@@ -103,6 +103,37 @@ def confidence_text(confidence: Confidence) -> str:
     }[confidence]
 
 
+def confidence_help() -> Any:
+    """Return a line that unfolds to explain each confidence tag.
+
+    A tooltip would be shorter, but touch screens never show them.
+    """
+    explanations = {
+        Confidence.CERTAIN: _(
+            "Your system confirms that the software was uninstalled. It cannot "
+            "know whether you still want its files: check before removing. "
+            "Only this level can be ticked in advance."
+        ),
+        Confidence.LIKELY: _(
+            "Several clues agree, but nothing confirms it. Never ticked in advance."
+        ),
+        Confidence.UNCERTAIN: _(
+            "Unknown origin, or a single clue. Never ticked in advance: "
+            "when in doubt, keep it."
+        ),
+    }
+    help_row = Adw.ExpanderRow(
+        title=_("What do “certain”, “likely” and “uncertain” mean?")
+    )
+    for confidence, explanation in explanations.items():
+        row = Adw.ActionRow(title=explanation, title_lines=0)  # 0: every line
+        row.add_prefix(confidence_tag(confidence))
+        help_row.add_row(row)
+    group = Adw.PreferencesGroup()
+    group.add(help_row)
+    return group
+
+
 def valid_utf8(text: str) -> str:
     """Return an error message in a form that GTK accepts.
 
@@ -324,6 +355,7 @@ class Window:
 
         page = Adw.PreferencesPage()
         page.add(self.overview(residues, hint))
+        page.add(confidence_help())
         # Same order as "plumeau scan": by origin, unknown origins last.
         residues = sorted(residues, key=lambda r: (r.origin is None, r.origin or ""))
         for origin, group in groupby(residues, key=lambda r: r.origin):
