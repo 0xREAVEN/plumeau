@@ -476,6 +476,10 @@ counted once when its id or name matches).
    the same share as among the popular ones (96 of 935). Biggest:
    `~/.xlcore_cn` (423 MB), `~/.alpineclient` (325 MB), `~/.ftba` (191 MB),
    `~/.stmcufinder` (156 MB), `~/.Scilab` (139 MB).
+   *Corrected on 2026-12-23: 371 of 3455 (11 %), 294 written by the app
+   itself. A fault in the test image hid what Flatpaks write in
+   `~/.local/share`; see
+   [FINDINGS-flatpak-2026-12-23.md](FINDINGS-flatpak-2026-12-23.md).*
 5. **Visible folders and files**: 98 Debian packages and 84 Flatpaks put
    something visible in the home, sometimes a user's library
    (`~/Calibre Library`, `~/grassdata`, `~/bibledit`), sometimes a plain log
