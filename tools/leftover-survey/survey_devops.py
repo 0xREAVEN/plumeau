@@ -9,7 +9,7 @@ network.
 
     survey_devops.py lab                     start the test servers
     survey_devops.py run [TOOL...]           install, use, uninstall, compare
-        [--jobs N] [--skip-done]
+        [--jobs N] [--skip-done] [--as-root]
     survey_devops.py report                  Markdown table from the results
     survey_devops.py popularity              refresh data/devops-popularity.json
     survey_devops.py cleanup                 remove servers, images, network
@@ -20,6 +20,9 @@ For each tool, in a fresh container:
   2. install the tool, type its commands as an ordinary user, and note what
      each one adds to the home;
   3. uninstall it and compare the home and the system folders.
+
+With --as-root, the commands are typed as root, as with sudo, and the whole
+system is compared instead of the home: results in results-devops-root.
 
 --proxy and --ca are for a machine that only reaches the internet through a
 proxy: they are passed to the containers. --cgroup2 is for one that still has
@@ -62,11 +65,13 @@ from survey_native import (
     is_shared,
     system_snapshot,
 )
+from system_state import BOOKKEEPING, changes, everything, in_memory, left, texts
 
 HERE = Path(__file__).resolve().parent
 TOOLS = HERE / "devops-tools.toml"
 POPULARITY = HERE / "data" / "devops-popularity.json"
 RESULTS = OUT / "results-devops"
+RESULTS_ROOT = OUT / "results-devops-root"
 LAB = "plumeau-lab"  # the Docker network, and the prefix of the servers
 LAB_FILES = OUT / "devops-lab"  # what the tools need to reach the servers
 DATABASES = ["postgres", "mysql", "redis", "mongo"]
@@ -333,9 +338,12 @@ def cmd_run(args: argparse.Namespace) -> None:
         sys.exit(f"not in {TOOLS.name}: {', '.join(unknown)}")
     if not (LAB_FILES / "kubeconfig").exists():
         sys.exit("start the test servers first: survey_devops.py lab")
-    RESULTS.mkdir(parents=True, exist_ok=True)
+    results = RESULTS_ROOT if args.as_root else RESULTS
+    if args.as_root:  # Homebrew refuses to run as root
+        names = [n for n in names if catalogue[n].get("via") != "brew"]
+    results.mkdir(parents=True, exist_ok=True)
     if args.skip_done:
-        names = [n for n in names if not (RESULTS / f"{n}.json").exists()]
+        names = [n for n in names if not (results / f"{n}.json").exists()]
     for via in {catalogue[n].get("via", "arch") for n in names}:
         if not args.keep_image:
             build(f"plumeau-survey-devops-{via}", IMAGES[via], args)
@@ -355,13 +363,14 @@ def cmd_run(args: argparse.Namespace) -> None:
                 *(["-v", f"{args.cgroup2}:/sys/fs/cgroup"] if args.cgroup2 else []),
                 f"plumeau-survey-devops-{via}",
                 *("python3", "/survey/survey_devops.py", "inside", name),
+                *(["--as-root"] if args.as_root else []),
             ]
         )
         if error:
-            (RESULTS / f"{name}.failed").write_text(error)
+            (results / f"{name}.failed").write_text(error)
             return f"   FAILED:\n{error}"
-        (RESULTS / f"{name}.failed").unlink(missing_ok=True)
-        (RESULTS / f"{name}.json").write_text(output)
+        (results / f"{name}.failed").unlink(missing_ok=True)
+        (results / f"{name}.json").write_text(output)
         data = json.loads(output)
         codes = [c.get("exit_code") for c in data["commands"]]
         return f"   {codes} {[item['path'] for item in data['leftovers']]}"
@@ -463,13 +472,21 @@ def cmd_inside(args: argparse.Namespace) -> None:
     via = tool.get("via", "arch")
     install, uninstall = (c.format(packages(args.tool, tool)) for c in COMMANDS[via])
     prepare()
-    before, texts = snapshot(), contents()
-    system_before = system_snapshot()
+    user, home = "tester", HOME
+    if args.as_root:
+        user, home = "root", "/root"
+        copy = "cp -r {0}/.ssh {0}/.kube /root/ && chmod -R go= /root/.ssh /root/.kube"
+        shell(copy.format(HOME))
+        shell(f"chown -R root:root {WORK}")
+    before, small_files = snapshot(), contents()
+    system_before = everything() if args.as_root else system_snapshot()
+    content_before = texts(system_before) if args.as_root else {}
+    memory_before = in_memory()
     shell(install)
 
     environment = {
-        "HOME": HOME,
-        "USER": "tester",
+        "HOME": home,
+        "USER": user,
         "SHELL": "/bin/bash",
         "LANG": "C.UTF-8",
         "TERM": "xterm-256color",
@@ -488,7 +505,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
     }
     used = subprocess.run(
         [
-            *("runuser", "-u", "tester", "--", "env", "-i"),
+            *("runuser", "-u", user, "--", "env", "-i"),
             *(f"{k}={v}" for k, v in environment.items()),
             *("dbus-run-session", "--", "xvfb-run", "-a"),
             *("python3", __file__, "as-user", args.tool),
@@ -506,6 +523,27 @@ def cmd_inside(args: argparse.Namespace) -> None:
     time.sleep(1)
 
     shell(uninstall)
+    if args.as_root:
+        distro = "debian" if via == "apt" else via
+        now_texts = texts(set(content_before))
+        json.dump(
+            {
+                "tool": args.tool,
+                "via": via,
+                "packages": packages(args.tool, tool),
+                "commands": [json.loads(x) for x in lines],
+                "leftovers": left(system_before, distro),
+                "changed": {
+                    path: changes(old, now_texts.get(path, b""))
+                    for path, old in content_before.items()
+                    if now_texts.get(path) != old and not path.startswith("/usr/")
+                },
+                "live": sorted(in_memory() - memory_before),
+            },
+            sys.stdout,
+            indent=1,
+        )
+        return
     after = snapshot()
     now = contents()
     json.dump(
@@ -526,7 +564,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
                 if path != "~/.homebrew"  # Homebrew's own
             ],
             # files that were there before the tool, and that it changed
-            "changed": sorted(p for p in texts if now.get(p) != texts[p]),
+            "changed": sorted(p for p in small_files if now.get(p) != small_files[p]),
             "system": topmost(system_snapshot() - system_before - still_owned(via)),
         },
         sys.stdout,
@@ -604,8 +642,17 @@ def cmd_report(args: argparse.Namespace) -> None:
         for item in data["leftovers"]:
             text = f"`{item['path']}` ({human(item['size'])})"
             (shared if is_shared(item["path"]) else own).append(text)
-        system = [f"`{p}`" for p in data["system"]]
-        print(f"| {name} | {numbers} | {cell(own)} | {cell(shared)} | {cell(system)} |")
+        system = {p: "" for p in data["system"] if not BOOKKEEPING.match(p)}
+        file = RESULTS_ROOT / f"{name}.json"  # looked at the whole system
+        if file.exists():
+            for item in json.loads(file.read_text())["leftovers"]:
+                path = item["path"]
+                if not path.startswith("/root/") and not BOOKKEEPING.match(path):
+                    system[path] = f" ({human(item['size'])})"
+        outside = [f"`{path}`{size}" for path, size in sorted(system.items())]
+        print(
+            f"| {name} | {numbers} | {cell(own)} | {cell(shared)} | {cell(outside)} |"
+        )
 
 
 def cmd_cleanup(args: argparse.Namespace) -> None:
@@ -638,8 +685,11 @@ def main() -> None:
     run.add_argument(
         "--keep-image", action="store_true", help="use the images of the last run"
     )
+    run.add_argument("--as-root", action="store_true", help="type them as root")
     for action in ("inside", "as-user"):  # used by `run`, inside the container
-        sub.add_parser(action).add_argument("tool")
+        inside = sub.add_parser(action)
+        inside.add_argument("tool")
+        inside.add_argument("--as-root", action="store_true")
     for action in ("report", "popularity", "cleanup"):
         sub.add_parser(action)
     args = parser.parse_args()
