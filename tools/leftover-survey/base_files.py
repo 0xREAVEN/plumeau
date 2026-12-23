@@ -249,7 +249,7 @@ def as_user(command: str) -> str:
         return "no open session found"
     # In a file: what the command starts could keep a pipe open for ever
     said = Path("/tmp/logout.log")
-    sh(f"timeout 20 {command} >{said} 2>&1", env=env, user=UID, group=UID)
+    sh(f"timeout -k 5 20 {command} >{said} 2>&1", env=env, user=UID, group=UID)
     return said.read_text(errors="replace") if said.exists() else ""
 
 
@@ -362,7 +362,7 @@ exec /usr/lib/systemd/systemd --unit=multi-user.target
 NO_SYSTEMD = (
     CGROUPS
     + """\
-mkdir -p /run/dbus /run/user; dbus-uuidgen --ensure; dbus-daemon --system --fork
+mkdir -p /run/dbus /run/user /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix; dbus-uuidgen --ensure; dbus-daemon --system --fork
 for elogind in /usr/libexec/elogind/elogind /usr/libexec/elogind /lib64/elogind/elogind
 do [ -f $elogind ] && $elogind -D; done
 exec sleep infinity
@@ -573,6 +573,7 @@ ENV LANG=C.UTF-8
     "solus": Distro(
         """\
 FROM silkeh/solus:devel
+ENV PYTHONIOENCODING=utf-8 LANG=C.UTF-8
 RUN eopkg upgrade -y -N && eopkg install -y -N xorg-server-xvfb xauth lightdm \\
        lightdm-gtk-greeter procps-ng util-linux shadow && eopkg delete-cache
 RUN eopkg install -y -N {packages} && eopkg delete-cache
@@ -692,7 +693,7 @@ def build(distro: str, desktop: str) -> str:
         capture_output=True,
         text=True,
     )
-    return result.stderr[-3000:] if result.returncode else ""
+    return result.stderr[-1500:] if result.returncode else ""
 
 
 def measure(distro: str, desktop: str, seconds: int) -> str:
