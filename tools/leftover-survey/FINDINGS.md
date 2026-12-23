@@ -29,6 +29,9 @@ Debian packages without a window (commands, services, settings): see
 Gentoo, whose packages are mostly compiled: see
 [FINDINGS-gentoo.md](FINDINGS-gentoo.md) (910 packages, 2026-12-23).
 
+The home folder of a new user, before any app, on Debian, Ubuntu, Mint and
+others: see [BASE-FILES-DEBIAN.md](BASE-FILES-DEBIAN.md) (2026-12-23).
+
 Homebrew packages, which Bazzite users install: see
 [FINDINGS-homebrew.md](FINDINGS-homebrew.md) (3139 packages, 2026-12-23). Nix and Guix, which also run on any distribution:
 see [FINDINGS-nix-guix.md](FINDINGS-nix-guix.md) (4367 packages, 2026-12-23).

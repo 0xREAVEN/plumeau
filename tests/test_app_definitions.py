@@ -243,11 +243,94 @@ SHARED = {
         # DevOps tools (2026-12-23): each of these is used by several tools, and
         # most hold the user's passwords and keys
         "~/.ansible",
-        "~/.aws",
-        "~/.docker",
-        "~/.kube",
         "~/.terraform.d",
         "~/.vault-token",
+        # Comparison of every format (2026-12-23), see
+        # tools/leftover-survey/ACROSS-FORMATS.md: desktops and KDE families...
+        "~/.cache/deepin",
+        "~/.cache/ksvg-elements",
+        "~/.cache/plasma_theme_default.kcache",
+        "~/.cache/samba",
+        "~/.config/akonadi_akonotes_resource_0rc",
+        "~/.config/deepin",
+        "~/.config/knfsshare",
+        "~/.local/share/akonadi_maildir_resource_0",
+        "~/.local/share/deepin",
+        "~/.local/share/desktop-directories",
+        "~/.local/share/gsettings-data-convert",
+        "~/.local/share/knewstuff3",
+        "~/.sugar",
+        "~/.thumbnails",
+        # ... libraries used by unrelated apps...
+        "~/.cache/AppRun",
+        "~/.cache/AppImage-Cache",
+        "~/.cache/Microsoft",
+        "~/.cache/ezdxf",
+        "~/.cache/font_index_v6.cache",
+        "~/.cache/fyne",
+        "~/.cache/huggingface",  # AI models, often several GB
+        "~/.cache/install4j",
+        "~/.cache/ms-playwright",
+        "~/.cache/nucleus",
+        "~/.cache/puppeteer",
+        "~/.cache/swc-native-1000",
+        "~/.cache/update-informer-rs",
+        "~/.cache/webkitgtk",
+        "~/.config/Electron",  # Electron apps that did not set their name
+        "~/.config/anylinux-ca",
+        "~/.config/auto-updates-policy",
+        "~/.config/cef_user_data",
+        "~/.config/fyne",
+        "~/.config/simple-update-notifier",
+        "~/.config/unity3d",  # saves of the games made with Unity
+        "~/.fontconfig",
+        "~/.local/share/data",
+        "~/.local/share/godot",  # saves of the games made with Godot
+        "~/.local/share/gstreamer-1.0",
+        "~/.local/share/libgda",
+        "~/.local/share/love",  # the same, for LÖVE
+        "~/.local/share/webkitgtk",
+        "~/.skiko",
+        "~/.texlive",
+        # ... folders of the package managers of programming languages...
+        "~/.bun",
+        "~/.cache/go-build",
+        "~/.cache/goimports",
+        "~/.cache/node-gyp",
+        "~/.cache/pip",
+        "~/.cache/uv",
+        "~/.cargo",
+        "~/.config/go",
+        "~/.dotnet",
+        "~/.local/share/NuGet",
+        "~/.local/share/pipx",
+        "~/.local/share/uv",
+        "~/.local/state/pipx",
+        "~/.npm-global",
+        "~/.rustup",
+        "~/go",
+        # ... settings that many tools edit, those of AI assistants first...
+        "~/.agents",
+        "~/.claude",
+        "~/.claude.json",
+        "~/.codex",
+        "~/.copilot",
+        "~/.gemini",
+        "~/.config/io.datasette.llm",
+        "~/.idlerc",
+        "~/.jupyter",
+        "~/.local/state/gh",
+        # ... and the user's own
+        "~/.aws",
+        "~/.bash_completion",
+        "~/.bashrc",
+        "~/.docker",
+        "~/.kube",
+        "~/.lesshst",
+        "~/.profile",
+        "~/.wget-hsts",
+        "~/.wine",  # Windows programs and their documents
+        "~/bin",
         # Flatpak data: the Flatpak plugin handles it.
         "~/.var",
         "~/.gnupg",
@@ -273,6 +356,21 @@ SHARED = {
         "~/Videos",
     ]
 }
+
+# What a new user finds in their home after the first login on a system just
+# installed, before any app. One file per family of distributions, measured by
+# tools/leftover-survey/survey_desktop.py and the like. "#" starts a comment.
+BASE_FILES = sorted(
+    (APPS.parents[2] / "tools" / "leftover-survey" / "data").glob("base-files-*.txt")
+)
+
+
+def read_base_files(text: str) -> set[PurePosixPath]:
+    lines = [line.partition("#")[0].strip() for line in text.splitlines()]
+    return {PurePosixPath(line) for line in lines if line}
+
+
+SHARED |= {path for file in BASE_FILES for path in read_base_files(file.read_text())}
 
 FILES = sorted(APPS.glob("*.toml"))
 
@@ -342,6 +440,20 @@ def test_there_are_definitions() -> None:
     assert FILES
 
 
+def test_there_are_base_files() -> None:
+    assert BASE_FILES
+
+
+@pytest.mark.parametrize("file", BASE_FILES, ids=lambda f: f.name)
+def test_base_files_are_exact_paths_in_the_home(file: Path) -> None:
+    # A line such as "~/.config" would silently refuse every definition.
+    too_wide = {PurePosixPath(path) for path in PLACEHOLDERS.values()}
+    too_wide.add(PurePosixPath("~/.local"))
+    for path in read_base_files(file.read_text()):
+        assert path.parts[0] == "~" and path not in too_wide, path
+        assert not any(c in str(path)[1:] for c in "~*?"), path
+
+
 @pytest.mark.parametrize("file", FILES, ids=lambda f: f.name)
 def test_definition_follows_the_specification(file: Path) -> None:
     check(read(file), file.name)
@@ -401,6 +513,7 @@ def paths(*entries: tuple[str, str]) -> list[dict[str, str]]:
         app(paths=paths(("{nope}/app", "settings"))),
         app(paths=paths(("{config}/dconf", "settings"))),  # shared
         app(paths=paths(("{config}/gtk-3.0/bookmarks", "settings"))),  # inside
+        app(paths=paths(("{config}/cinnamon-session", "settings"))),  # base file
         app(paths=paths(("{home}/.config/app", "settings"))),  # use {config}
         app(paths=paths(("{home}/Documents/app", "profile"))),
         app(paths=paths(("{config}/autostart", "autostart"))),

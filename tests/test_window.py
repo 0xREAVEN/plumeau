@@ -109,6 +109,19 @@ def test_names_are_shown_as_they_are_not_as_markup(win: window.Window) -> None:
     assert "R&D <tools>" in shown
 
 
+def test_every_confidence_level_is_explained(win: window.Window) -> None:
+    from gi.repository import Adw
+
+    win.show_results([residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)])
+
+    page = win.stack.get_child_by_name("results")
+    [help_row] = [w for w in inside(page) if isinstance(w, Adw.ExpanderRow)]
+    rows = [w for w in inside(help_row) if type(w) is Adw.ActionRow]
+    tags = [w.get_label() for r in rows for w in inside(r) if w.has_css_class("tag")]
+    assert tags == [window.confidence_text(c) for c in Confidence]
+    assert all(row.get_title() for row in rows)
+
+
 def inside(widget: Any) -> Iterator[Any]:
     """Yield the widget and every widget it holds."""
     yield widget

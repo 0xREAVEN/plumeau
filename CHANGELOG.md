@@ -24,7 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `plumeau-gtk`: a GTK 4 window that scans, explains each leftover and lets you
   tick what to remove.
   Modern libadwaita look: total size at the top, size per origin, coloured
-  confidence tags, dark theme.
+  confidence tags, dark theme. A line at the top of the results unfolds to
+  explain what each confidence tag means.
 - `plumeau clean` and the Remove button: a summary, a confirmation, then home
   files go to the trash and system files are backed up in
   `/var/backups/plumeau` before being deleted, with the administrator
@@ -83,6 +84,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Flatpak: a folder of `~/.var/app` that belongs to an app that was never
+  started is no longer reported. On a new Bazzite, plumeau pre-selected nine
+  of them: KDE Plasma makes one for each web browser it knows, installed or
+  not, and Bazzite ships one for virt-manager.
 - Flatpak: the data of an app that was renamed by an update, and not started
   since, is no longer reported as a leftover. The app is still installed,
   under its new name, and takes that data back when it starts.

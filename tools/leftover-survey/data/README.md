@@ -15,6 +15,9 @@ figure can be traced back to what was measured.
   874 earlier ones measured again, to unpack over the first archive;
   `results-flatpak-other/`: 1513 apps of other sources, named
   `<source>__<id>.json`.
+- `raw-results-base-rpm-2026-12-23.tar.gz`: `results-base-rpm/`, what 8 new
+  systems hold before any app (`base_files_rpm.py`), for
+  `../BASE-FILES-RPM.md`. `bazzite-kde-vm.json` comes from the virtual machine.
 - `raw-results-small-distros-2026-12-23.tar.gz`: 949 Solus, 1986 Slackware and
   252 AerynOS packages (`survey_small_distros.py`), for
   `../FINDINGS-small-distros.md`. `small-distros-apps.json`: the candidates of
@@ -52,6 +55,14 @@ figure can be traced back to what was measured.
   (`survey_devops.py`), and `results-services/`, 94 services (`survey_services.py`;
   `still_installed` is what `apt purge` did not remove). `devops-popularity.json`:
   how much each tool is installed.
+- `raw-results-again-2026-12-23.tar.gz`: Debian, Fedora and Arch packages of
+  the first archive measured a second time, because the first result was
+  incomplete or did not say how the app ended (`results-deb-again/`,
+  `results-rpm-again/`, `results-native-again/`; for Arch, the bigger
+  `results-native-again/` of the Arch archive replaces it).
+- `apps-across-formats.json`: which packages are the same app, for
+  `../compare.py`. For each app and format: the version measured, then the
+  names of the packages. `window`: apps with a window; `command`: the others.
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of
@@ -66,6 +77,10 @@ figure can be traced back to what was measured.
 - `snap-home-permissions.json`: the 64 snaps, of the 9807 in the store for a
   PC on 2026-12-22, that ask to write to given places of the home
   (`personal-files`), and these places.
+- `base-files-debian.txt`: what a new user has in their home before any app, on
+  28 systems of the Debian family (`survey_desktop.py base`). The tests refuse a
+  definition that claims one of these paths. `raw-results-base-debian-2026-12-23.tar.gz`:
+  `results-desktop/`, the full lists behind `../BASE-FILES-DEBIAN.md`.
 - `SHA256SUMS`: checksums of these archives and of the package map (`sha256sum -c SHA256SUMS`).
 
 To read them with the scripts:

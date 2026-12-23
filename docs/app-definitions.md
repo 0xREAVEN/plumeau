@@ -143,6 +143,12 @@ one exception is a file directly in `{config}/autostart` of kind
 starts. The list is kept in plumeau (for now in
 `tests/test_app_definitions.py`), not in the definitions.
 
+The same goes for what a new user already has after the first login, before
+any app: `{config}/cinnamon`, `~/.bashrc`, `{data}/icc` (screen colours)…
+These base files are measured on real desktops and listed in
+`tools/leftover-survey/data/base-files-*.txt`, one file per family of
+distributions, which the tests read too.
+
 Paths that may also belong to another app are left out of a definition,
 with a comment saying why. For example, GIMP writes `{cache}/babl` and
 `{cache}/gegl-0.4`, which belong to the GEGL library used by other apps
