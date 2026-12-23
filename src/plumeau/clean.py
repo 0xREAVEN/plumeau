@@ -111,6 +111,12 @@ def notes(selected: list[Residue], backup: Path | None) -> list[str]:
                 "--acls --xattrs --xattrs-include='*' --selinux"
             ),
         ]
+        folders = deb.emptied_folders([r for r in removed if r.needs_root])
+        if folders:
+            names = ", ".join(shown_path(folder) for folder in folders)
+            lines.append(
+                _("Folders now empty, left in place: {folders}").format(folders=names)
+            )
         hint = deb.reinstall_hint([r for r in removed if r.needs_root])
         if hint:
             lines.append(hint)

@@ -17,7 +17,8 @@ removes only what you select.
 
 The first version targets Debian 13 and Bazzite, with three sources:
 
-- Debian packages removed but not purged (their configuration remains)
+- Debian packages removed but not purged (their configuration remains,
+  and the links to it)
 - Flatpak data left behind by uninstalled applications
 - rpm packages removed on Fedora or Bazzite: the configuration files you
   changed, which rpm keeps (see [what rpm leaves](docs/rpm.md))
@@ -53,6 +54,10 @@ reminds you of the option that does:
 ```sh
 sudo apt install -o Dpkg::Options::=--force-confmiss <package>
 ```
+
+A few links may still be missing then, such as
+`/etc/nginx/sites-enabled/default`, which nginx only creates the first
+time it is installed. The archive holds them too.
 
 In the home folder, "removed" means "moved to the trash": the space is
 only freed once you empty it. On a system with snapshots (Btrfs on

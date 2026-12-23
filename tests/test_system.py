@@ -237,6 +237,22 @@ def test_accepts_a_shared_folder_with_the_sticky_bit(tmp_path: Path) -> None:
     assert not conf.exists()
 
 
+def test_deletes_a_link_but_not_what_it_points_to(tmp_path: Path) -> None:
+    script = tmp_path / "nginx"
+    script.write_text("x")
+    link = tmp_path / "S01nginx"
+    link.symlink_to("nginx")
+
+    archive = system.backup_and_remove([link], tmp_path / "backups")
+
+    assert not link.is_symlink()
+    assert script.exists()
+    with tarfile.open(archive) as tar:
+        [member] = tar.getmembers()
+    assert member.issym()
+    assert member.linkname == "nginx"
+
+
 def test_refuses_a_path_through_a_link(tmp_path: Path) -> None:
     real = tmp_path / "real"
     real.mkdir()
