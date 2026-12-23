@@ -38,6 +38,11 @@ STATUSES = {
     "installed",
 }
 
+# Some packages do not let dpkg handle their configuration files, but a
+# small tool named ucf, e.g. grub-pc for /etc/default/grub. ucf keeps this
+# list of the files it handles, one "<package> <path>" per line.
+UCF_REGISTRY = Path("/var/lib/ucf/registry")
+
 
 def packages() -> list[tuple[str, str, list[Path]]] | None:
     """Return (name, status, conffiles) for each known package, None without dpkg."""
@@ -115,6 +120,34 @@ def shipped(paths: set[Path]) -> set[Path]:
     return owned
 
 
+def handled_by_ucf(installed: set[str]) -> set[Path]:
+    """Return the files that ucf handles for the installed packages.
+
+    dpkg does not know them. When a removed package had a conffile of the
+    same name, e.g. grub-cloud-amd64 with /etc/default/grub, dpkg only
+    remembers the removed one: the file would look like a leftover, but
+    the installed package (grub-pc) uses it. (Checked on Debian 13.)
+    """
+    if not UCF_REGISTRY.exists():
+        return set()  # ucf is not installed, or never used
+    handled = set()
+    text = UCF_REGISTRY.read_text(errors="surrogateescape")
+    for line in text.split("\n"):
+        if line:
+            # maxsplit=1: the path may hold spaces.
+            words = line.split(maxsplit=1)
+            if len(words) != 2 or not words[1].startswith("/"):
+                raise ValueError(
+                    _("unexpected line in {file}: {line}").format(
+                        file=UCF_REGISTRY, line=line
+                    )
+                )
+            # The name may come with its architecture: "grub-pc:amd64".
+            if words[0].split(":")[0] in installed:
+                handled.add(Path(words[1]))
+    return handled
+
+
 def left_behind(
     found: list[tuple[str, str, list[Path]]],
 ) -> tuple[dict[Path, tuple[str, os.stat_result]], list[Path]]:
@@ -130,6 +163,13 @@ def left_behind(
     taken = {
         path for _, status, paths in found if status != "config-files" for path in paths
     }
+    taken |= handled_by_ucf(
+        {
+            name
+            for name, status, _paths in found
+            if status not in ("config-files", "not-installed")
+        }
+    )
     there: dict[Path, tuple[str, os.stat_result]] = {}
     hidden: list[Path] = []
     for name, status, paths in found:

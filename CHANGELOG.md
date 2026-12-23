@@ -134,6 +134,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deb: a configuration file of a removed package that an installed
   package now ships as an ordinary file is no longer reported. dpkg still
   lists it for the removed package; deleting it would break the other one.
+- Deb: a configuration file of a removed package that an installed package
+  uses through `ucf` is no longer reported. Seen on Debian 13:
+  `/etc/default/grub` was pre-selected after removing `grub-cloud-amd64`,
+  although `grub-pc` uses it.
 - Deb: a configuration file flagged both `obsolete` and
   `remove-on-upgrade` by dpkg is read correctly.
 - Flatpak: a subfolder that cannot be read stops the scan with an error,
