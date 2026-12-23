@@ -56,6 +56,8 @@ figure can be traced back to what was measured.
   installed Homebrew packages need.
   `arch-commands-common-packages.txt`: the 177 packages that at least 5 % of
   the Arch packages with commands need, for `survey_commands.py`.
+- `raw-results-snap-2026-12-23.tar.xz`: `results-snap/`, the 4824 snaps with a
+  window of `../FINDINGS-snap.md` (`survey_snap.py`).
 - `snap-home-permissions.json`: the 64 snaps, of the 9807 in the store for a
   PC on 2026-12-22, that ask to write to given places of the home
   (`personal-files`), and these places.

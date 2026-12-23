@@ -36,6 +36,9 @@ see [FINDINGS-nix-guix.md](FINDINGS-nix-guix.md) (4367 packages, 2026-12-23).
 Fedora's commands and services, RPM Fusion, Terra and vendors' repositories:
 see [FINDINGS-fedora.md](FINDINGS-fedora.md) (12,216 packages, 2026-12-23).
 
+Nearly all the other snaps with a window: see
+[FINDINGS-snap.md](FINDINGS-snap.md) (4824 snaps, 2026-12-23).
+
 > **Measured on Arch Linux packages, not Debian.** plumeau targets Debian 13
 > and Bazzite; Debian paths are expected to match in most cases but were not
 > checked (see [Limits](#limits)).

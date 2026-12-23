@@ -644,6 +644,8 @@ def cmd_inside(args: argparse.Namespace) -> None:
 # Folders and files every desktop already has and many apps share: an app
 # may write in them, but they are never its leftovers (plumeau rule 8).
 SHARED = {
+    "~/Public",  # made on every desktop by xdg-user-dirs, with ~/Templates
+    "~/Templates",
     "~/.config/dconf",
     "~/.config/glib-2.0",  # GSettings without dconf: GTK apps on Alpine, Void
     "~/.config/gtk-3.0",
