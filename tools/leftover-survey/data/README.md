@@ -28,6 +28,12 @@ figure can be traced back to what was measured.
   and `results-guix/`, 988 Guix packages, of `../FINDINGS-nix-guix.md`
   (`survey_nix.py`). `nix-apps.json` and `guix-apps.json`: the packages with a
   menu entry and their folders in the store (`survey_nix_apps.py`).
+- `raw-results-arch-2026-12-23.tar.xz`, for `../FINDINGS-arch.md`:
+  `results-native-commands/`, 14168 official Arch packages without a menu
+  entry; `results-aur/` and `results-aur-commands/`, 873 and 2356 AUR packages
+  with and without one; `results-native-again/`, 1456 of the Arch apps of
+  2026-12-22 measured again; `before-correction/`, the first measure of the
+  packages measured twice that night.
 - `raw-results-fedora-2026-12-23.tar.xz`: the packages of
   `../FINDINGS-fedora.md`. `results-rpm/`: 398 apps with a window, and 6
   earlier ones measured again; `results-rpm-commands/`: 11,818 packages without
@@ -40,6 +46,8 @@ figure can be traced back to what was measured.
   `fedora-common-packages.txt` and `arch-common-packages.txt`: the same.
   `homebrew-common-packages.txt`: the 94 that at least 2 % of the 3000 most
   installed Homebrew packages need.
+  `arch-commands-common-packages.txt`: the 177 packages that at least 5 % of
+  the Arch packages with commands need, for `survey_commands.py`.
 - `snap-home-permissions.json`: the 64 snaps, of the 9807 in the store for a
   PC on 2026-12-22, that ask to write to given places of the home
   (`personal-files`), and these places.

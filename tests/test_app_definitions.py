@@ -225,6 +225,13 @@ SHARED = {
         "~/.config/kwinrulesrc",
         "~/.config/plasma-localerc",
         "~/.config/user-dirs.locale",
+        # Arch and AUR survey (2026-12-23): libraries...
+        "~/.cache/JNA",  # lets Java apps call the system
+        "~/.cache/snowflake",  # database driver, in telegraf, grafana...
+        "~/.config/configstore",  # npm library
+        "~/.log",  # logs of the whole UKUI desktop, and of a2jmidid
+        # ... and the user's own: the keys of their phones
+        "~/.android",
         # Flatpak data: the Flatpak plugin handles it.
         "~/.var",
         "~/.gnupg",
