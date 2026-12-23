@@ -219,7 +219,7 @@ def ensure_image() -> None:
         )
 
 
-def run_container(options: list[str]) -> tuple[str, str]:
+def run_container(options: list[str], timeout: int = TIMEOUT) -> tuple[str, str]:
     """`docker run` with limits; returns the output and the error, if any.
 
     The limits keep one runaway app from starving or blocking the others.
@@ -233,12 +233,12 @@ def run_container(options: list[str]) -> tuple[str, str]:
         text=True,
     )
     try:
-        output, errors = run.communicate(timeout=TIMEOUT)
+        output, errors = run.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         # stopping the docker command alone would leave the container running
         subprocess.run(["docker", "kill", name], check=False, capture_output=True)
         run.communicate()
-        return "", f"not finished after {TIMEOUT} s"
+        return "", f"not finished after {timeout} s"
     if run.returncode != 0:
         last_lines = "\n".join(errors.splitlines()[-10:])
         return "", last_lines or f"exit code {run.returncode}"
