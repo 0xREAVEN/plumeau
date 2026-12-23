@@ -151,6 +151,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Flatpak: a subfolder that cannot be read no longer stops the whole scan.
   The app is listed, and its reason says that it takes more space than
   shown.
+- Deb: the links to the configuration files of removed packages, such as
+  `/etc/rc2.d/S01nginx`, are listed too, saved and removed like the files.
+  They used to stay, broken. Folders left empty are named after the
+  removal, and stay in place.
+- Two removals of system files in the same second no longer ask for the same
+  backup name, which made the second one fail (nothing was deleted).
 - The backup of system files keeps their access lists, extended attributes
   and SELinux labels, and the command that puts them back restores them.
 - `plumeau scan | head` no longer ends with a Python error.

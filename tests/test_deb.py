@@ -39,6 +39,7 @@ def fake_dpkg_query(
     monkeypatch.setenv("PATH", str(command.parent))
     # Does not exist, unless the test writes it.
     monkeypatch.setattr(deb, "UCF_REGISTRY", tmp_path / "registry")
+    monkeypatch.setattr(deb, "ETC", tmp_path / "etc")
 
 
 def make_file(path: Path, size: int) -> Path:
@@ -199,6 +200,68 @@ def test_missing_files_and_links_are_ignored(
     )
 
     assert deb.scan() == []
+
+
+def test_links_to_files_of_removed_packages_are_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    etc = tmp_path / "etc"
+    script = make_file(etc / "init.d" / "nginx", 10)
+    used = make_file(etc / "init.d" / "cron", 10)
+    (etc / "rc2.d").mkdir()
+    link = etc / "rc2.d" / "S01nginx"
+    link.symlink_to("../init.d/nginx")
+    # Its file is gone already, e.g. removed by an older plumeau.
+    broken = etc / "rc2.d" / "S01redis"
+    broken.symlink_to("../init.d/redis")
+    # Not leftovers: a link to a file that an installed package ships, a
+    # link that an installed package ships, and a link to something else.
+    (etc / "rc2.d" / "S01cron").symlink_to(used)
+    owned = etc / "owned"
+    owned.symlink_to(script)
+    (etc / "other").symlink_to("/usr/bin/env")
+    fake_dpkg_query(
+        tmp_path,
+        monkeypatch,
+        f"nginx config-files\n {script} aaaa\n"
+        f"redis config-files\n {etc}/init.d/redis bbbb\n"
+        f"cron config-files\n {used} cccc\ntool installed\n\n",
+        f"installed\n {used}\n {owned}\n",
+    )
+
+    residues = deb.scan()
+
+    assert [(r.path, r.origin) for r in residues] == [
+        (script, "nginx"),
+        (link, "nginx"),
+        (broken, "redis"),
+    ]
+    assert residues[1].description == f"Link to {script}"
+    assert residues[1].needs_root
+
+
+def test_folders_left_empty_are_named_unless_a_package_owns_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    etc = tmp_path / "etc"
+    gone = [etc / "nginx" / "a", etc / "cron.d" / "b", etc / "vlc" / "c"]
+    for path in gone:
+        path.parent.mkdir(parents=True)
+    make_file(etc / "vlc" / "kept", 1)
+    conffiles = "".join(f" {path} aaaa\n" for path in gone)
+    fake_dpkg_query(
+        tmp_path,
+        monkeypatch,
+        f"nginx config-files\n{conffiles}",
+        f"installed\n {etc / 'cron.d'}\n",
+    )
+    for path in gone:
+        path.write_text("x")
+    removed = deb.scan()
+    for path in gone:
+        path.unlink()
+
+    assert deb.emptied_folders(removed) == [etc / "nginx"]
 
 
 def test_nothing_is_reported_without_dpkg(

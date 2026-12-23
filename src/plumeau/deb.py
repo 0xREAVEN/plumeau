@@ -43,6 +43,9 @@ STATUSES = {
 # list of the files it handles, one "<package> <path>" per line.
 UCF_REGISTRY = Path("/var/lib/ucf/registry")
 
+# Where packages put links to their configuration files.
+ETC = Path("/etc")
+
 
 def packages() -> list[tuple[str, str, list[Path]]] | None:
     """Return (name, status, conffiles) for each known package, None without dpkg."""
@@ -148,15 +151,12 @@ def handled_by_ucf(installed: set[str]) -> set[Path]:
     return handled
 
 
-def left_behind(
+def conffiles_of_removed(
     found: list[tuple[str, str, list[Path]]],
-) -> tuple[dict[Path, tuple[str, os.stat_result]], list[Path]]:
-    """Look at the conffiles of the removed packages.
+) -> dict[Path, str]:
+    """Return the conffiles of the removed packages, each with its package.
 
-    Return the ones still there, each with its package and its details,
-    and the ones we may not look at: without administrator rights, a
-    folder such as /etc/sudoers.d cannot be opened, so we cannot tell
-    whether the file is still in it.
+    Some may be deleted already.
     """
     # A conffile can move from one package to another. Never report a file
     # that a package still installed claims as its own.
@@ -170,28 +170,67 @@ def left_behind(
             if status not in ("config-files", "not-installed")
         }
     )
-    there: dict[Path, tuple[str, os.stat_result]] = {}
-    hidden: list[Path] = []
+    conffiles: dict[Path, str] = {}
     for name, status, paths in found:
-        if status != "config-files":
+        if status == "config-files":
+            for path in paths:
+                # setdefault: a file listed by two removed packages, e.g. the
+                # same library for two architectures, is reported once.
+                if path not in taken:
+                    conffiles.setdefault(path, name)
+    return conffiles
+
+
+def left_behind(
+    conffiles: dict[Path, str],
+) -> tuple[dict[Path, os.stat_result], list[Path]]:
+    """Look at the conffiles of the removed packages.
+
+    Return the ones still there, each with its details, and the ones we
+    may not look at: without administrator rights, a folder such as
+    /etc/sudoers.d cannot be opened, so we cannot tell whether the file is
+    still in it.
+    """
+    there: dict[Path, os.stat_result] = {}
+    hidden: list[Path] = []
+    for path in conffiles:
+        try:
+            info = path.lstat()
+        except PermissionError:
+            hidden.append(path)
             continue
-        for path in paths:
-            # A file listed by two removed packages, e.g. the same library
-            # for two architectures, is reported once.
-            if path in taken or path in there or path in hidden:
-                continue
-            try:
-                info = path.lstat()
-            except PermissionError:
-                hidden.append(path)
-                continue
-            except OSError:
-                continue  # already deleted
-            # Only regular files: a symbolic link may point anywhere, and
-            # we never follow links.
-            if stat.S_ISREG(info.st_mode):
-                there[path] = (name, info)
+        except OSError:
+            continue  # already deleted
+        # Only regular files: a symbolic link may point anywhere, and
+        # we never follow links.
+        if stat.S_ISREG(info.st_mode):
+            there[path] = info
     return there, hidden
+
+
+def links_to(conffiles: dict[Path, str]) -> dict[Path, Path]:
+    """Return the symbolic links of /etc that point to one of these files.
+
+    Each link comes with the file it points to. Packages create such links
+    when they are installed, e.g. /etc/rc2.d/S01nginx, which points to
+    /etc/init.d/nginx, and "apt remove" keeps them. Without the file, the
+    link is broken. dpkg does not know them, but where they point tells
+    for sure which package they were for.
+    """
+    # Compare text: much faster than Path objects.
+    names = {str(path) for path in conffiles}
+    links = {}
+    # os.walk skips the folders we may not read, and never follows links.
+    for folder, subfolders, files in os.walk(ETC):
+        for name in subfolders + files:
+            path = os.path.join(folder, name)
+            if os.path.islink(path):
+                # The target may be relative to the folder of the link, e.g.
+                # "../init.d/nginx": normpath removes the "..".
+                target = os.path.normpath(os.path.join(folder, os.readlink(path)))
+                if target in names:
+                    links[Path(path)] = Path(target)
+    return dict(sorted(links.items()))
 
 
 def scan() -> list[Residue]:
@@ -200,32 +239,42 @@ def scan() -> list[Residue]:
     # Without dpkg (e.g. on Bazzite), nothing to report (safety rule 4).
     if found is None:
         return []
-    candidates, _hidden = left_behind(found)
-    if not candidates:
+    conffiles = conffiles_of_removed(found)
+    there, _hidden = left_behind(conffiles)
+    links = links_to(conffiles)
+    if not there and not links:
         return []
     # Asked only when there is something to report: the list of all the
     # files of all the packages is long.
-    others = shipped(set(candidates))
-    residues = []
-    for path, (name, info) in candidates.items():
-        if path not in others:
-            residues.append(
-                Residue(
-                    path=path,
-                    size=info.st_size,
-                    origin=name,
-                    description=description(name),
-                    reason=reason(name),
-                    confidence=Confidence.CERTAIN,
-                    caution=Caution.NORMAL,
-                    backend="deb",
-                    modified=date.fromtimestamp(info.st_mtime),
-                    # dpkg installs conffiles as root in system folders
-                    # such as /etc: only root may delete them.
-                    needs_root=True,
-                )
-            )
+    others = shipped({*there, *links, *links.values()})
+    residues = [
+        residue(path, info, conffiles[path], description(conffiles[path]))
+        for path, info in there.items()
+        if path not in others
+    ]
+    for link, target in links.items():
+        if link not in others and target not in others:
+            text = _("Link to {path}").format(path=target)
+            residues.append(residue(link, link.lstat(), conffiles[target], text))
     return residues
+
+
+def residue(path: Path, info: os.stat_result, name: str, text: str) -> Residue:
+    """Describe a file or a link left by the removed package name."""
+    return Residue(
+        path=path,
+        size=info.st_size,
+        origin=name,
+        description=text,
+        reason=reason(name),
+        confidence=Confidence.CERTAIN,
+        caution=Caution.NORMAL,
+        backend="deb",
+        modified=date.fromtimestamp(info.st_mtime),
+        # dpkg installs conffiles as root in system folders such as /etc:
+        # only root may delete them.
+        needs_root=True,
+    )
 
 
 def description(name: str) -> str:
@@ -247,7 +296,7 @@ def unchecked() -> list[Path]:
     found = packages()
     if found is None:
         return []
-    _there, hidden = left_behind(found)
+    _there, hidden = left_behind(conffiles_of_removed(found))
     if not hidden:
         return []
     others = shipped(set(hidden))
@@ -276,6 +325,22 @@ def unchecked_hint(paths: list[Path]) -> list[str]:
         ).format(count=len(paths), command=command)
     ]
     return lines + [f"  {shown_path(path)}" for path in paths]
+
+
+def emptied_folders(removed: list[Residue]) -> list[Path]:
+    """Return the folders that the removal left empty.
+
+    Those of an installed package are left out: they are in use. plumeau
+    only mentions the others, it never deletes a folder.
+    """
+    empty = set()
+    for folder in {r.path.parent for r in removed if r.backend == "deb"}:
+        try:
+            if not any(folder.iterdir()):
+                empty.add(folder)
+        except OSError:
+            continue  # gone, or only root may look into it
+    return sorted(empty - shipped(empty)) if empty else []
 
 
 def reinstall_hint(removed: list[Residue]) -> str | None:

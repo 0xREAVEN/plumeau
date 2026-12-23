@@ -73,6 +73,20 @@ apt-get install -y -qq --no-install-recommends \
     -o Dpkg::Options::=--force-confmiss nano >/dev/null
 [ -f /etc/nanorc ] || fail "/etc/nanorc not back after reinstalling nano"
 
+echo "the links to a removed file are found, saved, removed and put back"
+# cron creates links such as /etc/rc2.d/S01cron to its /etc/init.d/cron.
+apt-get install -y -qq --no-install-recommends cron >/dev/null
+apt-get remove -y -qq cron >/dev/null
+link="$(find /etc/rc2.d -name 'S*cron')"
+[ -L "$link" ] || fail "cron left no link in /etc/rc2.d"
+"$PLUMEAU" scan --json >/tmp/scan.json
+grep -qF "\"path\": \"$link\"" /tmp/scan.json || fail "$link not reported"
+archive="$("$@" "$link" /etc/init.d/cron)"
+[ ! -L "$link" ] || fail "$link is still there"
+tar -xzf "$archive" -C / --acls --xattrs --xattrs-include='*' --selinux
+[ -L "$link" ] || fail "$link was not put back"
+[ -f /etc/init.d/cron ] || fail "/etc/init.d/cron was not put back"
+
 echo "a conffile whose name is not valid UTF-8 is found, shown and removed"
 # A file name is bytes: here 0xff and 0xe9 (latin-1 "é"), and a space.
 # Build a tiny package that ships it as a conffile, then remove it.

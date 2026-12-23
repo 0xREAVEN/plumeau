@@ -165,6 +165,15 @@ def test_check_lists_system_leftovers_and_changes_nothing(
     assert not (tmp_path / "backups").exists()
 
 
+def test_two_backups_in_the_same_second_are_both_kept(tmp_path: Path) -> None:
+    archives = set()
+    for name in ("a", "b", "c"):
+        (tmp_path / name).write_text("x")
+        archives.add(system.backup_and_remove([tmp_path / name], tmp_path / "backups"))
+
+    assert len(archives) == 3
+
+
 def test_only_root_can_read_the_backup(tmp_path: Path) -> None:
     conf = tmp_path / "vlcrc"
     conf.write_text("secret")
@@ -235,6 +244,22 @@ def test_accepts_a_shared_folder_with_the_sticky_bit(tmp_path: Path) -> None:
     system.backup_and_remove([conf], tmp_path / "backups")
 
     assert not conf.exists()
+
+
+def test_deletes_a_link_but_not_what_it_points_to(tmp_path: Path) -> None:
+    script = tmp_path / "nginx"
+    script.write_text("x")
+    link = tmp_path / "S01nginx"
+    link.symlink_to("nginx")
+
+    archive = system.backup_and_remove([link], tmp_path / "backups")
+
+    assert not link.is_symlink()
+    assert script.exists()
+    with tarfile.open(archive) as tar:
+        [member] = tar.getmembers()
+    assert member.issym()
+    assert member.linkname == "nginx"
 
 
 def test_refuses_a_path_through_a_link(tmp_path: Path) -> None:

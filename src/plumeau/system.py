@@ -32,7 +32,7 @@ BACKUPS = Path("/var/backups/plumeau")
 
 
 def check_safe(path: Path) -> None:
-    """Raise OSError unless path is a file that only root can swap.
+    """Raise OSError unless path is a file or a link that only root can swap.
 
     Between the scan and the deletion, someone could replace a folder on
     the way, e.g. /etc/vlc, by a link to another place: root would then
@@ -43,8 +43,11 @@ def check_safe(path: Path) -> None:
     writable by all, is accepted only with its "sticky" bit, which
     forbids renaming what belongs to someone else.
     """
-    # lstat looks at the link itself, never at what it points to.
-    if not stat.S_ISREG(path.lstat().st_mode):
+    # lstat looks at the link itself, never at what it points to. A link is
+    # fine: tar saves the link, and unlink() deletes the link, not the file
+    # that it points to.
+    mode = path.lstat().st_mode
+    if not stat.S_ISREG(mode) and not stat.S_ISLNK(mode):
         raise OSError(f"not a file: {path}")
     for folder in path.parents:
         info = folder.lstat()
@@ -99,7 +102,9 @@ def backup_and_remove(paths: list[Path], backups: Path) -> Path:
     # mkdir leaves a folder that already exists as it is: set its rights
     # again, in case someone opened it to everyone.
     backups.chmod(0o700)
-    archive = backups / f"plumeau-{datetime.now():%Y%m%d-%H%M%S}.tar.gz"
+    # %f: microseconds, so that two removals in the same second do not ask
+    # for the same name.
+    archive = backups / f"plumeau-{datetime.now():%Y%m%d-%H%M%S-%f}.tar.gz"
     # O_EXCL refuses to overwrite an archive that already exists; 0o600:
     # only root may read it, whatever the rights of the folder.
     descriptor = os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

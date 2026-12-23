@@ -29,7 +29,7 @@ The rules are listed in [CLAUDE.md](CLAUDE.md#safety-rules); in short:
 - System files are removed by a separate program run as root through
   pkexec (`plumeau.system`). It trusts nothing it is given: it scans
   again with the built-in plugins only, refuses any path that is not a
-  file, or that lies in a folder another account could change, saves
+  file or a link (it deletes the link, never what it points to), or that lies in a folder another account could change, saves
   everything in `/var/backups/plumeau` (readable by root only), then
   deletes. With `--check`, the same program only lists the system
   leftovers it sees as root (the window asks for it when the user's own
