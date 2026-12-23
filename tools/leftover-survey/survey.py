@@ -73,7 +73,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \\
     && rm -rf /var/lib/apt/lists/*
 RUN useradd -m -u 1000 tester \\
     && install -d -m 700 -o tester -g tester /run/user/1000 \\
-    && cd /home/tester && install -d -o tester -g tester .local/share/flatpak \\
+    && cd /home/tester && install -d -o tester -g tester .local .local/share \\
+       .local/share/flatpak \\
        .config .cache .local/state Desktop Documents Downloads Music Pictures Videos
 """
 
@@ -644,6 +645,7 @@ FORMATS = {
     "results-rpm": "rpm",
     "results-xbps": "void",
     "results-snap": "snap",
+    "results-apk": "apk",
 }
 
 
