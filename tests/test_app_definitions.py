@@ -179,6 +179,23 @@ SHARED = {
         "~/.local/share/containers",  # Podman's containers and images
         "~/.subversion",  # settings and saved passwords of svn
         "~/snap",  # the data of every snap
+        # Ninth survey batch (Flatpaks): what themes, wallpapers and commands
+        # are installed for the user, whichever app put them there
+        "~/.local/bin",
+        "~/.local/lib",
+        "~/.local/src",
+        "~/.local/share/backgrounds",
+        "~/.local/share/bash-completion",
+        "~/.local/share/gnome-background-properties",
+        "~/.local/share/gnome-shell",
+        "~/.local/share/gtksourceview-5",
+        "~/.local/share/nautilus",
+        "~/.local/share/pixmaps",
+        "~/.local/share/sounds",
+        "~/.local/share/themes",
+        "~/.local/share/umu",  # Windows games: Lutris, Heroic, Bottles...
+        "~/.local/share/wallpapers",
+        "~/.local/share/zsh",
         # Flatpak data: the Flatpak plugin handles it.
         "~/.var",
         "~/.gnupg",
