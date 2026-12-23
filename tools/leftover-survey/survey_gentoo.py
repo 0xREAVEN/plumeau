@@ -288,13 +288,15 @@ def keep_built(room: Path) -> list[str]:
         data = dict(line.split(": ", 1) for line in entry.split("\n") if ": " in line)
         if "PATH" not in data or not (room / data["PATH"]).exists():
             continue
+        kept.append(f"={data['CPV']}")
         target = FILES / "packages" / data["PATH"]
+        if target.exists():  # another job needed it too, and finished first
+            continue
         target.parent.mkdir(parents=True, exist_ok=True)
         (room / data["PATH"]).rename(target)
         # emerge only sees the packages of this index
         with (FILES / "packages" / "Packages").open("a") as file:
             file.write(f"{entry.strip()}\n\n")
-        kept.append(f"={data['CPV']}")
     return kept
 
 
@@ -303,7 +305,7 @@ def cmd_compile(args: argparse.Namespace) -> None:
     plan = json.loads(Path("/built/plan.json").read_text())
     with open("/etc/portage/make.conf", "a") as file:
         # quick to compile matters more here than quick to run
-        file.write('CFLAGS="-O1 -pipe"\nCXXFLAGS="-O1 -pipe"\nMAKEOPTS="-j3"\n')
+        file.write('CFLAGS="-O0 -pipe"\nCXXFLAGS="-O0 -pipe"\nMAKEOPTS="-j3"\n')
         file.write('ACCEPT_LICENSE="*"\nACCEPT_KEYWORDS="~amd64"\n')
         file.write('GENTOO_MIRRORS="https://distfiles.gentoo.org"\n')
     if plan["paths"]:
@@ -377,6 +379,8 @@ PORTAGE_NOISE = (
     "/var/log/emerge.log",
     "/var/log/emerge-fetch.log",
     "/var/tmp/portage",
+    "/var/cache/revdep-rebuild",
+    "/var/lib/polkit-1/.cache",  # polkit's own service, started by D-Bus
 )
 
 
