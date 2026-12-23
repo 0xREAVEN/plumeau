@@ -5,8 +5,8 @@ Uses an Arch Linux container by default (package names are the pkgstats
 ones), a Debian 13 container with --distro debian (.deb packages), a Fedora
 container with --distro fedora (.rpm packages, the base of Bazzite), an
 openSUSE Tumbleweed container with --distro opensuse (.rpm packages, zypper),
-or an Alpine container with --distro alpine (.apk packages, also used by
-postmarketOS).
+an Alpine container with --distro alpine (.apk packages, also used by
+postmarketOS), or a Void Linux container with --distro void (.xbps packages).
 
     survey_native.py [--distro D] run PKG [PKG...]   install, launch, uninstall
         [--jobs N] [--skip-done]                     see "Running it again"
@@ -52,11 +52,14 @@ from survey import (
     snapshot,
 )
 
-# Electron apps whose own sandbox cannot start in a container with Docker's
+# Browsers and Electron apps whose own sandbox cannot start in a container with Docker's
 # default isolation. Turning it off changes nothing to the files they write.
 EXTRA_ARGS = {
     "signal-desktop": ["--no-sandbox"],
     "code": ["--no-sandbox"],
+    "vscode": ["--no-sandbox"],  # its name on Void
+    "vivaldi": ["--no-sandbox"],
+    "wire-desktop": ["--no-sandbox"],
     "element-desktop": ["--no-sandbox"],
     "obsidian": ["--no-sandbox"],
     "bitwarden": ["--no-sandbox"],
@@ -158,6 +161,33 @@ RUN rm /etc/apt/apt.conf.d/docker-clean \\
         # "~c" is every removed package that still has configuration files:
         # the package itself and the dependencies removed with it
         purge="eatmydata apt-get purge -y -q '~c'",
+    ),
+    "void": Distro(
+        image="plumeau-survey-void:latest",
+        base="ghcr.io/void-linux/void-glibc-full:latest",
+        # The image is smaller than an installed Void (package base-system), and
+        # no app brings a graphics driver or a font: many apps stop without them
+        dockerfile="""\
+FROM ghcr.io/void-linux/void-glibc-full:latest
+RUN xbps-install -Syu xbps && xbps-install -yu \\
+    && xbps-install -y void-repo-nonfree \\
+    && xbps-install -Sy xorg-server-xvfb xvfb-run xauth dbus python3 procps-ng \\
+       libeatmydata mesa-dri dejavu-fonts-ttf \\
+       ncurses bash file gawk glibc-locales iana-etc less openssh sudo tzdata which \\
+    && rm -rf /var/cache/xbps/*
+"""
+        + HOME_FOLDERS,
+        volume="plumeau-survey-xbps",
+        cache="/var/cache/xbps",
+        results="results-xbps",
+        install="eatmydata xbps-install -Sy {}",
+        # a link is listed as "link -> target"
+        files="xbps-query -f {} | sed 's/ -> .*//'",
+        # -R also removes the dependencies nothing else needs
+        remove="eatmydata xbps-remove -Ry {}",
+        preinstall="xbps-install -Sy {} && rm -rf /var/cache/xbps/*",
+        owned="xbps-query -l | awk '{{print $2}}' | xargs -n 1 xbps-query -f "
+        "| sed 's/ -> .*//'",
     ),
     "fedora": Distro(
         image="plumeau-survey-fedora:latest",
@@ -401,6 +431,8 @@ SYSTEM_NOISE = (
     "/var/cache/debconf",
     "/var/cache/ldconfig",
     "/var/cache/fontconfig",
+    "/var/db/xbps",
+    "/var/cache/xbps",
     "/var/cache/man",
     "/var/log/apt",
     "/var/lib/dnf",
@@ -494,6 +526,9 @@ def launch(
             # Debian installs games in /usr/games, which is in a user's PATH
             "PATH=/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games:/snap/bin",
             "TERM=xterm-256color",
+            # the same for apps that show web pages with WebKitGTK (Epiphany...):
+            # their sandbox cannot start in the container (see EXTRA_ARGS)
+            "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1",
             f"XDG_RUNTIME_DIR=/run/user/{pwd.getpwnam(user).pw_uid}",
             *session,
             "xvfb-run",
@@ -586,7 +621,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
 # may write in them, but they are never its leftovers (plumeau rule 8).
 SHARED = {
     "~/.config/dconf",
-    "~/.config/glib-2.0",  # GSettings without dconf: most GTK apps on Alpine
+    "~/.config/glib-2.0",  # GSettings without dconf: GTK apps on Alpine, Void
     "~/.config/gtk-3.0",
     "~/.config/gtk-4.0",
     "~/.config/pulse",
@@ -681,6 +716,23 @@ SHARED = {
     "~/.sh_history",
     "~/.viminfo",
     # Eighth survey batch (Fedora, Arch, snaps): libraries...
+    # Void survey (2026-12-23): libraries...
+    "~/.cache/ksvg-elements",
+    "~/.cache/plasma_theme_default.kcache",
+    "~/.cache/webkitgtk",
+    "~/.local/share/gstreamer-1.0",
+    "~/.local/share/knewstuff3",
+    "~/.local/share/libgda",
+    "~/.local/share/webkitgtk",
+    "~/.texlive",
+    # ... and the user's own
+    "~/.local/bin",
+    "~/.local/lib",
+    "~/.local/share/desktop-directories",
+    "~/.local/share/fonts",
+    "~/.local/share/keyrings",
+    "~/.local/share/sounds",
+    "~/.thumbnails",
     "~/.cache/champlain",
     "~/.cache/glycin",
     "~/.cache/libdnf5",
