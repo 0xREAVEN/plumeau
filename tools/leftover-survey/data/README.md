@@ -20,11 +20,17 @@ figure can be traced back to what was measured.
   `../FINDINGS-small-distros.md`. `small-distros-apps.json`: the candidates of
   Solus and AerynOS; `solus-common-packages.txt` and
   `aerynos-base-packages.txt`: what their test systems hold.
+- `raw-results-homebrew-2026-12-23.tar.gz`: `results-brew/`, the 3139 Homebrew
+  packages of `../FINDINGS-homebrew.md` (`survey_brew.py`). `prefix` is what
+  stayed in Homebrew's folder, where `~` stands for `/home/linuxbrew/.linuxbrew`;
+  `test_home` is what Homebrew's own test wrote.
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of
   Debian's apps depend on, for `survey_native.py run --preinstall`;
   `fedora-common-packages.txt` and `arch-common-packages.txt`: the same.
+  `homebrew-common-packages.txt`: the 94 that at least 2 % of the 3000 most
+  installed Homebrew packages need.
 - `snap-home-permissions.json`: the 64 snaps, of the 9807 in the store for a
   PC on 2026-12-22, that ask to write to given places of the home
   (`personal-files`), and these places.

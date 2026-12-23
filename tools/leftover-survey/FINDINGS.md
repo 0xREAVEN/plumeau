@@ -20,6 +20,9 @@ action, asked to quit (SIGTERM, as when closing its window), then removed
 home folder afterwards counts. What a Flatpak only **declares** it may write
 is listed apart.
 
+Homebrew packages, which Bazzite users install: see
+[FINDINGS-homebrew.md](FINDINGS-homebrew.md) (3139 packages, 2026-12-23).
+
 > **Measured on Arch Linux packages, not Debian.** plumeau targets Debian 13
 > and Bazzite; Debian paths are expected to match in most cases but were not
 > checked (see [Limits](#limits)).
