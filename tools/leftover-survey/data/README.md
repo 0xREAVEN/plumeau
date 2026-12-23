@@ -24,6 +24,10 @@ figure can be traced back to what was measured.
   packages of `../FINDINGS-homebrew.md` (`survey_brew.py`). `prefix` is what
   stayed in Homebrew's folder, where `~` stands for `/home/linuxbrew/.linuxbrew`;
   `test_home` is what Homebrew's own test wrote.
+- `raw-results-nix-guix-2026-12-23.tar.gz`: `results-nix/`, 3379 Nix packages,
+  and `results-guix/`, 988 Guix packages, of `../FINDINGS-nix-guix.md`
+  (`survey_nix.py`). `nix-apps.json` and `guix-apps.json`: the packages with a
+  menu entry and their folders in the store (`survey_nix_apps.py`).
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of

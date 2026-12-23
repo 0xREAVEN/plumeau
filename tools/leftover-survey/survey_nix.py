@@ -8,7 +8,8 @@
 
 `--store` is nix (default) or guix. The packages, with their paths in the
 store, are listed in data/nix-apps.json and data/guix-apps.json, made by
-survey_nix_apps.py; without a NAME, all of them are run.
+survey_nix_apps.py; without a NAME, all of them are run. Those that the Nix
+cache does not serve must be built first (see FINDINGS-nix-guix.md).
 
 Nix and Guix put each package in its own read-only folder (/nix/store/... or
 /gnu/store/...) and nowhere else. So there is nothing to install in the
@@ -30,6 +31,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -41,7 +43,6 @@ from survey import (
     human,
     in_parallel,
     new_roots,
-    ran_text,
     run_container,
     snapshot,
 )
@@ -55,9 +56,6 @@ from survey_native import (
 )
 
 DATA = Path(__file__).resolve().parent / "data"
-# Links that keep a package from the garbage collector. Outside the repository:
-# mypy and ruff would follow them into the store.
-ROOTS = Path("/var/tmp/plumeau-survey-roots")
 
 # mesa draws in software; Debian's own copy is for the virtual screen (Xvfb).
 # Fonts are also put in /opt: Nix hides Debian's /usr from some apps, and Java
@@ -82,6 +80,7 @@ RUN cp -r /usr/share/fonts/truetype /opt/fonts \\
 class Store(NamedTuple):
     folder: str
     results: str  # folder under out/
+    roots: Path  # links that keep a package from the garbage collector
     fetch: list[str]  # download store paths, followed by the paths
     collect: list[str]  # empty the store of what no root keeps
 
@@ -90,6 +89,8 @@ STORES = {
     "nix": Store(
         folder="/nix/store",
         results="results-nix",
+        # outside the repository: mypy and ruff would follow the links
+        roots=Path("/var/tmp/plumeau-survey-roots"),
         # only download: a package missing from the cache is not built here
         fetch=["nix-store", "--option", "auto-optimise-store", "false"]
         + ["-j0", "--realise", "--add-root", "{root}"],
@@ -98,20 +99,32 @@ STORES = {
     "guix": Store(
         folder="/gnu/store",
         results="results-guix",
-        fetch=["guix", "build", "--no-grafts", "-M1", "--root={root}"],
+        roots=Path("/var/guix/gcroots/plumeau-survey"),
+        fetch=["guix", "build", "--no-grafts", "-M1"],
         collect=["guix", "gc"],
     ),
 }
 
 # Downloads at the same time: more would only fight for the network
-DOWNLOADS = threading.Semaphore(8)
-MIN_FREE = 18 * 2**30  # bytes: collect the garbage below that
+DOWNLOADS = threading.Semaphore(6)
+MIN_FREE = 24 * 2**30  # bytes: collect the garbage below that
+FULL = 8 * 2**30  # and stop downloading below that, until it is done
 
 
 def app_list(store: str) -> dict[str, list[str]]:
     """Package name -> its folders in the store, dependencies it exposes included."""
     apps: dict[str, list[str]] = json.loads((DATA / f"{store}-apps.json").read_text())
     return apps
+
+
+def collecting(store: Store) -> bool:
+    """Whether a garbage collection is running, started here or elsewhere."""
+    with open(store.roots / "collecting", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
 
 
 def collect_garbage(store: Store) -> None:
@@ -122,7 +135,9 @@ def collect_garbage(store: Store) -> None:
     """
     if shutil.disk_usage("/").free > MIN_FREE:
         return
-    with open(ROOTS / "collecting", "w") as lock:
+    while shutil.disk_usage("/").free < FULL and collecting(store):
+        time.sleep(5)
+    with open(store.roots / "collecting", "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -156,7 +171,7 @@ def cmd_run(args: argparse.Namespace) -> None:
         sys.exit(f"not in {args.store}-apps.json: {' '.join(unknown)}")
     results = OUT / store.results
     results.mkdir(parents=True, exist_ok=True)
-    ROOTS.mkdir(parents=True, exist_ok=True)
+    store.roots.mkdir(parents=True, exist_ok=True)
     if args.skip_done:
         names = [n for n in names if not (results / f"{n}.json").exists()]
     ensure_image()
@@ -164,16 +179,24 @@ def cmd_run(args: argparse.Namespace) -> None:
 
     def work(name: str, _slot: int) -> str:
         collect_garbage(store)
-        root = ROOTS / f"{args.store}-{name}"
+        root = store.roots / name
         fetch = [word.format(root=root) for word in store.fetch]
+        if args.store == "guix":  # `guix build --root` ignores store paths
+            for number, path in enumerate(apps[name], 1):
+                link = root.with_name(f"{name}-{number}")
+                link.unlink(missing_ok=True)
+                link.symlink_to(path)
         with DOWNLOADS:
-            got = subprocess.run(
-                fetch + apps[name],
-                check=False,
-                capture_output=True,
-                text=True,
-                errors="replace",
-            )
+            for _ in range(3):  # a download is sometimes cut
+                got = subprocess.run(
+                    ["timeout", "900", *fetch, *apps[name]],  # or hangs
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    errors="replace",
+                )
+                if got.returncode == 0:
+                    break
         try:
             if got.returncode:
                 return f"   FAILED, download:\n{got.stderr[-600:]}"
@@ -200,9 +223,9 @@ def cmd_run(args: argparse.Namespace) -> None:
             )
         finally:
             # several paths make several links: root, root-2, root-3...
-            for link in ROOTS.glob(f"{args.store}-*"):
+            for link in store.roots.iterdir():
                 if re.fullmatch(re.escape(root.name) + r"(-\d+)?", link.name):
-                    link.unlink()
+                    link.unlink(missing_ok=True)
         if error:
             return f"   FAILED:\n{error}"
         (results / f"{name}.json").write_text(output)
@@ -216,6 +239,16 @@ def cmd_run(args: argparse.Namespace) -> None:
 
 
 # ------------------------------------------- inside the container only ----
+
+
+# Search paths that Guix sets for what is in the user's profile
+PROFILE_PATHS = {
+    "GI_TYPELIB_PATH": "lib/girepository-1.0",
+    "GUIX_PYTHONPATH": "lib/python3*/site-packages",
+    "GIO_EXTRA_MODULES": "lib/gio/modules",
+    "QML_IMPORT_PATH": "lib/qt6/qml",
+    "QT_PLUGIN_PATH": "lib/qt6/plugins",
+}
 
 
 def with_propagated(paths: list[str]) -> list[str]:
@@ -250,6 +283,13 @@ def cmd_inside(args: argparse.Namespace) -> None:
     environment = [
         "PATH=" + search("bin", "/usr/local/bin:/usr/bin:/bin"),
         "XDG_DATA_DIRS=" + search("share", "/usr/local/share:/usr/share"),
+        # Nix wraps its apps instead
+        *(
+            f"{name}={':'.join(found)}"
+            for name, folder in PROFILE_PATHS.items()
+            if (found := [str(f) for p in profile for f in Path(p).glob(folder)])
+            and args.paths[0].startswith("/gnu/")
+        ),
         *(
             f"{name}=/ca.crt"
             for name in ("SSL_CERT_FILE", "NIX_SSL_CERT_FILE", "CURL_CA_BUNDLE")
@@ -289,6 +329,13 @@ def cmd_inside(args: argparse.Namespace) -> None:
 # -------------------------------------------------------------- report ----
 
 
+def ran_until_end(data: dict[str, Any]) -> str:
+    """Helpers outlive an app that stopped: only its exit code can tell."""
+    if data["exit_code"] is None:
+        return "yes"
+    return "exited" if data["exit_code"] == 0 else f"error {data['exit_code']}"
+
+
 def cmd_report(args: argparse.Namespace) -> None:
     print(
         "| Package | Ran | Left in the home after uninstall (observed) "
@@ -302,14 +349,13 @@ def cmd_report(args: argparse.Namespace) -> None:
         for item in data["leftovers"]:
             text = f"`{item['path']}` ({human(item['size'])})"
             (shared if is_shared(item["path"]) else own).append(text)
-        ran = ran_text(data)
+        ran = ran_until_end(data)
         print(f"| {data['package']} | {ran} | {cell(own)} | {cell(shared)} |")
 
 
 def cmd_cleanup(args: argparse.Namespace) -> None:
     subprocess.run(["docker", "image", "rm", IMAGE, BASE], check=False)
-    for link in ROOTS.glob(f"{args.store}-*"):
-        link.unlink()
+    shutil.rmtree(STORES[args.store].roots, ignore_errors=True)
 
 
 def main() -> None:

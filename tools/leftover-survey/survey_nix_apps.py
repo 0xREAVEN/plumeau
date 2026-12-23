@@ -17,7 +17,6 @@ Needs nix or guix, curl, zstd and lzip.
 """
 
 import argparse
-import gzip
 import json
 import re
 import struct
@@ -126,7 +125,8 @@ def fetch_all(urls: dict[str, str], folder: Path) -> None:
     """Download url -> file name with few connections (HTTP/2)."""
     config = "".join(f'url="{u}"\noutput="{folder / n}"\n' for u, n in urls.items())
     subprocess.run(
-        ["curl", "-Z", "--parallel-max", "40", "-sf", "--retry", "3", "-K", "-"],
+        ["curl", "-Z", "--parallel-max", "40", "-sf", "--compressed", "--retry", "3"]
+        + ["-K", "-"],
         input=config.encode(),
         check=False,  # a package that is not in the cache is a 404
     )
@@ -142,10 +142,11 @@ def write(store: str, apps: dict[str, list[str]]) -> None:
 
 
 def decoded(data: bytes) -> bytes:
-    if data[:4] == b"\x28\xb5\x2f\xfd":
-        zstd = ["zstd", "-dcq"]
-        return subprocess.run(zstd, input=data, check=True, capture_output=True).stdout
-    return gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data
+    """Some lists are packed with zstd, which not every curl unpacks."""
+    if data[:4] != b"\x28\xb5\x2f\xfd":
+        return data
+    zstd = ["zstd", "-dcq"]
+    return subprocess.run(zstd, input=data, check=True, capture_output=True).stdout
 
 
 def listed(node: dict[str, Any], *folders: str) -> dict[str, Any] | None:
