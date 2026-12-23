@@ -308,6 +308,11 @@ def cmd_as_user(args: argparse.Namespace) -> None:
             ("help", [path, "--help"], 5),
         ):
             result[key] = try_command(command, seconds, session)
+            if "--no-sandbox" in "".join(result[key].get("output_end", [])):
+                # Chromium's own sandbox cannot start in a container
+                command.insert(1, "--no-sandbox")
+                result[key] = try_command(command, seconds, session)
+                result[key]["no_sandbox"] = True
             # what the command left running in the background
             for pid in my_processes() - session:
                 try:
