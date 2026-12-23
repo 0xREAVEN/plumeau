@@ -15,6 +15,9 @@ figure can be traced back to what was measured.
   874 earlier ones measured again, to unpack over the first archive;
   `results-flatpak-other/`: 1513 apps of other sources, named
   `<source>__<id>.json`.
+- `raw-results-base-rpm-2026-12-23.tar.gz`: `results-base-rpm/`, what 8 new
+  systems hold before any app (`base_files_rpm.py`), for
+  `../BASE-FILES-RPM.md`. `bazzite-kde-vm.json` comes from the virtual machine.
 - `raw-results-small-distros-2026-12-23.tar.gz`: 949 Solus, 1986 Slackware and
   252 AerynOS packages (`survey_small_distros.py`), for
   `../FINDINGS-small-distros.md`. `small-distros-apps.json`: the candidates of
