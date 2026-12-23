@@ -20,9 +20,21 @@ action, asked to quit (SIGTERM, as when closing its window), then removed
 home folder afterwards counts. What a Flatpak only **declares** it may write
 is listed apart.
 
+The rest of Arch, 17,397 official and AUR packages, and a second measure of its
+apps: see [FINDINGS-arch.md](FINDINGS-arch.md) (2026-12-23).
+
+Debian packages without a window (commands, services, settings): see
+[FINDINGS-debian.md](FINDINGS-debian.md) (15,197 packages, 2026-12-23).
+
+Gentoo, whose packages are mostly compiled: see
+[FINDINGS-gentoo.md](FINDINGS-gentoo.md) (910 packages, 2026-12-23).
+
 Homebrew packages, which Bazzite users install: see
 [FINDINGS-homebrew.md](FINDINGS-homebrew.md) (3139 packages, 2026-12-23). Nix and Guix, which also run on any distribution:
 see [FINDINGS-nix-guix.md](FINDINGS-nix-guix.md) (4367 packages, 2026-12-23).
+
+Fedora's commands and services, RPM Fusion, Terra and vendors' repositories:
+see [FINDINGS-fedora.md](FINDINGS-fedora.md) (12,216 packages, 2026-12-23).
 
 > **Measured on Arch Linux packages, not Debian.** plumeau targets Debian 13
 > and Bazzite; Debian paths are expected to match in most cases but were not

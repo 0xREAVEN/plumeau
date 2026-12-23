@@ -72,6 +72,10 @@ EXTRA_ARGS = {
     "winboat": ["--no-sandbox"],
 }
 
+# Exit code (128 + SIGTRAP) of the other Chromium and Electron apps when their
+# sandbox cannot start: they are started again without it.
+SANDBOX_FAILED = 133
+
 # Alpine splits some apps: the menu entry is in one package, the program in
 # another one that nothing asks for. Both are installed and removed together.
 COMPANIONS = {
@@ -121,16 +125,24 @@ DISTROS = {
 FROM archlinux:latest
 RUN printf '[multilib]\\nInclude = /etc/pacman.d/mirrorlist\\n' >> /etc/pacman.conf \\
     && pacman -Syu --noconfirm xorg-server-xvfb xorg-xauth dbus python procps-ng \\
+       libeatmydata \\
     && pacman -Scc --noconfirm
 """
         + HOME_FOLDERS,
         volume="plumeau-survey-pacman",
         cache="/var/cache/pacman/pkg",
         results="results-native",
-        install="pacman --noconfirm -Syu --needed {}",
+        install="eatmydata pacman --noconfirm -Syu --needed {}",
         files="pacman -Qlq {}",
-        remove="pacman --noconfirm -Rns {}",
-        preinstall="pacman --noconfirm -Syu --needed {} && pacman -Scc --noconfirm",
+        remove="eatmydata pacman --noconfirm -Rns {}",
+        # Once the common libraries are there, turn off the hooks that rebuild
+        # lists in /usr after each install (icons, file types, hardware): minutes
+        # of work on a busy machine, for files that are not compared
+        preinstall="pacman --noconfirm -Syu --needed {} && pacman -Scc --noconfirm "
+        "&& mkdir -p /etc/pacman.d/hooks && cd /etc/pacman.d/hooks "
+        "&& for hook in 25-systemd-catalog 25-systemd-hwdb 30-update-mime-database "
+        "60-depmod gtk-update-icon-cache update-desktop-database; "
+        "do ln -s /dev/null $hook.hook; done",
         owned="pacman -Qlq",
     ),
     "debian": Distro(
@@ -204,10 +216,12 @@ RUN dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon python3 \\
         volume="plumeau-survey-dnf",
         cache="/var/cache/libdnf5",
         results="results-rpm",
-        install="eatmydata dnf install -y -q --setopt=keepcache=True {}",
+        # --allowerasing: RPM Fusion's full ffmpeg replaces Fedora's reduced one
+        install="eatmydata dnf install -y -q --allowerasing --setopt=keepcache=True {}",
         files="rpm -ql {}",
-        # dnf also removes the dependencies nothing else needs
-        remove="eatmydata dnf remove -y -q {}",
+        # dnf also removes the dependencies nothing else needs. Some of them are
+        # part of any real system and protected: not in this small container.
+        remove="eatmydata dnf remove -y -q --setopt=protected_packages= {}",
         preinstall="eatmydata dnf install -y -q --allowerasing {}",
         owned="rpm -qal",
     ),
@@ -337,12 +351,15 @@ def cmd_run(args: argparse.Namespace) -> None:
             print(f"   {package}: low disk space, emptying the package cache first")
             docker("volume", "rm", "-f", volume, capture_output=True)
         proxy = ["-e", f"http_proxy={args.apt_proxy}"] if args.apt_proxy else []
+        # Docker's default isolation refuses the sandbox of Chromium and Electron
+        app_sandbox = ["--security-opt", "seccomp=unconfined"]
         # Default Docker isolation; the container runs as root only for
         # the package manager, the app itself runs as the ordinary user "tester".
         output, error = run_container(
             [
                 *proxy,
                 *cache,
+                *(app_sandbox if args.app_sandbox else []),
                 "-v",
                 f"{here}:/survey:ro",
                 image,
@@ -583,6 +600,9 @@ def cmd_inside(args: argparse.Namespace) -> None:
     before = snapshot()
 
     run, exit_code = launch(command, args.seconds)
+    if exit_code == SANDBOX_FAILED and "--no-sandbox" not in command:
+        command[1:1] = ["--no-sandbox"]
+        run, exit_code = launch(command, args.seconds)
 
     package_manager(distro.remove, *packages)
     after = snapshot()
@@ -766,6 +786,47 @@ SHARED = {
     "~/.local/share/containers",  # Podman's containers and images
     "~/.subversion",  # settings and saved passwords of svn
     "~/snap",  # the data of every snap
+    # Fedora commands (2026-12-23), see tests/test_app_definitions.py
+    "~/.history",
+    "~/.local/state/lesshst",
+    "~/.local/state/lesshsQ",  # the same file, being written
+    "~/.node_repl_history",
+    "~/.python_history",
+    "~/.sqlite_history",
+    "~/.config/libvirt",
+    "~/.local/share/kwalletd",
+    "~/.virtualenvs",
+    "~/.cache/python-entrypoints",
+    "~/.local/share/virtualenv",
+    "~/.m2",
+    "~/.npm",
+    "~/.local/share/wget",
+    "~/.local/state/dnf5.log",
+    "~/.config/gtkrc",
+    "~/.config/gtkrc-2.0",
+    "~/.config/kconf_updaterc",
+    "~/.config/kdedefaults",
+    "~/.config/kglobalshortcutsrc",
+    "~/.config/ktimezonedrc",
+    "~/.config/kwinrc",
+    "~/.config/kwinrulesrc",
+    "~/.config/plasma-localerc",
+    "~/.config/user-dirs.locale",
+    # Arch and AUR survey (2026-12-23): libraries...
+    "~/.cache/JNA",  # lets Java apps call the system
+    "~/.cache/snowflake",  # database driver, in telegraf, grafana...
+    "~/.config/configstore",  # npm library
+    "~/.log",  # logs of the whole UKUI desktop, and of a2jmidid
+    # ... and the user's own: the keys of their phones
+    "~/.android",
+    # Debian's command-line tools: histories and choices of the user...
+    "~/.guile_history",
+    "~/.irb_history",
+    "~/.selected_editor",  # the editor chosen for crontab and others
+    "~/.erlang.cookie",  # the secret of every Erlang program
+    # ... and caches of libraries
+    "~/.cache/js-v8flags",
+    "~/.cache/menus",
 }
 
 
@@ -822,6 +883,11 @@ def main() -> None:
         "--no-cache",
         action="store_true",
         help="keep no downloaded package (the image uses a local mirror)",
+    )
+    run.add_argument(
+        "--app-sandbox",
+        action="store_true",
+        help="let apps start their own sandbox (Chromium, Electron)",
     )
     inside = sub.add_parser("inside")  # used by `run`, inside the container
     inside.add_argument("package")

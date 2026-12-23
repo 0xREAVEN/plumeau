@@ -28,6 +28,25 @@ figure can be traced back to what was measured.
   and `results-guix/`, 988 Guix packages, of `../FINDINGS-nix-guix.md`
   (`survey_nix.py`). `nix-apps.json` and `guix-apps.json`: the packages with a
   menu entry and their folders in the store (`survey_nix_apps.py`).
+- `raw-results-arch-2026-12-23.tar.xz`, for `../FINDINGS-arch.md`:
+  `results-native-commands/`, 14168 official Arch packages without a menu
+  entry; `results-aur/` and `results-aur-commands/`, 873 and 2356 AUR packages
+  with and without one; `results-native-again/`, 1456 of the Arch apps of
+  2026-12-22 measured again; `before-correction/`, the first measure of the
+  packages measured twice that night.
+- `raw-results-fedora-2026-12-23.tar.xz`: the packages of
+  `../FINDINGS-fedora.md`. `results-rpm/`: 398 apps with a window, and 6
+  earlier ones measured again; `results-rpm-commands/`: 11,818 packages without
+  one (`survey_commands.py`). `fedora-commands-common-packages.txt`: what their
+  image held from the start.
+- `raw-results-debian-2026-12-23.tar.xz`: `results-deb-commands/`, the 15,197
+  Debian packages without a window of `../FINDINGS-debian.md`
+  (`survey_commands.py`). `not_config_files` is what stayed after `apt remove`
+  and is not a configuration file listed by a package.
+  `debian-commands-common-packages.txt`: what their image held from the start.
+- `raw-results-gentoo-2026-12-23.tar.gz`: the 910 Gentoo packages of
+  `../FINDINGS-gentoo.md` (`survey_gentoo.py`). `gentoo-common-packages.txt`:
+  the packages their image held from the start.
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of
@@ -35,6 +54,8 @@ figure can be traced back to what was measured.
   `fedora-common-packages.txt` and `arch-common-packages.txt`: the same.
   `homebrew-common-packages.txt`: the 94 that at least 2 % of the 3000 most
   installed Homebrew packages need.
+  `arch-commands-common-packages.txt`: the 177 packages that at least 5 % of
+  the Arch packages with commands need, for `survey_commands.py`.
 - `snap-home-permissions.json`: the 64 snaps, of the 9807 in the store for a
   PC on 2026-12-22, that ask to write to given places of the home
   (`personal-files`), and these places.

@@ -197,6 +197,49 @@ SHARED = {
         "~/.local/share/umu",  # Windows games: Lutris, Heroic, Bottles...
         "~/.local/share/wallpapers",
         "~/.local/share/zsh",
+        # Fedora's command-line tools: histories and settings of the user that
+        # several commands write or read...
+        "~/.history",
+        "~/.local/state/lesshst",  # the pager less, started by many commands
+        "~/.node_repl_history",
+        "~/.python_history",
+        "~/.sqlite_history",
+        "~/.config/libvirt",  # the user's virtual machines
+        "~/.local/share/kwalletd",  # KDE's saved passwords
+        "~/.virtualenvs",  # the user's Python environments
+        # ... caches of the tools of a programming language...
+        "~/.cache/python-entrypoints",
+        "~/.local/share/virtualenv",
+        "~/.m2",
+        "~/.npm",
+        "~/.local/share/wget",
+        "~/.local/state/dnf5.log",
+        # ... and the settings of the whole Plasma desktop
+        "~/.config/gtkrc",
+        "~/.config/gtkrc-2.0",
+        "~/.config/kconf_updaterc",
+        "~/.config/kdedefaults",
+        "~/.config/kglobalshortcutsrc",
+        "~/.config/ktimezonedrc",
+        "~/.config/kwinrc",
+        "~/.config/kwinrulesrc",
+        "~/.config/plasma-localerc",
+        "~/.config/user-dirs.locale",
+        # Arch and AUR survey (2026-12-23): libraries...
+        "~/.cache/JNA",  # lets Java apps call the system
+        "~/.cache/snowflake",  # database driver, in telegraf, grafana...
+        "~/.config/configstore",  # npm library
+        "~/.log",  # logs of the whole UKUI desktop, and of a2jmidid
+        # ... and the user's own: the keys of their phones
+        "~/.android",
+        # Debian's command-line tools: histories and choices of the user...
+        "~/.guile_history",
+        "~/.irb_history",
+        "~/.selected_editor",  # the editor chosen for crontab and others
+        "~/.erlang.cookie",  # the secret of every Erlang program
+        # ... and caches of libraries
+        "~/.cache/js-v8flags",
+        "~/.cache/menus",
         # Flatpak data: the Flatpak plugin handles it.
         "~/.var",
         "~/.gnupg",
