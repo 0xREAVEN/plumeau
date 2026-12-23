@@ -211,7 +211,7 @@ def cmd_image(args: argparse.Namespace) -> None:
 
 def cmd_plan(args: argparse.Namespace) -> None:
     plans = make_plan(IMAGE, args.file.read_text().split())
-    PLAN.write_text(json.dumps(plans, indent=1))
+    args.plan.write_text(json.dumps(plans, indent=1))
     for name, plan in plans.items():
         for problem in plan["problems"] + plan["missing_libraries"]:
             print(f"{name}: {problem}")
@@ -261,7 +261,8 @@ def cmd_build(args: argparse.Namespace) -> None:
         _, error_text = run_container(
             [
                 *mounts(),
-                *["-v", f"{room}:/built", IMAGE],
+                # apps being measured at the same time go first
+                *["--cpu-shares", "100", "-v", f"{room}:/built", IMAGE],
                 *["python3", "/survey/survey_gentoo.py", "compile"],
             ],
             timeout=args.timeout,
@@ -326,7 +327,7 @@ def result_file(package: str) -> Path:
 
 
 def cmd_run(args: argparse.Namespace) -> None:
-    plans = json.loads(PLAN.read_text())
+    plans = json.loads(args.plan.read_text())
     RESULTS.mkdir(parents=True, exist_ok=True)
     packages = args.packages or list(plans)
     if args.skip_done:
@@ -343,7 +344,7 @@ def cmd_run(args: argparse.Namespace) -> None:
             [
                 *mounts(),
                 "-v",
-                f"{PLAN.resolve()}:/plan.json:ro",
+                f"{args.plan.resolve()}:/plan.json:ro",
                 IMAGE,
                 *["python3", "/survey/survey_gentoo.py", "inside", package],
                 *["--seconds", str(args.seconds)],
@@ -532,8 +533,10 @@ def main() -> None:
     sub.add_parser("compile")  # used by `build`, inside the container
     plan = sub.add_parser("plan")
     plan.add_argument("file", type=Path)
+    plan.add_argument("--plan", type=Path, default=PLAN, help="where to write it")
     run = sub.add_parser("run")
     run.add_argument("packages", nargs="*")
+    run.add_argument("--plan", type=Path, default=PLAN, help="where to read it")
     run.add_argument("--seconds", type=int, default=90)
     run.add_argument("--jobs", type=int, default=1, help="apps run at the same time")
     run.add_argument(
