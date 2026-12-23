@@ -17,7 +17,7 @@ from plumeau.model import Caution, Confidence, Residue
 if "CI" not in os.environ:
     pytest.importorskip("gi")
 
-from plumeau import plugins, window
+from plumeau import plugins, selection, window
 
 
 def residue(path: str, confidence: Confidence, caution: Caution) -> Residue:
@@ -118,7 +118,7 @@ def test_every_confidence_level_is_explained(win: window.Window) -> None:
     [help_row] = [w for w in inside(page) if isinstance(w, Adw.ExpanderRow)]
     rows = [w for w in inside(help_row) if type(w) is Adw.ActionRow]
     tags = [w.get_label() for r in rows for w in inside(r) if w.has_css_class("tag")]
-    assert tags == [window.confidence_text(c) for c in Confidence]
+    assert tags == [selection.confidence_text(c) for c in Confidence]
     assert all(row.get_title() for row in rows)
 
 

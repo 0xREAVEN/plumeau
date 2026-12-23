@@ -10,7 +10,7 @@ from pathlib import Path
 from plumeau import _, __version__, deb, plugins, rpm, selection
 from plumeau.clean import clean, notes
 from plumeau.model import Residue, to_json
-from plumeau.selection import human_size, shown, shown_path
+from plumeau.selection import confidence_text, human_size, shown, shown_path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -209,7 +209,8 @@ def table(residues: list[Residue]) -> str:
                 if plugins.builtin(r.backend)
                 else _("{name}, third-party plugin").format(name=r.backend)
             )
-            details = f"{human_size(r.size)}, {r.confidence}, {r.modified}, {found_by}"
+            confidence = confidence_text(r.confidence)
+            details = f"{human_size(r.size)}, {confidence}, {r.modified}, {found_by}"
             lines.append(f"  {shown_path(r.path)}  ({details})")
             lines.append(f"    {shown(r.description)}")
             lines.append(f"    {shown(r.reason)}")

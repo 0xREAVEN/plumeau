@@ -161,6 +161,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   backup name, which made the second one fail (nothing was deleted).
 - The backup of system files keeps their access lists, extended attributes
   and SELinux labels, and the command that puts them back restores them.
+- `plumeau scan` shows the confidence in the language of the session, like
+  the window. The JSON output stays in English.
 - `plumeau scan | head` no longer ends with a Python error.
 - `plumeau clean` accepts a folder typed with a trailing `/` (as the Tab
   key writes it), and a path typed as it really is always names that

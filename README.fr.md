@@ -216,7 +216,7 @@ plumeau clean             # montre ce qui va être supprimé, demande, puis supp
 ```
 
 `plumeau scan` affiche, pour chaque résidu, son chemin, sa taille, son
-niveau de confiance (en anglais), sa date et la raison de sa détection :
+niveau de confiance, sa date et la raison de sa détection :
 
 ```text
 apache2
@@ -225,7 +225,7 @@ apache2
     Le paquet apache2 a été désinstallé mais sa configuration a été gardée
 
 org.gimp.GIMP
-  ~/.var/app/org.gimp.GIMP  (2.4 MB, likely, 2026-03-12, flatpak)
+  ~/.var/app/org.gimp.GIMP  (2.4 MB, probable, 2026-03-12, flatpak)
     Données de l'appli Flatpak org.gimp.GIMP
     L'appli Flatpak org.gimp.GIMP n'est pas installée sur ce système
 
