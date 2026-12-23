@@ -102,7 +102,9 @@ def backup_and_remove(paths: list[Path], backups: Path) -> Path:
     # mkdir leaves a folder that already exists as it is: set its rights
     # again, in case someone opened it to everyone.
     backups.chmod(0o700)
-    archive = backups / f"plumeau-{datetime.now():%Y%m%d-%H%M%S}.tar.gz"
+    # %f: microseconds, so that two removals in the same second do not ask
+    # for the same name.
+    archive = backups / f"plumeau-{datetime.now():%Y%m%d-%H%M%S-%f}.tar.gz"
     # O_EXCL refuses to overwrite an archive that already exists; 0o600:
     # only root may read it, whatever the rights of the folder.
     descriptor = os.open(archive, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

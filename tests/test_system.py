@@ -165,6 +165,15 @@ def test_check_lists_system_leftovers_and_changes_nothing(
     assert not (tmp_path / "backups").exists()
 
 
+def test_two_backups_in_the_same_second_are_both_kept(tmp_path: Path) -> None:
+    archives = set()
+    for name in ("a", "b", "c"):
+        (tmp_path / name).write_text("x")
+        archives.add(system.backup_and_remove([tmp_path / name], tmp_path / "backups"))
+
+    assert len(archives) == 3
+
+
 def test_only_root_can_read_the_backup(tmp_path: Path) -> None:
     conf = tmp_path / "vlcrc"
     conf.write_text("secret")
