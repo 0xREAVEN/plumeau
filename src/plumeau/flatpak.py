@@ -20,6 +20,10 @@ from plumeau.model import Caution, Confidence, Residue
 # not created by Flatpak.
 APP_ID = re.compile(r"[A-Za-z_][\w-]*(\.[A-Za-z_][\w-]*){2,}", re.ASCII)
 
+# Flatpak creates these folders in ~/.var/app/<app ID> each time it starts
+# the app, before anything else.
+CREATED_AT_START = ("cache", "config", "data")
+
 # Files that exist only inside a container (Docker, Podman, Distrobox,
 # Toolbox). There, the home folder is often the real one, but "flatpak
 # list" only knows the apps of the container: every app of the real system
@@ -120,6 +124,7 @@ def scan() -> list[Residue]:
             folder.name in installed
             or not folder.is_dir(follow_symlinks=False)
             or not APP_ID.fullmatch(folder.name)
+            or not _was_started(folder)
         ):
             continue
         size, modified = _measure(folder)
@@ -140,6 +145,17 @@ def scan() -> list[Residue]:
             )
         )
     return residues
+
+
+def _was_started(folder: Path) -> bool:
+    """Tell whether the app that this folder is named after ever ran.
+
+    Other programs create such folders for apps that were never installed.
+    At the first login, KDE Plasma prepares one for each web browser it
+    knows, and Bazzite gives every new user one for virt-manager. Calling
+    them leftovers would be a guess (safety rule 4).
+    """
+    return all((folder / name).is_dir() for name in CREATED_AT_START)
 
 
 def _measure(folder: Path) -> tuple[int, date]:

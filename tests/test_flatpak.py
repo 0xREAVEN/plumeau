@@ -29,7 +29,8 @@ def fake_installed(monkeypatch: pytest.MonkeyPatch, apps: set[str] | None) -> No
 
 def make_app_data(home: Path, app_id: str) -> Path:
     folder = home / ".var" / "app" / app_id
-    (folder / "config").mkdir(parents=True)
+    for name in ["cache", "config", "data"]:  # as Flatpak does at each start
+        (folder / name).mkdir(parents=True)
     (folder / "config" / "settings.ini").write_text("a" * 100)
     (folder / "notes.txt").write_text("b" * 20)
     return folder
@@ -265,3 +266,26 @@ def test_failing_installations_command_stops_the_scan(
 
     with pytest.raises(subprocess.CalledProcessError):
         flatpak.scan()
+
+
+def test_folder_of_an_app_that_never_ran_is_not_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Safety rule 4. Seen on new systems where no Flatpak app was ever
+    # installed: KDE Plasma prepares folders for the browsers it knows, and
+    # Bazzite ships one for virt-manager.
+    app_data = tmp_path / ".var" / "app"
+    hosts = "native-messaging-hosts/org.kde.plasma.browser_integration.json"
+    for file in [
+        "org.mozilla.firefox/plasma-browser-integration-host",
+        f"org.mozilla.firefox/.mozilla/{hosts}",
+        "com.google.Chrome/plasma-browser-integration-host",
+        "com.google.Chrome/config/google-chrome/NativeMessagingHosts/host.json",
+        "org.virt_manager.virt-manager/config/glib-2.0/settings/keyfile",
+    ]:
+        (app_data / file).parent.mkdir(parents=True, exist_ok=True)
+        (app_data / file).write_text("x")
+    make_app_data(tmp_path, "org.videolan.VLC")
+    fake_installed(monkeypatch, set())
+
+    assert [r.origin for r in flatpak.scan()] == ["org.videolan.VLC"]
