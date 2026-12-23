@@ -30,6 +30,7 @@ CONTAINER_MARKS = [Path("/run/.containerenv"), Path("/.dockerenv")]
 def installed_apps() -> set[str] | None:
     """Return the IDs of the installed Flatpak apps, None if we cannot know.
 
+    The former IDs of renamed apps are included: their data is still in use.
     We cannot know without Flatpak, nor inside a container.
     """
     if shutil.which("flatpak") is None or any(m.exists() for m in CONTAINER_MARKS):
@@ -53,7 +54,47 @@ def installed_apps() -> set[str] | None:
             raise ValueError(
                 _("unexpected output of flatpak list: {line}").format(line=app)
             )
-    return apps
+    return apps | former_ids()
+
+
+def former_ids() -> set[str]:
+    """Return the IDs that the installed Flatpak apps had before a rename.
+
+    When an app is renamed, "flatpak update" installs it under its new ID
+    and removes the old one. Its data stays in the folder named after the
+    old ID until the app is next started: Flatpak then moves it. Until
+    then, that folder looks like a leftover, but the app still needs it.
+
+    No flatpak command shows the old IDs. Flatpak keeps them in a small
+    binary file named "deploy", next to the files of each app.
+    """
+    # Prints the folder of each system-wide installation, one per line.
+    result = subprocess.run(
+        ["flatpak", "--installations"],
+        capture_output=True,
+        text=True,
+        errors="surrogateescape",  # keep an odd byte in a path as it is
+        check=True,
+    )
+    installations = [Path(line) for line in result.stdout.splitlines()]
+    # The user's own installation is not in that list. Flatpak finds it
+    # through these same variables.
+    data_home = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
+    user_dir = os.environ.get("FLATPAK_USER_DIR") or Path(data_home) / "flatpak"
+    installations.append(Path(user_dir))
+
+    ids = set()
+    for installation in installations:
+        # app/<app ID>/<architecture>/<branch>/active/deploy
+        for deploy in installation.glob("app/*/*/*/active/deploy"):
+            # In this file each text ends with a zero byte, so splitting on
+            # it gives every text whole. We keep all that look like an app
+            # ID: at worst, a real leftover is not reported.
+            for text in deploy.read_bytes().split(b"\0"):
+                name = text.decode(errors="replace")
+                if APP_ID.fullmatch(name):
+                    ids.add(name)
+    return ids
 
 
 def scan() -> list[Residue]:
