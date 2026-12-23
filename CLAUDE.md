@@ -63,6 +63,8 @@ the Debian package; the same checks in `fedora:43`, with
   `plugins.py` and `model.py`.
 - `po/fr.po` + `src/plumeau/locale/fr/LC_MESSAGES/plumeau.mo`: French
   translation.
+- `README.md` and `README.fr.md`: same content in English (the reference)
+  and French. Change both together: a test compares their commands.
 - `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/`: how people report bugs
   (without leaking private data) and propose app definitions.
 - `tools/leftover-survey/`: scripts that measure what real apps leave in

@@ -1,43 +1,266 @@
-# plumeau
+<div align="center">
+
+<img src="packaging/io.github._0xREAVEN.Plumeau.svg" alt="The Plumeau logo: a feather duster cleaning a dusty blue folder" width="128">
+
+# Plumeau
+
+**Find, understand and remove the files that uninstalled Linux software left behind.**
+
+**English** · [Français](README.fr.md)
 
 [![CI](https://github.com/0xREAVEN/plumeau/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/0xREAVEN/plumeau/actions/workflows/ci.yml)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-Find and explain files left behind by uninstalled Linux software.
+<img src="docs/screenshots/window.png" alt="The Plumeau window: leftovers grouped by software, with their path, size and why they were found" width="720">
 
-> **Status: early development.** Not released yet: try it on a machine
-> you can repair.
+</div>
 
-![The plumeau window: leftovers grouped by software, with their path, size and why they were found](docs/screenshots/window.png)
+Uninstalling software rarely removes everything: configuration files stay
+in `/etc`, app data stays in your home folder. Plumeau lists these
+leftovers, says where each one comes from and how sure it is, and removes
+only what you select.
 
-## Goals
+*Plumeau* is French for "feather duster".
 
-plumeau scans your system for leftovers of software you have already
-uninstalled, tells you what each one was for and how sure it is, and
-removes only what you select.
+> [!WARNING]
+> Plumeau is in early development and has no release yet. Try it on a
+> machine you can repair.
 
-The first version targets Debian 13 and Bazzite, with three sources:
+**Contents:** [What it finds](#what-it-finds) ·
+[Safety](#safety) ·
+[Install](#install) ·
+[Use](#use) ·
+[Put files back](#put-files-back) ·
+[What it does not do](#what-it-does-not-do) ·
+[Remove Plumeau](#remove-plumeau) ·
+[Plugins](#plugins) ·
+[Development](#development)
 
-- Debian packages removed but not purged (their configuration remains,
-  and the links to it)
-- Flatpak data left behind by uninstalled applications
-- rpm packages removed on Fedora or Bazzite: the configuration files you
-  changed, which rpm keeps (see [what rpm leaves](docs/rpm.md))
+## What it finds
 
-Messages are shown in English or French, following the language of your
-session.
+The first version targets Debian 13 and Bazzite.
 
-Each package manager is handled by a plugin. Anyone can write one for
-another package manager and publish it separately: see
-[Writing a plugin](docs/plugins.md). Skip a plugin with
-`plumeau scan --disable <plugin>`.
+| Source | Leftovers | Confidence |
+|---|---|---|
+| Debian packages (`deb`) | Configuration files of packages removed but not purged, and the links to them | certain |
+| Flatpak apps (`flatpak`) | Data in `~/.var/app` of apps that are not installed | likely |
+| rpm packages on Bazzite (`rpm`) | Configuration files you changed, of packages removed since the previous system image | certain |
+| rpm packages on Fedora (`rpm`) | `.rpmsave` and `.rpmnew` copies in `/etc` that no installed package owns | uncertain |
 
-plumeau never removes anything on its own. Scanning is read-only and
-needs no administrator rights. When you remove leftovers, files of your
-home go to the trash, and system files (in `/etc`) are first saved in an
-archive in `/var/backups/plumeau`, which plumeau never deletes.
+[What rpm leaves behind](docs/rpm.md) explains the difference between
+Fedora and Bazzite.
 
-To put system files back, extract the archive from `/`, as plumeau
-reminds you after removing:
+The confidence decides what is ticked in advance:
+
+- **certain**: your system confirms that the software was uninstalled. It
+  cannot know whether you still want its files, so check before removing.
+  Only this level can be ticked in advance.
+- **likely**: several clues agree, but nothing confirms it. Flatpak knows
+  that an app is not installed, not that you uninstalled it: it may only
+  be missing for now, for example after installing the system again and
+  keeping `/home`.
+- **uncertain**: unknown origin, or a single clue. When in doubt, keep it.
+
+## Safety
+
+- Scanning only reads, and needs no administrator rights.
+- Nothing is removed until you have seen a summary and confirmed.
+- Files of your home folder go to the trash.
+- System files are first saved in an archive in `/var/backups/plumeau`,
+  which Plumeau never deletes. Your administrator password is asked only
+  then, or if you ask the window to check folders that only root can open.
+- If a plugin fails, the scan stops with an error instead of showing a
+  partial list. Folders that could not be checked are named.
+- Plumeau never connects to the internet.
+
+[SECURITY.md](SECURITY.md) describes the threat model, the known limits
+and how to report a problem.
+
+## Install
+
+| Your system | Recommended |
+|---|---|
+| Debian 13 | [Debian package](#debian-package) |
+| Bazzite, Fedora 42 or later, Ubuntu 25.04 or later | [AppImage](#appimage) |
+| You want to follow the code as it changes | [pipx](#pipx) |
+
+Until the first release, the Debian package and the AppImage are
+downloaded from GitHub Actions, which requires being signed in to GitHub.
+
+### Debian package
+
+Open the latest
+[CI run on `dev`](https://github.com/0xREAVEN/plumeau/actions/workflows/ci.yml?query=branch%3Adev),
+download `plumeau-deb` from its artifacts and unzip it, then:
+
+```sh
+sha256sum -c SHA256SUMS   # checks that the download is intact
+sudo apt install ./plumeau_*.deb
+```
+
+This is also the safest way to remove system files. The program that runs
+as root, `/usr/libexec/plumeau-system`, is installed where only root can
+change it. With pipx or the AppImage alone, root runs Plumeau from a place
+your own account can change, so a program that had already taken over your
+account could become root the next time you type your password. Once the
+package is installed, the pipx and AppImage versions use its program too.
+
+### AppImage
+
+One file with everything inside (Python, GTK 4, libadwaita), nothing to
+install. Open the latest
+[AppImage run](https://github.com/0xREAVEN/plumeau/actions/workflows/appimage.yml),
+download its artifact and unzip it, then:
+
+```sh
+sha256sum -c SHA256SUMS            # checks that the download is intact
+chmod +x Plumeau-x86_64.AppImage
+./Plumeau-x86_64.AppImage          # the window
+./Plumeau-x86_64.AppImage scan     # the command line
+```
+
+It needs glibc 2.41 or later, so it does not start on Debian 12 or Ubuntu
+24.04 LTS.
+
+<details>
+<summary>Updates and licenses of the AppImage</summary>
+
+Once Plumeau has GitHub releases, an AppImage manager such as
+[Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) or
+[AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) will
+find the latest one and download only what changed.
+
+The AppImage carries about a hundred Debian packages, each with its own
+free software license. This command writes their license texts, exact
+versions and where to get their source code to
+`squashfs-root/usr/share/doc` (start with `plumeau/THIRD-PARTY`):
+
+```sh
+./Plumeau-x86_64.AppImage --appimage-extract usr/share/doc
+```
+
+</details>
+
+### pipx
+
+[pipx](https://pipx.pypa.io) installs Plumeau from the `dev` branch, in
+its own environment. It requires Python 3.13 or later and Git. GTK comes
+from the system, not from pip: `--system-site-packages` gives access to
+it.
+
+On Debian 13:
+
+```sh
+sudo apt install pipx git python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
+pipx ensurepath   # then open a new terminal
+pipx install --system-site-packages git+https://github.com/0xREAVEN/plumeau@dev
+```
+
+On Bazzite, with the Homebrew that comes with it. The system Python is the
+one that can see GTK:
+
+```sh
+brew install pipx
+pipx ensurepath   # then open a new terminal
+pipx install --python /usr/bin/python3 --system-site-packages git+https://github.com/0xREAVEN/plumeau@dev
+```
+
+To update, run the same `pipx install` command with `--force`.
+
+<details>
+<summary>If <code>plumeau-gtk</code> says that GTK or libadwaita is missing</summary>
+
+The window needs GTK 4 and libadwaita 1.6 or later (Debian 13 has 1.7).
+You can try it in a Debian 13 Distrobox, but not for real results: there,
+Plumeau only sees the packages of the container, and the Flatpak plugin
+reports nothing, because a container cannot tell which apps the real
+system has.
+
+</details>
+
+### Flatpak (planned)
+
+A Flatpak app runs in a sandbox: it sees neither the package database of
+the system nor the data of other Flatpak apps, and it cannot ask for the
+administrator password. A Flatpak of Plumeau will have to run commands
+outside its sandbox, a wide permission that Flathub reviews closely.
+
+## Use
+
+Messages are in English or French, following the language of your session.
+
+### The window
+
+Open Plumeau from the applications menu, or run `plumeau-gtk`. Scan, read
+what each leftover is, tick what you want to remove, then press Remove. A
+summary says what goes where and asks before anything is removed.
+
+<div align="center">
+<img src="docs/screenshots/confirm.png" alt="Before removing, Plumeau says what goes where and asks" width="560">
+</div>
+
+### The command line
+
+```sh
+plumeau scan              # readable list, grouped by software
+plumeau scan --json       # stable JSON, for scripts
+plumeau clean --dry-run   # what clean would remove, without removing
+plumeau clean             # shows what it will remove, asks, then removes
+```
+
+`plumeau scan` prints, for each leftover, its path, size, confidence, date
+and why it was found:
+
+```text
+apache2
+  /etc/apache2/apache2.conf  (7.2 kB, certain, 2026-03-12, deb)
+    Configuration file of the package apache2
+    Package apache2 was removed but its configuration was kept
+
+org.gimp.GIMP
+  ~/.var/app/org.gimp.GIMP  (2.4 MB, likely, 2026-03-12, flatpak)
+    Data of the Flatpak app org.gimp.GIMP
+    Flatpak app org.gimp.GIMP is not installed on this system
+
+Leftovers: 2, total size: 2.4 MB
+```
+
+On its own, `plumeau clean` takes only the leftovers that the window ticks
+in advance. To remove others, name them:
+
+```sh
+plumeau clean ~/.var/app/org.gimp.GIMP
+```
+
+Removing system files goes through pkexec (`sudo apt install pkexec` if it
+is missing).
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | The scan failed (no list is printed), or something could not be removed |
+| 2 | Usage error |
+| 130 | Interrupted with Ctrl+C |
+
+### Over SSH and on servers
+
+Everything but the window works in a terminal. Over SSH, `plumeau clean`
+asks for your password in the terminal itself, and `sudo plumeau clean`
+works too. Without a terminal, for example from cron, nobody can type the
+password: use `plumeau scan --json` for reports.
+
+### Free the disk space
+
+Files in the trash still take up space until you empty it. On a system
+with snapshots (Btrfs on Bazzite or Fedora, Timeshift, Snapper), the files
+also stay in the snapshots taken before, until those are deleted.
+
+## Put files back
+
+**Files of your home folder:** restore them from the trash.
+
+**System files:** extract the archive from `/`. Plumeau prints this
+command after removing:
 
 ```sh
 sudo tar -xzf /var/backups/plumeau/plumeau-<date>.tar.gz -C / \
@@ -47,9 +270,9 @@ sudo tar -xzf /var/backups/plumeau/plumeau-<date>.tar.gz -C / \
 The options on the second line also put back access lists, extended
 attributes and SELinux labels.
 
-dpkg takes a missing configuration file for your own choice: if you
-install the package again, it does not put the file back. plumeau also
-reminds you of the option that does:
+**If you install a Debian package again**, dpkg takes a missing
+configuration file for your own choice and does not put it back. This
+option does:
 
 ```sh
 sudo apt install -o Dpkg::Options::=--force-confmiss <package>
@@ -59,15 +282,10 @@ A few links may still be missing then, such as
 `/etc/nginx/sites-enabled/default`, which nginx only creates the first
 time it is installed. The archive holds them too.
 
-In the home folder, "removed" means "moved to the trash": the space is
-only freed once you empty it. On a system with snapshots (Btrfs on
-Bazzite or Fedora, Timeshift, Snapper), the files also stay in the
-snapshots taken before, until those are deleted.
+## What it does not do
 
-### What plumeau does not do
-
-To stay simple and safe, plumeau only looks for what uninstalled software
-left behind. For the rest, your system already has the right tool:
+Plumeau never removes software that is still installed, nor its files. For
+other kinds of cleaning, your system already has the right tool:
 
 | You want to remove | Use |
 |---|---|
@@ -77,178 +295,34 @@ left behind. For the rest, your system already has the right tool:
 | Caches, browser history, logs | BleachBit, or your desktop's settings |
 | Old snapshots or old Bazzite deployments | your snapshot tool, `rpm-ostree cleanup` |
 
-plumeau never removes software that is still installed, nor its files.
+## Remove Plumeau
 
-## Try it
-
-### Debian package
-
-The recommended way on Debian 13. Download `plumeau-deb` from the
-artifacts of the latest
-[CI run](https://github.com/0xREAVEN/plumeau/actions/workflows/ci.yml) on
-`dev` (a zip to unpack), then:
+Use the line that matches how you installed it. For the AppImage, delete
+the file.
 
 ```sh
-sha256sum -c SHA256SUMS   # checks that the download is intact
-sudo apt install ./plumeau_*.deb
-plumeau scan     # the command line
-plumeau-gtk      # the window, also in the applications menu
+sudo apt purge plumeau
+pipx uninstall plumeau
 ```
 
-It is also the safest way to remove system files: the package installs
-the small program that does it as root, `/usr/libexec/plumeau-system`,
-where only root can change it. With pipx or the AppImage alone, root runs
-plumeau from a folder your own account can change, so a program that had
-already taken over your account could become root the next time you type
-your password. Once the package is installed, the pipx and AppImage
-versions use its program too.
-
-To build it yourself, in a Debian 13 container or machine:
-`sudo apt install build-essential debhelper dh-python pybuild-plugin-pyproject python3-all python3-setuptools`,
-then `dpkg-buildpackage -us -uc -b`.
-
-### AppImage
-
-One file with everything inside (Python, GTK 4, libadwaita): nothing to
-install. It runs on Debian 13, Fedora 42 or later, Ubuntu 25.04 or later
-and Bazzite (glibc 2.41 or later). It does not start on older systems
-such as Debian 12 or Ubuntu 24.04 LTS: their libraries are too old for
-the GTK and libadwaita versions plumeau needs. Download
-`Plumeau-x86_64.AppImage` from the artifacts of the latest
-[AppImage run](https://github.com/0xREAVEN/plumeau/actions/workflows/appimage.yml)
-(a zip to unpack), then:
+Plumeau keeps no settings and no cache. Two things stay, because you may
+still need them: what it moved to the trash, and the archives of removed
+system files. The archives are your only way back. Once you no longer need
+them:
 
 ```sh
-sha256sum -c SHA256SUMS            # checks that the download is intact
-chmod +x Plumeau-x86_64.AppImage
-./Plumeau-x86_64.AppImage          # the window
-./Plumeau-x86_64.AppImage scan     # the command line: scan, clean
+sudo rm -r /var/backups/plumeau
 ```
 
-To build it yourself: `docker run --rm -v "$PWD:/src" -w /src debian:13 packaging/appimage/build.sh`.
+## Plugins
 
-The AppImage carries about a hundred Debian packages, each with its own
-free software license. Their license texts, exact versions and where to
-get their source code are inside:
-`./Plumeau-x86_64.AppImage --appimage-extract usr/share/doc` writes them
-to `squashfs-root/usr/share/doc` (start with `plumeau/THIRD-PARTY`).
+Each package manager is handled by a plugin. Anyone can write one for
+another package manager and publish it separately: see
+[Writing a plugin](docs/plugins.md). What a third-party plugin finds is
+marked as such and never ticked in advance, and its code never runs as
+root.
 
-Updates: the AppImage knows where it comes from. Once plumeau has GitHub
-releases, an AppImage manager such as
-[Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) or
-[AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate)
-finds the latest release and downloads only what changed. plumeau itself
-never connects to the internet.
-
-### Flatpak (planned)
-
-A Flatpak of plumeau is planned, but it is not simple. A Flatpak app runs
-in a sandbox: it does not see the system's package database (dpkg, rpm),
-nor the data of other Flatpak apps, nor can it ask for the administrator
-password. A Flatpak plumeau will need to run those commands outside its
-sandbox, a wide permission that Flathub reviews closely. Until then, use
-the Debian package, the AppImage or pipx, which all see the real system.
-
-### With pipx
-
-To follow the code as it changes, install it from the `dev` branch with
-[pipx](https://pipx.pypa.io), which puts it in its own environment.
-Requires Python 3.13 or later and Git.
-
-On Debian 13:
-
-```sh
-sudo apt install pipx git
-pipx ensurepath   # then open a new terminal
-```
-
-On Bazzite, with the Homebrew that comes with it:
-
-```sh
-brew install pipx
-pipx ensurepath   # then open a new terminal
-```
-
-Then:
-
-```sh
-pipx install git+https://github.com/0xREAVEN/plumeau@dev
-plumeau scan          # readable list, grouped by software
-plumeau scan --json   # stable JSON, for scripts
-plumeau clean --dry-run   # what clean would remove, without removing
-plumeau clean         # shows what it will remove, asks, then removes
-```
-
-`plumeau clean` takes only the leftovers that are certain and hold nothing
-precious, the ones ticked in advance in the window. Name others to take
-them instead: `plumeau clean ~/.var/app/org.gimp.GIMP`. Data of Flatpak
-apps is never ticked in advance: Flatpak knows that an app is not
-installed, not that you uninstalled it. It may only be missing for now,
-e.g. after installing the system again and keeping `/home`. Removing system files asks
-for your administrator password through pkexec (`sudo apt install pkexec`
-if it is missing).
-
-Update with `pipx install --force git+https://github.com/0xREAVEN/plumeau@dev`,
-remove with `pipx uninstall plumeau`.
-
-### The window
-
-`plumeau-gtk` opens a GTK 4 window: scan, read what each leftover is, tick
-what to remove, then Remove. Only certain items of the built-in plugins are
-ticked in advance, and a summary asks before anything is removed.
-
-It needs GTK 4 and libadwaita 1.6 or later (Debian 13 has 1.7).
-GTK comes from the system, not from pip, so install it first and give pipx
-access to it with `--system-site-packages`. On Debian 13:
-
-```sh
-sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
-pipx install --force --system-site-packages git+https://github.com/0xREAVEN/plumeau@dev
-plumeau-gtk
-```
-
-On Bazzite, use the system Python, which is the one that can see GTK
-(the Homebrew one cannot):
-
-```sh
-pipx install --force --python /usr/bin/python3 --system-site-packages git+https://github.com/0xREAVEN/plumeau@dev
-plumeau-gtk
-```
-
-If `plumeau-gtk` says that GTK or libadwaita is missing, try it in a
-Debian 13 Distrobox instead. There it only sees the container's packages,
-and the Flatpak plugin reports nothing (a container cannot tell which apps
-the real system has), so it is good for trying the window, not for real
-results.
-
-![Before removing, plumeau says what goes where and asks](docs/screenshots/confirm.png)
-
-### Without a desktop (SSH, servers)
-
-Everything but the window works in a terminal. Over SSH, `plumeau clean`
-asks for your password in the terminal itself (pkexec does it when no
-desktop is there to show a dialog). `sudo plumeau clean` works too.
-Without any terminal, for example from cron, system files cannot be
-removed, as nobody can type the password: use `plumeau scan --json` for
-reports there.
-
-### Removing plumeau
-
-plumeau keeps no settings and no cache. What it leaves behind is what
-you asked for:
-
-- the archives of removed system files in `/var/backups/plumeau`: plumeau
-  never deletes them, as they are your only way back. Once you no longer
-  need them: `sudo rm -r /var/backups/plumeau`;
-- what it moved to the trash, until you empty it.
-
-Then remove plumeau itself: `sudo apt purge plumeau`, `pipx uninstall
-plumeau`, or delete the AppImage file.
-
-`plumeau scan` exits with code 0 on success, 1 if a plugin fails (nothing
-is printed then, so a partial list is never mistaken for a full one), and 2
-on a usage error. `plumeau clean` exits with 1 if anything could not be
-removed.
+To skip a plugin: `plumeau scan --disable <plugin>`.
 
 ## Development
 
@@ -256,7 +330,7 @@ Requires Python 3.13 or later, and the gettext tools for the translation
 tests (`sudo apt install gettext` on Debian).
 
 ```sh
-git clone https://github.com/0xREAVEN/plumeau.git
+git clone --branch dev https://github.com/0xREAVEN/plumeau.git
 cd plumeau
 python3 -m venv .venv
 . .venv/bin/activate
@@ -272,9 +346,25 @@ mypy src tests tools
 pytest
 ```
 
-The CI also runs `tests/integration.sh`, which removes a real package in
-its Debian container and checks that plumeau finds and removes the
-leftover. It refuses to run outside a container.
+The CI also removes real packages in Debian and Fedora containers, then
+checks that Plumeau finds and removes what they left
+(`tests/integration.sh` and `tests/integration-rpm.sh`). These scripts
+refuse to run outside a container.
+
+### Build the packages
+
+The Debian package, in a Debian 13 container or machine:
+
+```sh
+sudo apt install build-essential debhelper dh-python pybuild-plugin-pyproject python3-all python3-setuptools
+dpkg-buildpackage -us -uc -b
+```
+
+The AppImage:
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src debian:13 packaging/appimage/build.sh
+```
 
 ### Translations
 
@@ -288,17 +378,14 @@ msgfmt -o src/plumeau/locale/fr/LC_MESSAGES/plumeau.mo po/fr.po
 ```
 
 The tests fail if a message is not translated or if the compiled `.mo`
-file is out of date.
+file is out of date. This README also exists in French: change
+`README.fr.md` in the same pull request.
 
 ## Contributing
 
 Bug reports, app definitions and code are welcome: see
-[CONTRIBUTING.md](CONTRIBUTING.md). Before pasting plumeau's output in an
+[CONTRIBUTING.md](CONTRIBUTING.md). Before pasting Plumeau's output in an
 issue, read it: it lists software you installed in the past.
-
-## Security
-
-To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
