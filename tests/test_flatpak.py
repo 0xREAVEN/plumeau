@@ -18,6 +18,9 @@ def fake_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     # The tests themselves may run in a container, as in the CI.
     monkeypatch.setattr(flatpak, "CONTAINER_MARKS", [])
+    # They would point to the real Flatpak folder of whoever runs the tests.
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.delenv("FLATPAK_USER_DIR", raising=False)
 
 
 def fake_installed(monkeypatch: pytest.MonkeyPatch, apps: set[str] | None) -> None:
@@ -161,6 +164,7 @@ def test_installed_apps_reads_the_flatpak_list(
     fake_flatpak_command(
         tmp_path, monkeypatch, "printf 'org.videolan.VLC\\norg.gnome.Maps\\n'"
     )
+    monkeypatch.setattr(flatpak, "former_ids", set)
 
     assert flatpak.installed_apps() == {"org.videolan.VLC", "org.gnome.Maps"}
 
@@ -222,3 +226,42 @@ def test_unexpected_flatpak_output_stops_the_scan(
 
     with pytest.raises(ValueError, match="unexpected output of flatpak list"):
         flatpak.installed_apps()
+
+
+@pytest.mark.parametrize("installation", ["system", ".local/share/flatpak"])
+def test_data_of_a_renamed_app_is_not_reported(
+    installation: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # After "flatpak update" renamed the app, its data waits under the old
+    # name until the app is started. The app is still installed, for the
+    # whole system or for the user only.
+    make_app_data(tmp_path, "app.devsuite.Manuals")
+    make_app_data(tmp_path, "org.videolan.VLC")
+    fake_flatpak_command(
+        tmp_path,
+        monkeypatch,
+        f"""case "$1" in
+list) echo org.gnome.Manuals ;;
+--installations) echo "{tmp_path}/system" ;;
+esac""",
+    )
+    app = tmp_path / installation / "app" / "org.gnome.Manuals"
+    deploy = app / "x86_64" / "stable" / "active" / "deploy"
+    deploy.parent.mkdir(parents=True)
+    # The same layout as a real file: texts that end with a zero byte.
+    deploy.write_bytes(
+        b"flathub\0\x01\xffprevious-ids\0\0\0\0app.devsuite.Manuals\0\x15\0as"
+    )
+
+    assert [r.origin for r in flatpak.scan()] == ["org.videolan.VLC"]
+
+
+def test_failing_installations_command_stops_the_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Without the former names, data still in use would look left over.
+    make_app_data(tmp_path, "org.videolan.VLC")
+    fake_flatpak_command(tmp_path, monkeypatch, '[ "$1" = list ]')
+
+    with pytest.raises(subprocess.CalledProcessError):
+        flatpak.scan()

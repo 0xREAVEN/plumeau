@@ -11,8 +11,15 @@ host keeps nothing. Standard library only.
     survey.py runtimes REF...  download runtimes once for all the jobs, e.g.
                                org.gnome.Platform//51 (optional, saves time)
     survey.py report           Markdown table from the results
+                [--folder F]   ... from out/F instead of out/results, e.g.
+                               results-flatpak-other (not from Flathub)
     survey.py shared           places written by several apps (all formats)
     survey.py cleanup          remove the Docker image and the runtime cache
+
+An ID is a Flathub app id. To measure another branch or another source, write
+it [SOURCE:]ID[//BRANCH], for example fedora:org.gnome.Maps//stable; the
+sources are listed in REMOTES below. KDE has one source per app, named after
+its folder on cdn.kde.org: kde-ark-nightly:org.kde.ark//master.
 
 How `run` works, for each app, in a fresh container whose home only holds the
 usual folders (~/.config, ~/Documents...):
@@ -24,16 +31,20 @@ usual folders (~/.config, ~/Documents...):
   6. everything new between "before" and the last snapshot is a leftover.
 """
 
+from __future__ import annotations  # Slackware 15.0 has Python 3.9
+
 import argparse
 import configparser
 import json
 import os
+import pty
 import queue
 import re
 import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 import uuid
 from collections.abc import Callable
@@ -51,6 +62,17 @@ RUNTIMES_VOLUME = "plumeau-survey-runtimes"
 SYSTEM_DIR = "/var/lib/flatpak"
 FLATPAK_DIR = "/home/tester/.local/share/flatpak"
 LABEL = "plumeau-survey=1"
+# Where apps come from. Only sources kept by a known distribution or desktop:
+# anyone can publish a Flatpak repository, and `run` starts what is in it.
+REMOTES = {
+    "flathub": "https://dl.flathub.org/repo/flathub.flatpakrepo",
+    "flathub-beta": "https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo",
+    "appcenter": "https://flatpak.elementary.io/repo.flatpakrepo",
+    "gnome-nightly": "https://nightly.gnome.org/gnome-nightly.flatpakrepo",
+    "fedora": "oci+https://registry.fedoraproject.org",
+    "cosmic": "https://apt.pop-os.org/cosmic/cosmic.flatpakrepo",
+    "pureos": "https://store.puri.sm/repo/stable/pureos.flatpakrepo",
+}
 OUT = Path(__file__).resolve().parent / "out"
 HOME = "/home/tester"
 # Longest time for one app, download included (some are over 1 GB)
@@ -73,7 +95,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \\
     && rm -rf /var/lib/apt/lists/*
 RUN useradd -m -u 1000 tester \\
     && install -d -m 700 -o tester -g tester /run/user/1000 \\
-    && cd /home/tester && install -d -o tester -g tester .local/share/flatpak \\
+    && cd /home/tester && install -d -o tester -g tester .local .local/share \\
+       .local/share/flatpak \\
        .config .cache .local/state Desktop Documents Downloads Music Pictures Videos
 """
 
@@ -281,6 +304,7 @@ def low_disk(jobs: int) -> bool:
 def cmd_run(args: argparse.Namespace) -> None:
     ensure_image()
     (OUT / "results").mkdir(exist_ok=True)
+    (OUT / "results-flatpak-other").mkdir(exist_ok=True)
 
     def work(app_id: str, slot: int) -> str:
         volume = slot_volume(VOLUME, slot)
@@ -326,7 +350,7 @@ def cmd_run(args: argparse.Namespace) -> None:
         )
         if error:
             return f"   FAILED:\n{error}"
-        (OUT / "results" / f"{app_id}.json").write_text(output)
+        result_file(app_id).write_text(output)
         data = json.loads(output)
         return (
             f"   still running at stop: {data['still_running_at_stop']}, "
@@ -335,7 +359,7 @@ def cmd_run(args: argparse.Namespace) -> None:
 
     ids = args.ids
     if args.skip_done:
-        ids = [i for i in ids if not (OUT / "results" / f"{i}.json").exists()]
+        ids = [i for i in ids if not result_file(i).exists()]
     in_parallel(ids, args.jobs, work)
 
 
@@ -383,6 +407,29 @@ def new_roots(before: dict[str, int], after: dict[str, int]) -> dict[str, int]:
                 if p == path or p.startswith(path + "/")
             )
     return roots
+
+
+def parse_app(text: str) -> tuple[str, str, str]:
+    """Split [SOURCE:]ID[//BRANCH] into (source, id, branch)."""
+    source, colon, rest = text.rpartition(":")
+    app_id, _, branch = rest.partition("//")
+    return source if colon else "flathub", app_id, branch or "stable"
+
+
+def remote_url(source: str) -> str:
+    if source.startswith("kde-"):
+        folder = source.removeprefix("kde-")
+        return f"https://cdn.kde.org/flatpak/{folder}/{folder}.flatpakrepo"
+    return REMOTES[source]
+
+
+def result_file(text: str) -> Path:
+    """Flathub results keep their folder; the other sources share a second one."""
+    source, app_id, _ = parse_app(text)
+    if source == "flathub":
+        return OUT / "results" / f"{app_id}.json"
+    group = "kde-nightly" if source.startswith("kde-") else source
+    return OUT / "results-flatpak-other" / f"{group}__{app_id}.json"
 
 
 def flatpak(*args: str) -> subprocess.CompletedProcess[str]:
@@ -435,6 +482,7 @@ def launch(app_id: str, seconds: int) -> subprocess.CompletedProcess[str]:
         check=False,
         capture_output=True,
         text=True,
+        errors="replace",  # an app may print bytes that are not text
     )
 
 
@@ -448,10 +496,9 @@ def stop_everything_else() -> None:
                 pass
 
 
-def declared(app_id: str) -> dict[str, list[str]]:
+def declared(source: str, ref: str) -> dict[str, list[str]]:
     """Home paths the app may write to, read from its metadata (no install)."""
-    ref = f"{app_id}//stable"  # a few apps (Wine, QGIS) have several branches
-    meta = flatpak("remote-info", "--user", "--show-metadata", "flathub", ref).stdout
+    meta = flatpak("remote-info", "--user", "--show-metadata", source, ref).stdout
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     parser.read_string(meta[meta.index("[Application]") :])
     context: Any = parser["Context"] if parser.has_section("Context") else {}
@@ -461,8 +508,40 @@ def declared(app_id: str) -> dict[str, list[str]]:
     }
 
 
+def refuse_rename(command: list[str]) -> tuple[int, str]:
+    """Run `command`, answering "no" to a proposed new name and "yes" otherwise.
+
+    When an app was renamed, `flatpak install -y` installs the new app instead
+    of the one asked for. Flatpak only takes answers from a terminal: this
+    runs it in one ("pty"). Returns the exit code and what was printed.
+    """
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.execvp(command[0], command)
+    printed = pending = ""
+    while True:
+        try:
+            text = os.read(terminal, 4096).decode(errors="replace")
+        except OSError:  # how a terminal says that the command has ended
+            break
+        if not text:
+            break
+        printed += text
+        pending += text
+        if re.search(r"\[(Y/n|y/n|y/N|n/Y)\]:? *$", pending):
+            question = pending.splitlines()[-1]
+            answer = b"n\n" if question.startswith("Replace?") else b"y\n"
+            os.write(terminal, answer)
+            pending = ""
+        elif re.search(r"\[\d+-\d+\]:? *$", pending):  # a numbered choice
+            os.write(terminal, b"1\n")
+            pending = ""
+    return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), printed
+
+
 def cmd_inside(args: argparse.Namespace) -> None:
-    app_id = args.id
+    source, app_id, branch = parse_app(args.id)
+    ref = f"{app_id}//{branch}"  # a few apps (Wine, QGIS) have several branches
     # Flatpak asks the system bus about parental controls at install time;
     # a private bus stands in for it (the container has no system bus).
     subprocess.run(
@@ -471,16 +550,36 @@ def cmd_inside(args: argparse.Namespace) -> None:
     )
     os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = "unix:path=/tmp/system_bus"
     os.environ["XDG_RUNTIME_DIR"] = "/run/user/1000"
+    os.environ["LANG"] = "C.UTF-8"  # a desktop always sets it; some apps need it
     quiet = ["--user", "-y", "--noninteractive"]
-    flatpak(
-        "remote-add",
-        "--user",
-        "--if-not-exists",
-        "flathub",
-        "https://dl.flathub.org/repo/flathub.flatpakrepo",
+    # Flathub too: apps of the other sources often use its runtimes
+    for name in ("flathub", source):
+        flatpak("remote-add", "--user", "--if-not-exists", name, remote_url(name))
+    result: dict[str, Any] = {
+        "id": app_id,
+        "source": source,
+        "branch": branch,
+        "declared": declared(source, ref),
+    }
+    # Fedora's source needs a session bus: a helper started there gets the token
+    install = ["dbus-run-session", "--", "flatpak", "install", "--user"]
+    renamed = (
+        "End-of-life-rebase" in flatpak("remote-info", "--user", source, ref).stdout
     )
-    result: dict[str, Any] = {"id": app_id, "declared": declared(app_id)}
-    flatpak("install", *quiet, "flathub", f"{app_id}//stable")
+    if renamed:
+        code, printed = refuse_rename([*install, source, ref])
+    else:
+        # A file, not a pipe: that helper stays ten minutes and would hold it open
+        with tempfile.TemporaryFile("w+") as log:
+            command = [*install, "-y", "--noninteractive", source, ref]
+            code = subprocess.run(
+                command, check=False, stdout=log, stderr=log
+            ).returncode
+            log.seek(0)
+            printed = log.read()
+    if code != 0:
+        sys.exit(f"flatpak install {source} {ref} failed:\n{printed[-2000:]}")
+    result["renamed"] = renamed
 
     before = snapshot()
     subprocess.run(
@@ -569,9 +668,12 @@ def cmd_report(args: argparse.Namespace) -> None:
         "| May write to (declared) | Declared, not observed |"
     )
     print("|---|---|---|---|---|---|")
-    for file in sorted((OUT / "results").glob("*.json")):
+    for file in sorted((OUT / args.folder).glob("*.json")):
         data = json.loads(file.read_text())
         app_id = data["id"]
+        # Results from before 2026-12-23 have no source: all came from Flathub
+        source = data.get("source", "flathub")
+        source = "" if source == "flathub" else f"{source}:"
         own = f"~/.var/app/{app_id}"
         var_app = sum(i["size"] for i in data["leftovers"] if i["path"] == own)
         # ~/.cache/flatpak is Flatpak's own, created whatever the app
@@ -590,7 +692,7 @@ def cmd_report(args: argparse.Namespace) -> None:
             if p.startswith("~/") and p not in observed and not p.startswith(own)
         ]
         print(
-            f"| {app_id} | {ran_text(data)} "
+            f"| {source}{app_id} | {ran_text(data)} "
             f"| {cell([leftover_text(i) for i in outside])} "
             f"| {human(var_app)} | {cell(declared)} | {cell(not_seen)} |"
         )
@@ -602,6 +704,8 @@ def ran_text(data: dict[str, Any]) -> str:
     Before 2026-12-22 the test was fooled by background helpers and by
     processes that had already ended: those results cannot tell.
     """
+    if data.get("exit_code"):  # neither 0 nor null: see cmd_inside
+        return f"stopped (error {data['exit_code']})"
     if not data["still_running_at_stop"]:
         return "exited"
     return "yes" if "exit_code" in data else "not known"
@@ -637,10 +741,13 @@ def remove_volumes(name: str) -> None:
 # Result folders (see survey_native.py) and the format each one measured
 FORMATS = {
     "results": "flatpak",
+    "results-flatpak-other": "flatpak",
     "results-native": "arch",
     "results-deb": "deb",
     "results-rpm": "rpm",
+    "results-xbps": "void",
     "results-snap": "snap",
+    "results-apk": "apk",
 }
 
 
@@ -670,7 +777,7 @@ def cmd_shared(args: argparse.Namespace) -> None:
     for path in sorted(count, key=lambda p: (-count[p], p)):
         if count[path] >= 2:
             names = sorted(set().union(*apps[path].values()))
-            formats = ", ".join(FORMATS[f] for f in sorted(apps[path]))
+            formats = ", ".join(sorted({FORMATS[f] for f in apps[path]}))
             print(f"| `{path}` | {count[path]} | {formats} | {', '.join(names[:4])} |")
 
 
@@ -703,7 +810,8 @@ def main() -> None:
     )
     runtimes = sub.add_parser("runtimes")
     runtimes.add_argument("refs", nargs="+")
-    sub.add_parser("report")
+    report = sub.add_parser("report")
+    report.add_argument("--folder", default="results")
     sub.add_parser("shared")
     sub.add_parser("cleanup")
     args = parser.parse_args()
