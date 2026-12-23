@@ -73,7 +73,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \\
     && rm -rf /var/lib/apt/lists/*
 RUN useradd -m -u 1000 tester \\
     && install -d -m 700 -o tester -g tester /run/user/1000 \\
-    && cd /home/tester && install -d -o tester -g tester .local/share/flatpak \\
+    && cd /home/tester && install -d -o tester -g tester .local .local/share \\
+       .local/share/flatpak \\
        .config .cache .local/state Desktop Documents Downloads Music Pictures Videos
 """
 
@@ -602,6 +603,8 @@ def ran_text(data: dict[str, Any]) -> str:
     Before 2026-12-22 the test was fooled by background helpers and by
     processes that had already ended: those results cannot tell.
     """
+    if data.get("exit_code"):  # neither 0 nor null: see cmd_inside
+        return f"stopped (error {data['exit_code']})"
     if not data["still_running_at_stop"]:
         return "exited"
     return "yes" if "exit_code" in data else "not known"
@@ -640,7 +643,9 @@ FORMATS = {
     "results-native": "arch",
     "results-deb": "deb",
     "results-rpm": "rpm",
+    "results-xbps": "void",
     "results-snap": "snap",
+    "results-apk": "apk",
 }
 
 
