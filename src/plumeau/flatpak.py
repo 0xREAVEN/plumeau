@@ -2,7 +2,12 @@
 
 Each Flatpak app keeps its user data in ~/.var/app/<app ID>. Uninstalling
 the app does not remove that folder (unless asked with --delete-data), so
-a folder there whose app is no longer installed is a leftover.
+a folder there whose app is not installed is probably a leftover.
+
+Only probably: Flatpak tells which apps are installed, not which ones were
+uninstalled. After installing the system again and keeping /home, the
+folders are there before their apps are back. So this data is reported as
+"likely", and never selected in advance.
 """
 
 import os
@@ -134,10 +139,12 @@ def scan() -> list[Residue]:
                 size=size,
                 origin=folder.name,
                 description=_("Data of the Flatpak app {app}").format(app=folder.name),
-                reason=_("Flatpak app {app} is no longer installed").format(
+                reason=_("Flatpak app {app} is not installed on this system").format(
                     app=folder.name
                 ),
-                confidence=Confidence.CERTAIN,
+                # Not CERTAIN: the app may only be missing for now, see the
+                # top of this file.
+                confidence=Confidence.LIKELY,
                 caution=Caution.NORMAL,
                 backend="flatpak",
                 modified=modified,

@@ -7,6 +7,7 @@ import pytest
 
 from plumeau import flatpak
 from plumeau.model import Caution, Confidence
+from plumeau.selection import preselected
 
 # Tests never run the real flatpak command nor read the real home folder:
 # they use a temporary folder as home and a fake list of installed apps.
@@ -61,7 +62,10 @@ def test_data_of_uninstalled_app_is_reported(
     assert residue.path == folder
     assert residue.size == 120  # files in subfolders count too
     assert residue.origin == "org.videolan.VLC"
-    assert residue.confidence is Confidence.CERTAIN
+    # Flatpak cannot tell "uninstalled" from "not installed yet", e.g. after
+    # installing the system again with the same /home: never pre-selected.
+    assert residue.confidence is Confidence.LIKELY
+    assert not preselected(residue)
     assert residue.caution is Caution.NORMAL
     assert residue.backend == "flatpak"
     assert residue.modified == date(2026, 3, 12)
