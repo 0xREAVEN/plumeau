@@ -47,6 +47,14 @@ figure can be traced back to what was measured.
 - `raw-results-gentoo-2026-12-23.tar.gz`: the 910 Gentoo packages of
   `../FINDINGS-gentoo.md` (`survey_gentoo.py`). `gentoo-common-packages.txt`:
   the packages their image held from the start.
+- `raw-results-again-2026-12-23.tar.gz`: Debian, Fedora and Arch packages of
+  the first archive measured a second time, because the first result was
+  incomplete or did not say how the app ended (`results-deb-again/`,
+  `results-rpm-again/`, `results-native-again/`; for Arch, the bigger
+  `results-native-again/` of the Arch archive replaces it).
+- `apps-across-formats.json`: which packages are the same app, for
+  `../compare.py`. For each app and format: the version measured, then the
+  names of the packages. `window`: apps with a window; `command`: the others.
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of
