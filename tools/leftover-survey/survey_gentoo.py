@@ -224,8 +224,7 @@ def cmd_plan(args: argparse.Namespace) -> None:
 def cmd_build(args: argparse.Namespace) -> None:
     """Compile apps, and the dependencies that are not published either.
 
-    The results go next to the downloaded packages, and in their own index
-    (Packages.built, which gentoo_plan.py also reads).
+    The results go next to the downloaded packages, and in the same index.
     """
     sources = FILES / "packages" / "Sources"
     if not sources.exists():
@@ -280,7 +279,7 @@ def cmd_build(args: argparse.Namespace) -> None:
 
 
 def keep_built(room: Path) -> list[str]:
-    """Move the new packages next to the others, with their index entries."""
+    """Move the new packages next to the others, and add them to the index."""
     index = room / "Packages"
     if not index.exists():
         return []
@@ -292,8 +291,9 @@ def keep_built(room: Path) -> list[str]:
         target = FILES / "packages" / data["PATH"]
         target.parent.mkdir(parents=True, exist_ok=True)
         (room / data["PATH"]).rename(target)
-        with (FILES / "packages" / "Packages.built").open("a") as file:
-            file.write(f"\n{entry.strip()}\n")
+        # emerge only sees the packages of this index
+        with (FILES / "packages" / "Packages").open("a") as file:
+            file.write(f"{entry.strip()}\n\n")
         kept.append(f"={data['CPV']}")
     return kept
 
@@ -448,6 +448,11 @@ def cmd_inside(args: argparse.Namespace) -> None:
     # a login shell reads /etc/profile, where Gentoo puts /opt/bin and others
     login = ["bash", "-lc", 'exec "$@"', "bash"]
     run, exit_code = launch([*login, *command], args.seconds)
+    if exit_code == 133 and "--no-sandbox" not in command:
+        # Chromium and Electron stop when their own sandbox cannot start, which
+        # is the case in a container (see EXTRA_ARGS)
+        command.insert(1, "--no-sandbox")
+        run, exit_code = launch([*login, *command], args.seconds)
 
     # the app first, then what came with it
     added = [package for package in plan["added"] if package != plan["app"]]

@@ -94,9 +94,6 @@ def read_index(path: str) -> dict[str, list[Build]]:
     builds: dict[str, list[Build]] = defaultdict(list)
     with open(path, encoding="utf-8") as file:
         entries = file.read().split("\n\n")[1:]  # the first one is the header
-    if os.path.exists(f"{path}.built"):  # compiled by survey_gentoo.py
-        with open(f"{path}.built", encoding="utf-8") as file:
-            entries += file.read().split("\n\n")
     for entry in entries:
         data = dict(line.split(": ", 1) for line in entry.split("\n") if ": " in line)
         if "CPV" in data:
