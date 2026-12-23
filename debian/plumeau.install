@@ -2,3 +2,4 @@ packaging/deb/plumeau-system usr/libexec
 packaging/deb/io.github._0xREAVEN.Plumeau.policy usr/share/polkit-1/actions
 packaging/io.github._0xREAVEN.Plumeau.desktop usr/share/applications
 packaging/io.github._0xREAVEN.Plumeau.svg usr/share/icons/hicolor/scalable/apps
+packaging/io.github._0xREAVEN.Plumeau-symbolic.svg usr/share/icons/hicolor/symbolic/apps

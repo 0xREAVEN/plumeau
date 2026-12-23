@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Issue forms for bug reports and app leftovers, `CONTRIBUTING.md` (how to
   propose and update app definitions, how to release), and what a Flatpak
   of plumeau will need, in the README.
+- App icon: a dusty folder that a feather duster cleans, with a one-colour
+  version for small sizes.
 
 ### Security
 

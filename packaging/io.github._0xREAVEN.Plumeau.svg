@@ -1,8 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <!-- A feather duster ("plumeau" in French). -->
-  <rect x="58" y="62" width="12" height="58" rx="6" fill="#865e3c"/>
-  <rect x="54" y="58" width="20" height="10" rx="4" fill="#5e5c64"/>
-  <path d="M64 60 C30 56 14 30 22 8 C34 26 44 34 64 38 C84 34 94 26 106 8 C114 30 98 56 64 60 Z" fill="#c061cb"/>
-  <path d="M64 58 C44 50 36 30 44 6 C52 24 58 30 64 34 C70 30 76 24 84 6 C92 30 84 50 64 58 Z" fill="#dc8add"/>
-  <path d="M64 54 C56 44 56 24 64 4 C72 24 72 44 64 54 Z" fill="#f0c3f2"/>
+  <!-- A dusty folder. The feather duster ("plumeau" in French) leaves a clean,
+       darker trail behind it. Colours: GNOME palette. -->
+  <clipPath id="front"><rect x="12" y="46" width="104" height="66" rx="8"/></clipPath>
+  <path d="M12 34a8 8 0 0 1 8-8h26a8 8 0 0 1 6 2.600l7 7.400h49a8 8 0 0 1 8 8v60H12Z" fill="#1c71d8"/>
+  <rect x="12" y="50" width="104" height="66" rx="8" fill="#1a5fb4"/>
+  <rect x="12" y="46" width="104" height="66" rx="8" fill="#99c1f1"/>
+  <!-- Specks of dust, and the clean trail, kept inside the folder. -->
+  <g clip-path="url(#front)">
+    <circle cx="28" cy="59" r="3.5" fill="#62a0ea"/>
+    <circle cx="46" cy="62" r="3" fill="#62a0ea"/>
+    <circle cx="27" cy="77" r="3" fill="#62a0ea"/>
+    <circle cx="102" cy="98" r="3.5" fill="#62a0ea"/>
+    <circle cx="86" cy="104" r="3" fill="#62a0ea"/>
+    <path d="M0 108C36 104 60 92 80 62" fill="none" stroke="#1c71d8" stroke-width="34"/>
+  </g>
+  <!-- The duster: handle, three layers of feathers, metal ring. -->
+  <g transform="translate(94 38) rotate(216) scale(0.84)">
+    <rect x="-7" y="4" width="14" height="30" rx="7" fill="#986a44"/>
+    <rect x="-7" y="4" width="7" height="24" fill="#cdab8f"/>
+    <path d="M0 0 C-4.9 -7.8 -14 -15.5 -14 -22.9 C-14 -28.5 -7.7 -31 0 -31 C7.7 -31 14 -28.5 14 -22.9 C14 -15.5 4.9 -7.8 0 0Z" fill="#c0bfbc" transform="rotate(-72)"/>
+    <path d="M0 0 C-4.9 -7.8 -14 -15.5 -14 -22.9 C-14 -28.5 -7.7 -31 0 -31 C7.7 -31 14 -28.5 14 -22.9 C14 -15.5 4.9 -7.8 0 0Z" fill="#c0bfbc" transform="rotate(72)"/>
+    <path d="M0 0 C-4.9 -12 -14 -24 -14 -35.5 C-14 -44.2 -7.7 -48 0 -48 C7.7 -48 14 -44.2 14 -35.5 C14 -24 4.9 -12 0 0Z" fill="#c0bfbc" transform="rotate(-38)"/>
+    <path d="M0 0 C-4.9 -12 -14 -24 -14 -35.5 C-14 -44.2 -7.7 -48 0 -48 C7.7 -48 14 -44.2 14 -35.5 C14 -24 4.9 -12 0 0Z" fill="#c0bfbc" transform="rotate(38)"/>
+    <path d="M0 0 C-4.9 -14.2 -14 -28.5 -14 -42.2 C-14 -52.4 -7.7 -57 0 -57 C7.7 -57 14 -52.4 14 -42.2 C14 -28.5 4.9 -14.2 0 0Z" fill="#c0bfbc" transform="rotate(0)"/>
+    <path d="M0 0 C-4.2 -8.5 -12 -17 -12 -25.2 C-12 -31.3 -6.6 -34 0 -34 C6.6 -34 12 -31.3 12 -25.2 C12 -17 4.2 -8.5 0 0Z" fill="#deddda" transform="rotate(-50)"/>
+    <path d="M0 0 C-4.2 -8.5 -12 -17 -12 -25.2 C-12 -31.3 -6.6 -34 0 -34 C6.6 -34 12 -31.3 12 -25.2 C12 -17 4.2 -8.5 0 0Z" fill="#deddda" transform="rotate(50)"/>
+    <path d="M0 0 C-4.2 -11.5 -12 -23 -12 -34 C-12 -42.3 -6.6 -46 0 -46 C6.6 -46 12 -42.3 12 -34 C12 -23 4.2 -11.5 0 0Z" fill="#deddda" transform="rotate(-19)"/>
+    <path d="M0 0 C-4.2 -11.8 -12 -23.5 -12 -34.8 C-12 -43.2 -6.6 -47 0 -47 C6.6 -47 12 -43.2 12 -34.8 C12 -23.5 4.2 -11.8 0 0Z" fill="#deddda" transform="rotate(19)"/>
+    <path d="M0 0 C-3.3 -7.2 -9.5 -14.5 -9.5 -21.5 C-9.5 -26.7 -5.2 -29 0 -29 C5.2 -29 9.5 -26.7 9.5 -21.5 C9.5 -14.5 3.3 -7.2 0 0Z" fill="#f6f5f4" transform="rotate(-34)"/>
+    <path d="M0 0 C-3.3 -7.2 -9.5 -14.5 -9.5 -21.5 C-9.5 -26.7 -5.2 -29 0 -29 C5.2 -29 9.5 -26.7 9.5 -21.5 C9.5 -14.5 3.3 -7.2 0 0Z" fill="#f6f5f4" transform="rotate(34)"/>
+    <path d="M0 0 C-3.3 -9.2 -9.5 -18.5 -9.5 -27.4 C-9.5 -34 -5.2 -37 0 -37 C5.2 -37 9.5 -34 9.5 -27.4 C9.5 -18.5 3.3 -9.2 0 0Z" fill="#f6f5f4" transform="rotate(0)"/>
+    <rect x="-10" y="-5" width="20" height="13" rx="4" fill="#5e5c64"/>
+  </g>
 </svg>
