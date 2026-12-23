@@ -24,6 +24,9 @@ Homebrew packages, which Bazzite users install: see
 [FINDINGS-homebrew.md](FINDINGS-homebrew.md) (3139 packages, 2026-12-23). Nix and Guix, which also run on any distribution:
 see [FINDINGS-nix-guix.md](FINDINGS-nix-guix.md) (4367 packages, 2026-12-23).
 
+Fedora's commands and services, RPM Fusion, Terra and vendors' repositories:
+see [FINDINGS-fedora.md](FINDINGS-fedora.md) (12,216 packages, 2026-12-23).
+
 > **Measured on Arch Linux packages, not Debian.** plumeau targets Debian 13
 > and Bazzite; Debian paths are expected to match in most cases but were not
 > checked (see [Limits](#limits)).

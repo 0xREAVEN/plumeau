@@ -28,6 +28,11 @@ figure can be traced back to what was measured.
   and `results-guix/`, 988 Guix packages, of `../FINDINGS-nix-guix.md`
   (`survey_nix.py`). `nix-apps.json` and `guix-apps.json`: the packages with a
   menu entry and their folders in the store (`survey_nix_apps.py`).
+- `raw-results-fedora-2026-12-23.tar.xz`: the packages of
+  `../FINDINGS-fedora.md`. `results-rpm/`: 398 apps with a window, and 6
+  earlier ones measured again; `results-rpm-commands/`: 11,818 packages without
+  one (`survey_commands.py`). `fedora-commands-common-packages.txt`: what their
+  image held from the start.
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of
