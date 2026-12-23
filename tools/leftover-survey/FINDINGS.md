@@ -818,6 +818,7 @@ Needs Docker and a few GB of free disk. From this folder:
     ./survey_native.py report
     ./survey_commands.py --distro debian report
     ./survey_snap.py report
+    ./survey_snap_commands.py report   # snaps without a window: SNAP-COMMANDS.md
     ./survey.py cleanup && ./survey_native.py cleanup   # add --distro for the others
 
 `--jobs N` runs N apps at once, each in its own container with its own cache
