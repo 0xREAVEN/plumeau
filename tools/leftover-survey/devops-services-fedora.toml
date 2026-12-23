@@ -1,0 +1,774 @@
+# The same services on Fedora, for `survey_services.py --distro fedora`.
+#
+# group and use: those of devops-services.toml, when they are not here.
+# The names of the packages and of the units are often different.
+# repair: see devops-services.toml
+
+[docker]
+repository = "docker"
+packages = "docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin"
+
+["docker.io"]
+packages = "moby-engine docker-cli"
+units = "docker"
+
+[podman]
+units = "podman.socket"
+
+[containerd]
+
+[lxc]
+packages = "lxc lxc-templates"
+units = "lxc-net"
+
+[incus]
+
+[kubernetes]
+repository = "kubernetes"
+packages = "kubelet kubeadm kubectl"
+units = "kubelet"
+
+[kubernetes-fedora]
+group = "Containers"
+packages = "kubernetes1.34 kubernetes1.34-kubeadm kubernetes1.34-client"
+units = "kubelet"
+use = []
+
+[snapd]
+units = "snapd.socket"
+
+[nginx]
+repair = "sed -i '/::/d' /etc/nginx/nginx.conf"
+use = ["printf 'server { listen 8081; }\\n' > /etc/nginx/conf.d/site1.conf", "nginx -s reload", "curl -s localhost"]
+
+[apache2]
+packages = "httpd mod_ssl"
+units = "httpd"
+use = ["printf 'Listen 8081\\n' > /etc/httpd/conf.d/site1.conf", "systemctl reload httpd", "curl -s localhost"]
+
+[caddy]
+
+[haproxy]
+
+[squid]
+
+[varnish]
+
+[php-fpm]
+
+[tomcat11]
+packages = "tomcat"
+units = "tomcat"
+
+[certbot]
+units = "certbot-renew.timer"
+
+[lighttpd]
+use = ["curl -s localhost"]
+
+[trafficserver]
+group = "Web servers and proxies"
+use = ["traffic_ctl server status"]
+
+[privoxy]
+
+[tinyproxy]
+
+[uwsgi]
+packages = "uwsgi uwsgi-plugin-python3"
+use = ["printf '[uwsgi]\\nsocket=127.0.0.1:9000\\n' > /etc/uwsgi.d/a.ini", "systemctl restart uwsgi"]
+
+[hitch]
+
+[stunnel]
+use = ["openssl req -new -x509 -nodes -subj /CN=demo -keyout /etc/stunnel/demo.pem -out /etc/stunnel/demo.crt"]
+
+[shellinabox]
+units = "shellinaboxd"
+
+[postgresql]
+packages = "postgresql-server"
+use = ["postgresql-setup --initdb", "systemctl start postgresql", "runuser -u postgres -- createdb demo"]
+
+[mariadb]
+packages = "mariadb-server"
+units = "mariadb"
+
+[mysql]
+packages = "mysql-server"
+units = "mysqld"
+
+[valkey]
+
+[mongodb]
+repository = "mongodb"
+packages = "mongodb-org"
+units = "mongod"
+
+[memcached]
+repair = "sed -i 's/,::1//' /etc/sysconfig/memcached"
+
+[rabbitmq]
+packages = "rabbitmq-server"
+units = "rabbitmq-server"
+
+[mosquitto]
+
+[etcd]
+
+[openldap]
+packages = "openldap-servers openldap-clients"
+units = "slapd"
+
+[clickhouse]
+repository = "clickhouse"
+packages = "clickhouse-server clickhouse-client"
+units = "clickhouse-server"
+
+[influxdb]
+repository = "influxdata"
+packages = "influxdb2"
+
+[elasticsearch]
+repair = "printf '%s\\n' -Xms512m -Xmx512m > /etc/elasticsearch/jvm.options.d/heap.options"
+repository = "elastic"
+
+[pgbouncer]
+
+[barman]
+
+[firebird]
+
+[beanstalkd]
+
+[proxysql]
+group = "Databases and queues"
+use = []
+
+[prometheus]
+
+[prometheus-node-exporter]
+packages = "node-exporter"
+units = "prometheus-node-exporter"
+
+[prometheus-alertmanager]
+packages = "golang-github-prometheus-alertmanager"
+units = "alertmanager"
+
+[grafana]
+repository = "grafana"
+
+[grafana-fedora]
+group = "Monitoring and logs"
+packages = "grafana"
+units = "grafana-server"
+use = ["sleep 10; curl -s localhost:3000/api/health"]
+
+[loki]
+repository = "grafana"
+
+[alloy]
+repository = "grafana"
+
+[telegraf]
+repair = "printf '[[outputs.discard]]\\n' > /etc/telegraf/telegraf.d/none.conf"
+repository = "influxdata"
+
+[kibana]
+repository = "elastic"
+
+[filebeat]
+repository = "elastic"
+
+[metricbeat]
+repository = "elastic"
+
+[auditbeat]
+repository = "elastic"
+
+[logstash]
+repository = "elastic"
+
+[zabbix-server]
+packages = "zabbix-server-mysql zabbix-agent"
+units = "zabbix-server-mysql zabbix-agent"
+
+[zabbix-agent2]
+repository = "zabbix"
+
+[munin]
+packages = "munin munin-node"
+units = "munin-node"
+
+[monit]
+
+[collectd]
+
+[snmpd]
+packages = "net-snmp"
+units = "snmpd"
+
+[sysstat]
+use = ["/usr/lib64/sa/sa1 1 1"]
+
+[rsyslog]
+
+[syslog-ng]
+
+[cockpit]
+units = "cockpit.socket"
+
+[nagios]
+packages = "nagios httpd"
+units = "nagios httpd"
+use = ["nagios -v /etc/nagios/nagios.cfg"]
+
+[smokeping]
+
+[logwatch]
+
+[vnstat]
+
+[darkstat]
+
+[smartmontools]
+units = "smartd"
+
+[lm-sensors]
+packages = "lm_sensors"
+units = "lm_sensors"
+
+[mcelog]
+group = "Monitoring and logs"
+use = []
+
+[rasdaemon]
+
+[atop]
+
+[nrpe]
+
+[nsca]
+
+[pcp]
+units = "pmcd pmlogger"
+
+[graphite]
+packages = "python3-carbon python3-six"
+units = "carbon-cache"
+
+[fluent-bit]
+
+[monitorix]
+
+[jenkins]
+repository = "jenkins"
+packages = "java-21-openjdk jenkins"
+
+[gitlab-runner]
+repository = "gitlab-runner"
+
+[gitolite]
+packages = "gitolite3"
+use = ["runuser -u gitolite3 -- gitolite setup -a admin"]
+
+[gitweb]
+packages = "gitweb git-core httpd"
+units = "httpd"
+use = ["git init --bare /var/lib/git/demo.git"]
+
+[cgit]
+packages = "cgit git-core httpd"
+units = "httpd"
+
+[forgejo]
+group = "CI and forges"
+use = ["sleep 5"]
+
+[buildbot]
+packages = "buildbot-master"
+use = ["buildbot create-master /var/lib/buildbot/masters/demo"]
+
+[docker-registry]
+packages = "docker-distribution"
+units = "docker-distribution"
+
+[subversion]
+units = "svnserve"
+
+[nodejs]
+packages = "nodejs-npm"
+units = "nodejs-npm"
+
+[puppet-agent]
+packages = "puppet"
+units = "puppet"
+
+[salt-minion]
+packages = "salt-minion python3-pyyaml"
+
+[salt-master]
+packages = "salt-master python3-pyyaml"
+
+[vault]
+repository = "hashicorp"
+
+[consul]
+repository = "hashicorp"
+
+[nomad]
+repository = "hashicorp"
+
+[boundary]
+repository = "hashicorp"
+
+[terraform]
+repository = "hashicorp"
+
+[packer]
+repository = "hashicorp"
+
+[ansible]
+use = ["ansible localhost -m ping", "ansible-config init --disabled > /etc/ansible/ansible.cfg", "ansible-galaxy collection install ansible.posix -p /etc/ansible/collections"]
+
+[etckeeper]
+units = "etckeeper.timer"
+
+[cloud-init]
+
+[azure-cli]
+
+[openssh-server]
+units = "sshd"
+
+[fail2ban]
+
+[ufw]
+
+[firewalld]
+
+[nftables]
+
+[iptables-services]
+group = "Security and access"
+units = "iptables"
+use = ["iptables -A INPUT -p tcp --dport 22 -j ACCEPT", "iptables-save > /etc/sysconfig/iptables"]
+
+[clamav]
+packages = "clamav clamav-freshclam clamd"
+units = "clamav-freshclam"
+
+[auditd]
+packages = "audit"
+units = "auditd"
+
+[wazuh-agent]
+repository = "wazuh"
+
+[sssd]
+
+[openvpn]
+use = ["openvpn --genkey secret /etc/openvpn/server/static.key"]
+
+[wireguard]
+packages = "wireguard-tools"
+units = ""
+
+[strongswan]
+units = "strongswan"
+use = ["swanctl --stats"]
+
+[libreswan]
+group = "Security and access"
+units = "ipsec"
+use = ["ipsec initnss", "ipsec status"]
+
+[tailscale]
+repository = "tailscale"
+units = "tailscaled"
+
+[tailscale-fedora]
+group = "Security and access"
+packages = "tailscale"
+units = "tailscaled"
+use = ["tailscale status"]
+
+[netbird]
+repository = "netbird"
+
+[zerotier]
+repository = "zerotier"
+packages = "zerotier-one"
+units = "zerotier-one"
+
+[cloudflared]
+repository = "cloudflared"
+
+[kerberos]
+use = ["printf '[libdefaults]\\ndefault_realm=EXAMPLE.ORG\\n' > /etc/krb5.conf", "printf 'demo\\ndemo\\n' | kdb5_util create -s -r EXAMPLE.ORG", "kadmin.local -q 'addprinc -pw demo admin'", "systemctl restart krb5kdc kadmin"]
+packages = "krb5-server krb5-workstation"
+units = "krb5kdc"
+
+[samba-ad-dc]
+seconds = 400
+use = ["rm /etc/samba/smb.conf", "samba-tool domain provision --realm=EXAMPLE.ORG --domain=EXAMPLE --adminpass=Demo-2026", "systemctl restart samba"]
+packages = "samba-dc samba-winbind krb5-workstation"
+units = "samba"
+
+[freeipa-client]
+
+[freeipa-server]
+group = "Security and access"
+use = ["ipa-server-install --version"]
+
+[aide]
+use = ["aide --init"]
+
+[rkhunter]
+
+[chkrootkit]
+
+[tripwire]
+
+[lynis]
+
+[suricata]
+
+[sshguard]
+
+[shorewall]
+use = ["sed -i s/^STARTUP_ENABLED=.*/STARTUP_ENABLED=Yes/ /etc/shorewall/shorewall.conf", "shorewall start"]
+
+[usbguard]
+
+[tor]
+
+[stubby]
+
+[dnscrypt-proxy]
+
+[freeradius]
+units = "radiusd"
+use = ["radtest a b localhost 0 testing123"]
+
+[ocserv]
+
+[tinc]
+
+[nebula]
+
+[n2n]
+
+[knockd]
+packages = "knock-server"
+units = "knockd"
+
+[endlessh]
+
+[acct]
+packages = "psacct"
+units = "psacct"
+
+[opendkim]
+packages = "opendkim opendkim-tools"
+
+[fapolicyd]
+group = "Security and access"
+use = ["fapolicyd-cli --list"]
+
+[setroubleshoot]
+group = "Security and access"
+packages = "setroubleshoot-server"
+units = ""
+use = []
+
+[unattended-upgrades]
+packages = "dnf5-plugin-automatic"
+units = "dnf5-automatic.timer"
+use = ["dnf automatic --no-installupdates"]
+
+[bind9]
+packages = "bind"
+units = "named"
+
+[dnsmasq]
+
+[unbound]
+
+[kea]
+units = "kea-dhcp4"
+
+[isc-dhcp-server]
+packages = "dhcp-server"
+units = ""
+
+[keepalived]
+
+[chrony]
+units = "chronyd"
+
+[samba]
+units = "smb nmb"
+
+[nfs-server]
+packages = "nfs-utils"
+units = "nfs-utils"
+
+[vsftpd]
+repair = "sed -i 's/^listen=NO/listen=YES/; s/^listen_ipv6=YES/listen_ipv6=NO/' /etc/vsftpd/vsftpd.conf"
+
+[glusterfs]
+packages = "glusterfs-server"
+units = "glusterd"
+
+[postfix]
+
+[dovecot]
+repair = "echo 'listen = *' >> /etc/dovecot/dovecot.conf"
+
+[powerdns]
+packages = "pdns pdns-backend-sqlite pdns-recursor"
+units = "pdns"
+
+[knot]
+
+[nsd]
+
+[dnsdist]
+
+[frr]
+
+[bird2]
+packages = "bird"
+units = "bird"
+
+[radvd]
+
+[avahi]
+units = "avahi-daemon"
+
+[ntpsec]
+units = "ntpd"
+
+[tftpd-hpa]
+packages = "tftp-server"
+units = "tftp.socket"
+use = ["touch /var/lib/tftpboot/a"]
+
+[proftpd]
+
+[pure-ftpd]
+
+[rsync]
+packages = "rsync-daemon"
+units = "rsyncd"
+use = ["printf '[data]\\npath=/srv\\n' >> /etc/rsyncd.conf", "systemctl restart rsyncd"]
+
+[syncthing]
+units = "syncthing@root"
+
+[netatalk]
+
+[exim4]
+packages = "exim"
+units = "exim"
+
+[opensmtpd]
+
+[spamassassin]
+
+[opendmarc]
+
+[mailman3]
+use = ["mailman3 info", "mailman3 create a@example.org"]
+
+[cyrus-imapd]
+
+[roundcube]
+packages = "roundcubemail httpd"
+units = "httpd"
+
+[postgrey]
+
+[prosody]
+
+[matrix-synapse]
+group = "Network, files and mail"
+units = "synapse"
+use = []
+
+[coturn]
+
+[janus]
+group = "Network, files and mail"
+use = []
+
+[cups]
+units = "cups"
+
+[autofs]
+
+[ceph]
+packages = "ceph-mon ceph-osd ceph-mgr"
+units = ""
+
+[drbd]
+packages = "drbd-utils"
+units = ""
+
+[iscsi]
+packages = "iscsi-initiator-utils scsi-target-utils"
+units = "iscsid tgtd"
+
+[targetcli]
+units = ""
+
+[lvm2]
+units = "lvm2-monitor"
+
+[mdadm]
+units = ""
+
+[multipath]
+packages = "device-mapper-multipath"
+units = "multipathd"
+use = ["mpathconf --enable", "multipath -ll"]
+
+[davfs2]
+units = ""
+
+[ngircd]
+
+[icecast2]
+packages = "icecast"
+units = "icecast"
+
+[network-manager]
+packages = "NetworkManager"
+units = "NetworkManager"
+
+[hostapd]
+
+[openvswitch]
+
+[lldpd]
+
+[cri-o]
+packages = "cri-o1.34 cri-tools1.34"
+units = "crio"
+
+[vagrant]
+repository = "hashicorp"
+
+[libvirt]
+packages = "libvirt qemu-kvm virt-install"
+units = "virtqemud virtnetworkd"
+
+[qemu-guest-agent]
+
+[open-vm-tools]
+units = "vmtoolsd"
+
+[bacula-fd]
+packages = "bacula-client"
+units = "bacula-fd"
+
+[bacula-director]
+packages = "bacula-director bacula-storage"
+
+[amanda]
+packages = "amanda-server amanda-client"
+units = ""
+
+[backuppc]
+packages = "BackupPC"
+units = "backuppc"
+
+[rsnapshot]
+units = ""
+
+[snapper]
+units = ""
+
+[timeshift]
+units = ""
+
+[rdiff-backup]
+units = ""
+
+[restic]
+units = ""
+
+[borgbackup]
+units = ""
+
+[borgmatic]
+units = "borgmatic.timer"
+
+[ctdb]
+
+[pacemaker]
+packages = "pacemaker corosync pcs"
+units = "corosync pacemaker"
+
+[xrdp]
+
+[tigervnc]
+packages = "tigervnc-server"
+units = ""
+
+[guacd]
+group = "Virtual machines and backups"
+use = []
+
+[xen]
+group = "Virtual machines and backups"
+units = ""
+use = []
+
+[nut]
+packages = "nut"
+units = "nut-server"
+
+[apcupsd]
+
+[tuned]
+
+[earlyoom]
+
+[irqbalance]
+
+[at]
+units = "atd"
+
+[dkms]
+units = ""
+
+[tlp]
+
+[thermald]
+
+[watchdog]
+
+[ipmitool]
+packages = "ipmitool OpenIPMI"
+units = "ipmi"
+
+[supervisor]
+units = "supervisord"
+use = ["printf '[program:a]\\ncommand=sleep 99\\n' > /etc/supervisord.d/a.ini", "supervisorctl update"]
+
+[rng-tools]
+units = "rngd"
+
+[lxcfs]
+
+[stratisd]
+group = "System upkeep"
+packages = "stratisd stratis-cli"
+units = "stratisd"
+use = ["stratis pool list"]
+
+[mock]
+group = "System upkeep"
+use = ["mock --version"]

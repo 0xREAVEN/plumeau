@@ -53,8 +53,12 @@ figure can be traced back to what was measured.
 - `raw-results-devops-2026-12-23.tar.xz`, for `../FINDINGS-devops.md`:
   `results-devops/`, 254 DevOps and administration tools after a real use
   (`survey_devops.py`), and `results-services/`, 94 services (`survey_services.py`;
-  `still_installed` is what `apt purge` did not remove). `devops-popularity.json`:
-  how much each tool is installed.
+  `still_installed` is what `apt purge` did not remove; replaced by the next
+  archive). `devops-popularity.json`: how much each tool is installed.
+- `raw-results-devops-system-2026-12-23.tar.xz`, for `../FINDINGS-services.md`: the
+  whole system before and after. `results-services/` (318 on Debian 13),
+  `results-services-fedora/` (247 on Fedora 43), `results-devops-root/` (213 tools
+  used as root), and `again/`, 40 services measured a second time.
 - `raw-results-again-2026-12-23.tar.gz`: Debian, Fedora and Arch packages of
   the first archive measured a second time, because the first result was
   incomplete or did not say how the app ended (`results-deb-again/`,
