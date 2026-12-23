@@ -23,6 +23,9 @@ is listed apart.
 The rest of Arch, 17,397 official and AUR packages, and a second measure of its
 apps: see [FINDINGS-arch.md](FINDINGS-arch.md) (2026-12-23).
 
+Gentoo, whose packages are mostly compiled: see
+[FINDINGS-gentoo.md](FINDINGS-gentoo.md) (910 packages, 2026-12-23).
+
 Homebrew packages, which Bazzite users install: see
 [FINDINGS-homebrew.md](FINDINGS-homebrew.md) (3139 packages, 2026-12-23). Nix and Guix, which also run on any distribution:
 see [FINDINGS-nix-guix.md](FINDINGS-nix-guix.md) (4367 packages, 2026-12-23).

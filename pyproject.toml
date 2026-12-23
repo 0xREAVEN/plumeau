@@ -46,3 +46,8 @@ strict = true
 # information: treat its objects as untyped instead of failing.
 module = ["gi", "gi.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Gentoo's package manager, only present in the survey's Gentoo container.
+module = ["portage", "portage.*"]
+ignore_missing_imports = true
