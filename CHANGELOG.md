@@ -83,6 +83,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Flatpak: the data of an app that was renamed by an update, and not started
+  since, is no longer reported as a leftover. The app is still installed,
+  under its new name, and takes that data back when it starts.
 - Rpm: a file name that is not valid UTF-8, or that holds a rare line
   separator, in any installed package no longer stops the scan. A
   `.rpmsave` copy next to a leftover of the same removed package is no

@@ -3,7 +3,7 @@
 
 Solus (eopkg), Slackware 15.0 (pkgtools, with the SlackDCE community packages)
 and AerynOS (moss). They are kept apart because each one needs something the
-large distributions do not: see "Ninth batch" in FINDINGS-small-distros.md.
+large distributions do not: see FINDINGS-small-distros.md.
 
     survey_small_distros.py D image [--preinstall FILE]   build the test image
     survey_small_distros.py D run PKG... [--jobs N] [--skip-done] [--seconds S]
@@ -366,6 +366,13 @@ def kept_configuration(files: list[str]) -> list[str]:
     return [name for name in names if os.path.lexists(name)]
 
 
+def topmost(paths: set[str]) -> list[str]:
+    """The paths that are not inside another one of the list."""
+    return sorted(
+        path for path in paths if not any(str(p) in paths for p in Path(path).parents)
+    )
+
+
 def without_sandbox(command: list[str], files: list[str]) -> list[str]:
     """Chromium's own sandbox cannot start in a container: turn it off.
 
@@ -448,7 +455,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
                 for path, size in new_roots(before, after).items()
             ],
             "system": {
-                "after_remove": sorted(system),
+                "after_remove": topmost(system),
                 "users": sorted(users() - users_before),
                 # bytes the package manager still keeps for the removed packages
                 "kept_by_package_manager": tree_size(distro.kept) - kept_before,
