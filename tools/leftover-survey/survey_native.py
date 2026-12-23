@@ -22,6 +22,8 @@ On Debian the system folders (/etc, /var...) are compared too, once after
 `apt-get remove` and once after `apt-get purge`.
 """
 
+from __future__ import annotations  # Slackware 15.0 has Python 3.9
+
 import argparse
 import configparser
 import json
@@ -365,7 +367,9 @@ APP_PIDS = (
     "ps -u $(id -u) -o pid=,comm= | grep -vE "
     "' (sh|sleep|ps|grep|Xvfb|xvfb-run|xauth|dbus-daemon|dbus-run-sessio"
     # the user's session, which survey_snap.py starts for real
-    "|systemd|[(]sd-pam[)]|snap)$' "
+    "|systemd|[(]sd-pam[)]|snap"
+    # the virtual screen of survey_small_distros.py on AerynOS
+    "|weston|weston-.*|Xwayland)$' "
     "| awk '{print $1}'"
 )
 
