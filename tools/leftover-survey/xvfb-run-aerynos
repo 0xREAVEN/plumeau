@@ -1,0 +1,19 @@
+#!/bin/sh
+# AerynOS has no Xvfb, only Wayland: stands in for xvfb-run (called by
+# survey_native.py) with Weston, without a screen, and Xwayland for X11 apps.
+while [ "${1#-}" != "$1" ]; do
+    case "$1" in -a) shift ;; -s) shift 2 ;; esac
+done
+weston --backend=headless --width=1280 --height=800 --fake-seat --shell=kiosk --xwayland \
+    --idle-time=0 --socket=wayland-9 >/tmp/weston.log 2>&1 &
+server=$!
+tries=0
+while [ ! -S "$XDG_RUNTIME_DIR/wayland-9" ]; do
+    tries=$((tries + 1))
+    [ "$tries" -le 60 ] || { cat /tmp/weston.log >&2; exit 1; }
+    sleep 0.5
+done
+WAYLAND_DISPLAY=wayland-9 DISPLAY=:0 XDG_SESSION_TYPE=wayland "$@"
+status=$?
+kill $server
+exit $status
