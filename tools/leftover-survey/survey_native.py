@@ -25,6 +25,8 @@ On Debian the system folders (/etc, /var...) are compared too, once after
 `apt-get remove` and once after `apt-get purge`.
 """
 
+from __future__ import annotations  # Slackware 15.0 has Python 3.9
+
 import argparse
 import configparser
 import json
@@ -483,7 +485,9 @@ APP_PIDS = (
     "ps -u $(id -u) -o pid=,comm= | grep -vE "
     "' (sh|sleep|ps|grep|Xvfb|xvfb-run|xauth|dbus-daemon|dbus-run-sessio"
     # the user's session, which survey_snap.py starts for real
-    "|systemd|[(]sd-pam[)]|snap)$' "
+    "|systemd|[(]sd-pam[)]|snap"
+    # the virtual screen of survey_small_distros.py on AerynOS
+    "|weston|weston-.*|Xwayland)$' "
     "| awk '{print $1}'"
 )
 
@@ -730,6 +734,12 @@ SHARED = {
     "~/.local/lib",
     "~/.local/share/desktop-directories",
     "~/.local/share/fonts",
+    "~/.local/share/gsettings-data-convert",  # old GTK apps (GConf), Slackware
+    # Solus, Slackware and AerynOS survey (2026-12-23): libraries and KDE families
+    "~/.cache/samba",
+    "~/.config/akonadi_akonotes_resource_0rc",
+    "~/.config/knfsshare",
+    "~/.local/share/akonadi_maildir_resource_0",
     "~/.local/share/keyrings",
     "~/.local/share/sounds",
     "~/.thumbnails",

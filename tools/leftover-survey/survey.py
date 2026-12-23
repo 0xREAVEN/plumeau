@@ -31,6 +31,8 @@ usual folders (~/.config, ~/Documents...):
   6. everything new between "before" and the last snapshot is a leftover.
 """
 
+from __future__ import annotations  # Slackware 15.0 has Python 3.9
+
 import argparse
 import configparser
 import json
