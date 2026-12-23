@@ -2,8 +2,10 @@
 """Same survey as survey.py, for system packages instead of Flatpak.
 
 Uses an Arch Linux container by default (package names are the pkgstats
-ones), a Debian 13 container with --distro debian (.deb packages) or a Fedora
-container with --distro fedora (.rpm packages, the base of Bazzite).
+ones), a Debian 13 container with --distro debian (.deb packages), a Fedora
+container with --distro fedora (.rpm packages, the base of Bazzite) or an
+Alpine container with --distro alpine (.apk packages, also used by
+postmarketOS).
 
     survey_native.py [--distro D] run PKG [PKG...]   install, launch, uninstall
         [--jobs N] [--skip-done]                     see "Running it again"
@@ -12,11 +14,11 @@ container with --distro fedora (.rpm packages, the base of Bazzite).
     survey_native.py [--distro D] cleanup            remove image and cache
 
 For each package, in a fresh container (home with the usual folders only):
-  1. install it (pacman, apt or dnf), snapshot the home folder ("before");
+  1. install it (pacman, apt, dnf or apk), snapshot the home folder ("before");
   2. launch the command of its .desktop file as an ordinary user, on a virtual
      screen, 90 seconds by default;
-  3. uninstall it (`pacman -Rns`, `apt-get purge --autoremove`, `dnf remove`:
-     packages never touch the home, so this removes nothing there) and
+  3. uninstall it (`pacman -Rns`, `apt-get purge --autoremove`, `dnf remove`,
+     `apk del`: packages never touch the home, so this removes nothing there) and
      snapshot again: what is new is a leftover.
 On Debian the system folders (/etc, /var...) are compared too, once after
 `apt-get remove` and once after `apt-get purge`.
@@ -57,12 +59,28 @@ EXTRA_ARGS = {
     "element-desktop": ["--no-sandbox"],
     "obsidian": ["--no-sandbox"],
     "bitwarden": ["--no-sandbox"],
+    "chromium": ["--no-sandbox"],
 }
 
+# Alpine splits some apps: the menu entry is in one package, the program in
+# another one that nothing asks for. Both are installed and removed together.
+COMPANIONS = {
+    "bubblejail": ["bubblejail-config"],
+    "calf": ["calf-jack"],
+    "drawpile-base": ["drawpile-client"],
+    "emacs": ["emacs-gtk3"],
+    "fcitx5": ["fcitx5-configtool"],
+    "kitty": ["kitty-x11"],
+    "solaar-gui": ["solaar"],
+    "toxic-common": ["toxic"],
+}
+
+# Each parent (.local) is named before what it holds: `install` would create it
+# for root, and the apps could not write in it.
 HOME_FOLDERS = """\
 RUN useradd -m -u 1000 tester \\
     && install -d -m 700 -o tester -g tester /run/user/1000 \\
-    && cd /home/tester && install -d -o tester -g tester .config .cache \\
+    && cd /home/tester && install -d -o tester -g tester .config .cache .local \\
        .local/share .local/state Desktop Documents Downloads Music Pictures Videos
 """
 
@@ -155,6 +173,38 @@ RUN dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon python3 \\
         remove="eatmydata dnf remove -y -q {}",
         preinstall="eatmydata dnf install -y -q --allowerasing {}",
         owned="rpm -qal",
+    ),
+    "alpine": Distro(
+        image="plumeau-survey-alpine:latest",
+        base="alpine:3.25",
+        # Alpine's own tools (BusyBox) lack the options this script uses: hence
+        # procps-ng, util-linux-misc (script), coreutils (stty) and runuser.
+        # apk has no "recommended" packages: the second line is what Alpine's
+        # setup-desktop command gives every desktop, without which most
+        # graphical apps cannot start.
+        dockerfile="""\
+FROM alpine:3.25
+RUN apk add --no-cache xvfb xvfb-run xauth dbus dbus-x11 python3 \\
+       procps-ng util-linux-misc coreutils runuser shadow \\
+       mesa-dri-gallium mesa-egl mesa-gl font-dejavu adwaita-icon-theme gvfs \\
+       eudev polkit
+# Alpine's default language, set at login on a real system. The second line
+# is --no-sandbox for the apps that show web pages with WebKit.
+ENV LANG=C.UTF-8 \\
+    WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+"""
+        + HOME_FOLDERS,
+        volume="plumeau-survey-apk",
+        cache="/etc/apk/cache",
+        results="results-apk",
+        install="apk add -q {}",
+        files="apk info -qL {} | sed 's,^,/,'",
+        # apk keeps, without an error, a package that another one needs
+        remove="apk del -q {0} && ! apk info -qe {0}",
+        preinstall="apk add --no-cache -q {}",
+        owned="apk info -q | xargs apk info -qL | sed 's,^,/,'",
+        # no purge: `apk del` forgets the package, so the configuration files
+        # it kept can no longer be asked for afterwards
     ),
 }
 
@@ -260,9 +310,9 @@ def cmd_run(args: argparse.Namespace) -> None:
 # ------------------------------------------- inside the container only ----
 
 
-def package_manager(command: str, package: str) -> str:
-    """Run one of a Distro's commands for this package, as root."""
-    script = command.format(shlex.quote(package))
+def package_manager(command: str, *packages: str) -> str:
+    """Run one of a Distro's commands for these packages, as root."""
+    script = command.format(shlex.join(packages))
     result = subprocess.run(
         ["sh", "-c", script],
         check=False,
@@ -325,6 +375,8 @@ SYSTEM_NOISE = (
     "/var/cache/libdnf5",
     "/var/lib/pacman",
     "/var/cache/pacman",
+    "/var/cache/apk",
+    "/etc/apk",
     "/var/lib/lastlog",  # written by runuser, not by the app
 )
 
@@ -349,9 +401,7 @@ def new_system_paths(distro: Distro, before: set[str]) -> list[str]:
     The package manager can keep a dependency that something else recommends:
     the files of a package that is still installed are not leftovers.
     """
-    owned = {
-        line.rstrip("/") for line in package_manager(distro.owned, "").splitlines()
-    }
+    owned = {line.rstrip("/") for line in package_manager(distro.owned).splitlines()}
     roots: list[str] = []
     for path in sorted(system_snapshot() - before - owned):
         if not any(path.startswith(root + "/") for root in roots):
@@ -448,7 +498,10 @@ def cmd_inside(args: argparse.Namespace) -> None:
     distro = DISTROS[args.distro]
     system_before = system_snapshot()
     users_before = users()
-    package_manager(distro.install, args.package)
+    packages = [args.package]
+    if args.distro == "alpine":
+        packages += COMPANIONS.get(args.package, [])
+    package_manager(distro.install, *packages)
     files = package_manager(distro.files, args.package).splitlines()
     command = desktop_command(args.package, files, "/usr/share/applications/")
     command[1:1] = EXTRA_ARGS.get(args.package, [])  # before a "--" if any
@@ -456,11 +509,11 @@ def cmd_inside(args: argparse.Namespace) -> None:
 
     run, exit_code = launch(command, args.seconds)
 
-    package_manager(distro.remove, args.package)
+    package_manager(distro.remove, *packages)
     after = snapshot()
     system = {"after_remove": new_system_paths(distro, system_before)}
     if distro.purge:
-        package_manager(distro.purge, args.package)
+        package_manager(distro.purge, *packages)
         system["after_purge"] = new_system_paths(distro, system_before)
     system["users"] = sorted(users() - users_before)
     json.dump(
@@ -497,6 +550,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
 # may write in them, but they are never its leftovers (plumeau rule 8).
 SHARED = {
     "~/.config/dconf",
+    "~/.config/glib-2.0",  # GSettings without dconf: most GTK apps on Alpine
     "~/.config/gtk-3.0",
     "~/.config/gtk-4.0",
     "~/.config/pulse",
