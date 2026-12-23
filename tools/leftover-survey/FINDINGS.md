@@ -23,6 +23,9 @@ is listed apart.
 The rest of Arch, 17,397 official and AUR packages, and a second measure of its
 apps: see [FINDINGS-arch.md](FINDINGS-arch.md) (2026-12-23).
 
+Debian packages without a window (commands, services, settings): see
+[FINDINGS-debian.md](FINDINGS-debian.md) (15,197 packages, 2026-12-23).
+
 Gentoo, whose packages are mostly compiled: see
 [FINDINGS-gentoo.md](FINDINGS-gentoo.md) (910 packages, 2026-12-23).
 
