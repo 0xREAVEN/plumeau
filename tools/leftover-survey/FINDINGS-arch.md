@@ -13,11 +13,11 @@ everything else, 17,397 packages:
 | | Candidates | Measured | Leave a place of their own in the home |
 |---|---|---|---|
 | AUR, with a menu entry | 921 | 873 | 634 (73 %) |
-| AUR, with commands | | 945 | 147 (16 %) |
+| AUR, with commands | | 945 | 145 (15 %) |
 | AUR, neither | | 1411 | 0 |
-| Official, with commands | | 5037 | 506 (10 %) |
+| Official, with commands | | 5037 | 499 (10 %) |
 | Official, neither | | 9131 | 0 |
-| **Total** | **17,637** | **17,397** | **1287** |
+| **Total** | **17,637** | **17,397** | **1278** |
 
 Of the 921 with a menu entry, 39 have no visible one and were measured with
 the commands. 240 packages have no result: 180 are part of the test image itself
@@ -33,7 +33,7 @@ The lists: [`tables/arch-2026-12-23.md`](tables/arch-2026-12-23.md). Raw results
 1. **A package without any command leaves nothing in the home.** Not one of the
    10,542 libraries, fonts and themes did. The app definitions can ignore them.
 2. **Commands leave little when they are only started.** Each one was run alone,
-   then with `--help`: 653 packages of 5982 (11 %) left something of their own,
+   then with `--help`: 644 packages of 5982 (11 %) left something of their own,
    against 57 to 73 % for apps with a window. Real use writes more, so this is a
    minimum. A few write even when only asked for help: `npm`, `gcloud`, `az`,
    `codex`, `wrangler`, `pm2`.
@@ -103,12 +103,12 @@ too: 4005 of 4018 gave the same result. Six had been missing a place in
 
 ## Changed in plumeau
 
-Nine more places that no app definition may claim (safety rule 8), in
+Five more places that no app definition may claim (safety rule 8), in
 `tests/test_app_definitions.py` and in the survey's own list: libraries
-(`~/.cache/JNA`, `~/.cache/python-entrypoints`, `~/.cache/snowflake`,
-`~/.config/configstore`), the logs of the UKUI desktop (`~/.log`), and what belongs
-to the user (`~/.android`, which holds the keys of their phones, and the
-histories `~/.python_history`, `~/.node_repl_history`, `~/.sqlite_history`).
+(`~/.cache/JNA`, `~/.cache/snowflake`, `~/.config/configstore`), the logs of the
+UKUI desktop (`~/.log`), and what belongs to the user (`~/.android`, which holds
+the keys of their phones). The numbers above use the longer list, with the places
+that [the Fedora survey](FINDINGS-fedora.md) added the same day.
 
 ## Limits
 

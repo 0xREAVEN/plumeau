@@ -34,6 +34,11 @@ figure can be traced back to what was measured.
   with and without one; `results-native-again/`, 1456 of the Arch apps of
   2026-12-22 measured again; `before-correction/`, the first measure of the
   packages measured twice that night.
+- `raw-results-fedora-2026-12-23.tar.xz`: the packages of
+  `../FINDINGS-fedora.md`. `results-rpm/`: 398 apps with a window, and 6
+  earlier ones measured again; `results-rpm-commands/`: 11,818 packages without
+  one (`survey_commands.py`). `fedora-commands-common-packages.txt`: what their
+  image held from the start.
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of

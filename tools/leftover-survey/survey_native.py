@@ -72,6 +72,10 @@ EXTRA_ARGS = {
     "winboat": ["--no-sandbox"],
 }
 
+# Exit code (128 + SIGTRAP) of the other Chromium and Electron apps when their
+# sandbox cannot start: they are started again without it.
+SANDBOX_FAILED = 133
+
 # Alpine splits some apps: the menu entry is in one package, the program in
 # another one that nothing asks for. Both are installed and removed together.
 COMPANIONS = {
@@ -212,10 +216,12 @@ RUN dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon python3 \\
         volume="plumeau-survey-dnf",
         cache="/var/cache/libdnf5",
         results="results-rpm",
-        install="eatmydata dnf install -y -q --setopt=keepcache=True {}",
+        # --allowerasing: RPM Fusion's full ffmpeg replaces Fedora's reduced one
+        install="eatmydata dnf install -y -q --allowerasing --setopt=keepcache=True {}",
         files="rpm -ql {}",
-        # dnf also removes the dependencies nothing else needs
-        remove="eatmydata dnf remove -y -q {}",
+        # dnf also removes the dependencies nothing else needs. Some of them are
+        # part of any real system and protected: not in this small container.
+        remove="eatmydata dnf remove -y -q --setopt=protected_packages= {}",
         preinstall="eatmydata dnf install -y -q --allowerasing {}",
         owned="rpm -qal",
     ),
@@ -594,6 +600,9 @@ def cmd_inside(args: argparse.Namespace) -> None:
     before = snapshot()
 
     run, exit_code = launch(command, args.seconds)
+    if exit_code == SANDBOX_FAILED and "--no-sandbox" not in command:
+        command[1:1] = ["--no-sandbox"]
+        run, exit_code = launch(command, args.seconds)
 
     package_manager(distro.remove, *packages)
     after = snapshot()
@@ -777,17 +786,39 @@ SHARED = {
     "~/.local/share/containers",  # Podman's containers and images
     "~/.subversion",  # settings and saved passwords of svn
     "~/snap",  # the data of every snap
-    # Arch and AUR survey (2026-12-23): libraries...
-    "~/.cache/JNA",  # lets Java apps call the system
-    "~/.cache/python-entrypoints",
-    "~/.cache/snowflake",  # database driver, in telegraf, grafana...
-    "~/.config/configstore",  # npm library
-    "~/.log",  # logs of the whole UKUI desktop, and of a2jmidid
-    # ... and the user's own: what they typed, and the keys of their phones
-    "~/.android",
+    # Fedora commands (2026-12-23), see tests/test_app_definitions.py
+    "~/.history",
+    "~/.local/state/lesshst",
+    "~/.local/state/lesshsQ",  # the same file, being written
     "~/.node_repl_history",
     "~/.python_history",
     "~/.sqlite_history",
+    "~/.config/libvirt",
+    "~/.local/share/kwalletd",
+    "~/.virtualenvs",
+    "~/.cache/python-entrypoints",
+    "~/.local/share/virtualenv",
+    "~/.m2",
+    "~/.npm",
+    "~/.local/share/wget",
+    "~/.local/state/dnf5.log",
+    "~/.config/gtkrc",
+    "~/.config/gtkrc-2.0",
+    "~/.config/kconf_updaterc",
+    "~/.config/kdedefaults",
+    "~/.config/kglobalshortcutsrc",
+    "~/.config/ktimezonedrc",
+    "~/.config/kwinrc",
+    "~/.config/kwinrulesrc",
+    "~/.config/plasma-localerc",
+    "~/.config/user-dirs.locale",
+    # Arch and AUR survey (2026-12-23): libraries...
+    "~/.cache/JNA",  # lets Java apps call the system
+    "~/.cache/snowflake",  # database driver, in telegraf, grafana...
+    "~/.config/configstore",  # npm library
+    "~/.log",  # logs of the whole UKUI desktop, and of a2jmidid
+    # ... and the user's own: the keys of their phones
+    "~/.android",
 }
 
 
