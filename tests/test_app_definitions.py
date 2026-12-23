@@ -240,6 +240,14 @@ SHARED = {
         # ... and caches of libraries
         "~/.cache/js-v8flags",
         "~/.cache/menus",
+        # DevOps tools (2026-12-23): each of these is used by several tools, and
+        # most hold the user's passwords and keys
+        "~/.ansible",
+        "~/.aws",
+        "~/.docker",
+        "~/.kube",
+        "~/.terraform.d",
+        "~/.vault-token",
         # Flatpak data: the Flatpak plugin handles it.
         "~/.var",
         "~/.gnupg",

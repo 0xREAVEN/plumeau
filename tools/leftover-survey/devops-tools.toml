@@ -1,0 +1,1355 @@
+# The most used DevOps and system administration tools, and one short, realistic
+# use of each. Read by survey_devops.py.
+#
+# via: where it is installed from: "arch" (default), "brew" or "apt" (Debian 13
+#   with the publisher's own repository).
+# arch, package: package(s) installed; default: the name of the section.
+# privileged: true for the tools that start containers by themselves.
+# brew, deb: name of the package in Homebrew and Debian, for the popularity
+#   figures; default: the name of the section, "" when there is none.
+# use: shell commands typed one after the other, in ~/work. "tui: x" is a full
+#   screen program: it is given 12 seconds, then stopped. Names such as "k8s" or
+#   "postgres" are the test servers started by `survey_devops.py lab`.
+
+# ---------------------------------------------------------------- Containers
+
+[docker]
+group = "Containers"
+deb = "docker.io"
+use = ["docker login registry:5000 -u test -p test", "docker pull registry:5000/alpine", "docker run --rm registry:5000/alpine true", "docker context create other --docker host=tcp://docker:2375", "docker build -t demo ."]
+
+[docker-buildx]
+group = "Containers"
+deb = ""
+arch = "docker docker-buildx"
+use = ["docker buildx ls", "docker buildx build -t demo .", "docker buildx create --name b1"]
+
+[docker-compose]
+group = "Containers"
+arch = "docker docker-compose"
+use = ["docker compose config", "docker compose up -d", "docker compose down"]
+
+[podman]
+privileged = true
+group = "Containers"
+use = ["podman info", "podman pull --tls-verify=false registry:5000/alpine", "podman images", "podman login --tls-verify=false -u test -p test registry:5000"]
+
+[podman-compose]
+arch = "podman-compose podman"
+privileged = true
+group = "Containers"
+use = ["podman pull --tls-verify=false registry:5000/alpine", "podman-compose config", "podman-compose up -d"]
+
+[buildah]
+privileged = true
+group = "Containers"
+use = ["buildah from --tls-verify=false registry:5000/alpine", "buildah images"]
+
+[skopeo]
+group = "Containers"
+use = ["skopeo inspect --tls-verify=false docker://registry:5000/alpine", "skopeo login --tls-verify=false -u test -p test registry:5000", "skopeo copy --src-tls-verify=false docker://registry:5000/alpine dir:img"]
+
+[nerdctl]
+group = "Containers"
+deb = ""
+use = ["nerdctl version", "nerdctl ps"]
+
+[distrobox]
+arch = "distrobox podman"
+privileged = true
+group = "Containers"
+use = ["podman pull --tls-verify=false registry:5000/alpine", "distrobox list", "distrobox create --yes --name d1 --image registry:5000/alpine", "distrobox list"]
+
+[lazydocker]
+group = "Containers"
+deb = ""
+use = ["tui: lazydocker"]
+
+[ctop]
+group = "Containers"
+deb = ""
+use = ["tui: ctop"]
+
+[dive]
+group = "Containers"
+deb = ""
+use = ["docker pull registry:5000/alpine", "CI=true dive registry:5000/alpine", "tui: dive registry:5000/alpine"]
+arch = "dive docker"
+
+[crane]
+group = "Containers"
+deb = ""
+use = ["crane auth login registry:5000 -u test -p test", "crane manifest --insecure registry:5000/alpine"]
+
+[regclient]
+via = "brew"
+group = "Containers"
+deb = ""
+use = ["regctl registry set --tls disabled registry:5000", "regctl tag ls registry:5000/alpine"]
+
+[oras]
+via = "brew"
+group = "Containers"
+deb = ""
+use = ["oras login --plain-http -u test -p test registry:5000", "oras pull --plain-http registry:5000/alpine:latest"]
+
+[hadolint]
+via = "brew"
+group = "Containers"
+deb = ""
+use = ["hadolint Dockerfile"]
+
+[lima]
+via = "brew"
+group = "Containers"
+deb = ""
+use = ["limactl list", "limactl create --tty=false --name=vm1 template://alpine", "limactl info"]
+
+[colima]
+via = "brew"
+package = "colima docker"
+group = "Containers"
+deb = ""
+use = ["colima list", "colima start", "colima status"]
+
+[incus]
+group = "Containers"
+brew = "incus"
+use = ["incus remote list", "incus list"]
+
+# ---------------------------------------------------------------- Kubernetes
+
+[kubectl]
+group = "Kubernetes"
+brew = "kubernetes-cli"
+deb = "kubernetes-client"
+use = ["kubectl get pods -A", "kubectl apply -f k8s.yaml", "kubectl config set-context --current --namespace=default", "kubectl explain pod", "kubectl delete -f k8s.yaml"]
+
+[helm]
+group = "Kubernetes"
+use = ["helm repo add demo http://web:8080/charts", "helm repo update", "helm create chart1", "helm install r1 chart1", "helm list", "helm uninstall r1", "helm registry login --plain-http registry:5000 -u test -p test"]
+
+[k9s]
+group = "Kubernetes"
+deb = ""
+use = ["tui: k9s", "k9s info"]
+
+[kustomize]
+group = "Kubernetes"
+deb = ""
+use = ["kustomize create --resources k8s.yaml", "kustomize build ."]
+
+[kubectx]
+group = "Kubernetes"
+use = ["kubectx", "kubectx -c", "kubens kube-system", "kubens -"]
+arch = "kubectx kubectl"
+
+[stern]
+group = "Kubernetes"
+deb = ""
+use = ["tui: stern -A ."]
+
+[krew]
+group = "Kubernetes"
+deb = ""
+arch = "krew kubectl git"
+use = ["kubectl krew update", "kubectl krew install ns", "kubectl krew list"]
+
+[kubecolor]
+via = "brew"
+package = "kubecolor kubernetes-cli"
+group = "Kubernetes"
+use = ["kubecolor get pods -A"]
+
+[argocd]
+group = "Kubernetes"
+deb = ""
+use = ["argocd login argocd.invalid --username admin --password x --insecure", "argocd context", "argocd login --core", "argocd app list --core"]
+
+[argo]
+via = "brew"
+group = "Kubernetes"
+deb = ""
+use = ["argo list", "argo version"]
+
+[fluxcd]
+group = "Kubernetes"
+brew = "fluxcd/tap/flux"
+deb = ""
+use = ["flux check --pre", "flux install --export", "flux get all"]
+
+[kind]
+group = "Kubernetes"
+deb = ""
+arch = "kind docker"
+use = ["kind get clusters", "kind create cluster --wait 5s", "kind delete cluster"]
+
+[minikube]
+group = "Kubernetes"
+deb = ""
+arch = "minikube docker"
+use = ["minikube config set driver docker", "minikube start --download-only", "minikube start", "minikube status", "minikube delete"]
+
+[k3d]
+via = "brew"
+group = "Kubernetes"
+deb = ""
+use = ["k3d cluster create c1 --timeout 40s", "k3d cluster list", "k3d cluster delete c1"]
+
+[helmfile]
+group = "Kubernetes"
+deb = ""
+arch = "helmfile helm"
+use = ["helm create chart1", "printf 'releases:\\n- name: r1\\n  chart: ./chart1\\n' > helmfile.yaml", "helmfile list", "helmfile template"]
+
+[kubeseal]
+group = "Kubernetes"
+deb = ""
+use = ["kubeseal --fetch-cert"]
+
+[velero]
+group = "Kubernetes"
+deb = ""
+use = ["velero client config set namespace=velero", "velero backup get"]
+
+[istioctl]
+group = "Kubernetes"
+deb = ""
+arch = "istio"
+use = ["istioctl version", "istioctl install -y --dry-run", "istioctl analyze"]
+
+[cilium-cli]
+group = "Kubernetes"
+deb = ""
+use = ["cilium-cli status", "cilium-cli version", "cilium-cli install --dry-run"]
+
+[linkerd]
+via = "brew"
+group = "Kubernetes"
+deb = ""
+use = ["linkerd version", "linkerd check --pre"]
+
+[skaffold]
+group = "Kubernetes"
+deb = ""
+use = ["printf 'apiVersion: skaffold/v4beta11\\nkind: Config\\nmanifests:\\n  rawYaml: [k8s.yaml]\\n' > skaffold.yaml", "skaffold run", "skaffold config set --global collect-metrics false", "skaffold diagnose"]
+
+[tilt]
+via = "brew"
+group = "Kubernetes"
+deb = ""
+use = ["printf 'allow_k8s_contexts(\"default\")\\nk8s_yaml(\"k8s.yaml\")' > Tiltfile", "tui: tilt up --stream", "tilt down", "tilt analytics opt out"]
+
+[eksctl]
+group = "Kubernetes"
+deb = ""
+use = ["eksctl get cluster", "eksctl utils schema"]
+
+[talosctl]
+group = "Kubernetes"
+deb = ""
+use = ["talosctl gen config c1 https://k8s:6443", "talosctl config merge talosconfig", "talosctl config info"]
+
+[kubeadm]
+group = "Kubernetes"
+brew = ""
+deb = ""
+use = ["kubeadm config print init-defaults", "kubeadm version"]
+
+[k0sctl]
+via = "brew"
+group = "Kubernetes"
+deb = ""
+use = ["k0sctl init", "k0sctl version"]
+
+[kubeconform]
+group = "Kubernetes"
+deb = ""
+arch = "kubeconform"
+use = ["kubeconform -cache /tmp k8s.yaml", "kubeconform k8s.yaml"]
+
+[kube-linter]
+group = "Kubernetes"
+deb = ""
+use = ["kube-linter lint k8s.yaml"]
+
+[popeye]
+group = "Kubernetes"
+deb = ""
+use = ["popeye", "popeye --save"]
+
+[kubescape]
+via = "brew"
+group = "Kubernetes"
+deb = ""
+use = ["kubescape scan", "kubescape config view"]
+
+# ------------------------------------------------------ Infrastructure as code
+
+[terraform]
+group = "Infrastructure as code"
+brew = "hashicorp/tap/terraform"
+deb = ""
+use = ["terraform init", "terraform plan", "terraform apply -auto-approve", "terraform workspace new w1", "echo 1 + 1 | terraform console"]
+
+[opentofu]
+group = "Infrastructure as code"
+deb = ""
+use = ["tofu init", "tofu apply -auto-approve"]
+
+[terragrunt]
+group = "Infrastructure as code"
+deb = ""
+arch = "terragrunt opentofu"
+use = ["echo > terragrunt.hcl", "terragrunt init", "terragrunt plan"]
+
+[terraform-docs]
+via = "brew"
+group = "Infrastructure as code"
+deb = ""
+use = ["terraform-docs markdown ."]
+
+[tflint]
+group = "Infrastructure as code"
+deb = ""
+use = ["tflint --init", "tflint"]
+
+[tfsec]
+via = "brew"
+group = "Infrastructure as code"
+deb = ""
+use = ["tfsec ."]
+
+[terraform-ls]
+via = "brew"
+group = "Infrastructure as code"
+deb = ""
+use = ["tui: terraform-ls serve"]
+
+[infracost]
+via = "brew"
+group = "Infrastructure as code"
+deb = ""
+use = ["infracost --version", "infracost breakdown --path ."]
+
+[tfenv]
+via = "brew"
+group = "Infrastructure as code"
+deb = ""
+use = ["tfenv list-remote", "tfenv install 1.9.0", "tfenv use 1.9.0"]
+
+[tenv]
+via = "brew"
+group = "Infrastructure as code"
+deb = ""
+use = ["tenv tf install 1.9.0", "tenv tf list"]
+
+[pulumi]
+group = "Infrastructure as code"
+deb = ""
+use = ["pulumi login --local", "printf 'name: p\\nruntime: yaml\\n' > Pulumi.yaml", "PULUMI_CONFIG_PASSPHRASE=x pulumi stack init dev", "PULUMI_CONFIG_PASSPHRASE=x pulumi up --yes"]
+
+[packer]
+group = "Infrastructure as code"
+brew = "hashicorp/tap/packer"
+use = ["packer init .", "packer plugins install github.com/hashicorp/docker", "packer validate ."]
+
+[vagrant]
+via = "apt"
+group = "Infrastructure as code"
+brew = ""
+use = ["vagrant init demo/box", "vagrant status", "vagrant plugin list", "vagrant up"]
+
+[aws-cdk]
+via = "brew"
+group = "Infrastructure as code"
+deb = ""
+use = ["mkdir -p cdk && cd cdk && cdk init app --language typescript --generate-only", "cdk acknowledge 1"]
+
+[cfn-lint]
+group = "Infrastructure as code"
+deb = ""
+arch = "python-cfn-lint"
+use = ["cfn-lint cfn.yaml", "cfn-lint --update-specs"]
+
+[checkov]
+via = "brew"
+group = "Infrastructure as code"
+deb = ""
+use = ["checkov -d . --compact"]
+
+[jsonnet]
+via = "brew"
+group = "Infrastructure as code"
+use = ["jsonnet -e '{a: 1}'"]
+
+[cue]
+group = "Infrastructure as code"
+deb = ""
+use = ["cue mod init example.org/demo", "echo 'a: 1' > a.cue", "cue eval a.cue"]
+
+[atlantis]
+via = "brew"
+package = "atlantis opentofu"
+group = "Infrastructure as code"
+deb = ""
+use = ["tui: atlantis server --gh-user=x --gh-token=y --repo-allowlist=z --default-tf-distribution=opentofu"]
+
+# ----------------------------------------------------- Configuration management
+
+[ansible]
+group = "Configuration management"
+use = ["ansible -i hosts all -m ping", "ansible-playbook -i hosts playbook.yml", "ansible-galaxy role init role1", "ansible-galaxy collection install community.general", "ansible-config init --disabled -t all"]
+
+[ansible-lint]
+group = "Configuration management"
+use = ["ansible-lint playbook.yml"]
+
+[molecule]
+group = "Configuration management"
+deb = ""
+arch = "molecule"
+use = ["ansible-galaxy role init demo.role1", "cd demo.role1 && molecule init scenario", "cd demo.role1 && molecule list", "cd demo.role1 && molecule test"]
+
+[salt]
+via = "apt"
+package = "salt-common salt-ssh"
+group = "Configuration management"
+brew = ""
+deb = "salt-common"
+use = ["salt-call --local --config-dir=. --log-file=l --pki-dir=p --cachedir=c test.ping", "salt-ssh --version"]
+
+[puppet]
+group = "Configuration management"
+brew = ""
+deb = "puppet-agent"
+use = ["puppet apply -e 'notify{\"hi\":}'", "puppet config print confdir", "puppet module list"]
+
+[chezmoi]
+group = "Configuration management"
+use = ["chezmoi init", "chezmoi add ~/.bashrc", "chezmoi status"]
+
+[fabric]
+group = "Configuration management"
+brew = "fabric"
+deb = "fabric"
+use = ["fab --list", "fab -H ssh -- uname -a"]
+
+# --------------------------------------------------------------------- Clouds
+
+[aws-cli]
+group = "Clouds"
+brew = "awscli"
+deb = "awscli"
+arch = "aws-cli-v2"
+use = ["aws configure set region eu-west-3", "aws configure set aws_access_key_id test", "aws configure set aws_secret_access_key test", "aws --endpoint-url http://aws:5000 s3 mb s3://bucket1", "aws --endpoint-url http://aws:5000 s3 cp main.tf s3://bucket1/", "aws --endpoint-url http://aws:5000 ec2 describe-instances"]
+
+[aws-sam-cli]
+via = "brew"
+group = "Clouds"
+deb = ""
+use = ["sam init --no-interactive --runtime python3.13 --name app --dependency-manager pip --app-template hello-world", "sam validate --template cfn.yaml --region eu-west-3", "sam --version"]
+
+[aws-vault]
+group = "Clouds"
+deb = ""
+use = ["AWS_ACCESS_KEY_ID=t AWS_SECRET_ACCESS_KEY=t AWS_VAULT_FILE_PASSPHRASE=x aws-vault --backend=file add demo --env", "AWS_VAULT_FILE_PASSPHRASE=x aws-vault --backend=file list"]
+
+[azure-cli]
+group = "Clouds"
+brew = "homebrew/cask/azure-cli"
+deb = "azure-cli"
+use = ["az version", "az config set core.output=table", "az account list", "az cloud list -o table"]
+
+[azcopy]
+group = "Clouds"
+deb = ""
+use = ["azcopy env", "azcopy jobs list", "azcopy login status"]
+
+[google-cloud-cli]
+group = "Clouds"
+brew = "gcloud-cli"
+deb = "google-cloud-cli"
+use = ["gcloud config set project demo", "gcloud config list", "gcloud auth list", "bq version"]
+
+[doctl]
+group = "Clouds"
+deb = ""
+use = ["doctl auth init -t dop_v1_test", "doctl auth list", "doctl compute droplet list"]
+
+[hcloud]
+group = "Clouds"
+deb = "hcloud-cli"
+use = ["HCLOUD_TOKEN=$(printf %064d 1) hcloud context create demo --token-from-env", "hcloud context list", "hcloud server list"]
+
+[scaleway-cli]
+group = "Clouds"
+brew = "scw"
+deb = ""
+use = ["scw version", "scw init access-key=SCWXXXXXXXXXXXXXXXXX secret-key=11111111-1111-1111-1111-111111111111 organization-id=11111111-1111-1111-1111-111111111111 project-id=11111111-1111-1111-1111-111111111111 send-telemetry=false install-autocomplete=false", "scw info", "scw config dump"]
+
+[oci-cli]
+via = "brew"
+group = "Clouds"
+deb = ""
+use = ["oci --version", "oci os ns get", "oci setup repair-file-permissions --file main.tf"]
+
+[openstackclient]
+group = "Clouds"
+brew = "openstackclient"
+deb = "python3-openstackclient"
+arch = "python-openstackclient"
+use = ["openstack --version", "openstack --os-auth-url http://web:8080 --os-username a --os-password b --os-project-name c server list"]
+
+[flyctl]
+group = "Clouds"
+deb = ""
+arch = "flyctl-bin"
+use = ["fly version", "fly settings analytics disable", "fly apps list"]
+
+[heroku-cli]
+arch = "heroku-cli-bin"
+group = "Clouds"
+brew = "heroku/brew/heroku"
+deb = ""
+use = ["heroku version", "heroku apps", "heroku plugins"]
+
+[cloudflared]
+group = "Clouds"
+deb = ""
+use = ["cloudflared version", "cloudflared tunnel list"]
+
+[rclone]
+group = "Clouds"
+use = ["rclone config create s3test s3 provider Other endpoint http://aws:5000 access_key_id test secret_access_key test", "rclone mkdir s3test:bucket2", "rclone copy main.tf s3test:bucket2", "rclone lsf s3test:bucket2"]
+
+[s3cmd]
+group = "Clouds"
+use = ["s3cmd --access_key=t --secret_key=t --host=aws:5000 --host-bucket= --no-ssl --dump-config > ~/.s3cfg", "s3cmd mb s3://bucket3", "s3cmd ls"]
+
+[minio-client]
+group = "Clouds"
+brew = "minio-mc"
+deb = ""
+use = ["mcli alias set lab http://aws:5000 testtest testtest", "mcli ls lab"]
+
+# ----------------------------------------------------------- CI, CD and forges
+
+[github-cli]
+group = "CI, CD and forges"
+brew = "gh"
+deb = "gh"
+use = ["gh config set editor nano", "gh auth status", "gh alias set co 'pr checkout'", "gh extension list", "GH_TOKEN=x gh repo view cli/cli"]
+
+[glab]
+group = "CI, CD and forges"
+use = ["glab config set editor nano", "glab auth status", "glab alias list"]
+
+[tea]
+via = "brew"
+group = "CI, CD and forges"
+deb = ""
+use = ["tea login list", "tea login add --name lab --url http://web:8080 --token x"]
+
+[git]
+group = "CI, CD and forges"
+use = ["git config --global user.name Test", "git config --global credential.helper store", "git clone . copy", "git log -1"]
+
+[git-lfs]
+group = "CI, CD and forges"
+use = ["git lfs install", "git lfs track '*.iso'"]
+arch = "git-lfs git"
+
+[lazygit]
+group = "CI, CD and forges"
+use = ["tui: lazygit"]
+
+[tig]
+group = "CI, CD and forges"
+use = ["tui: tig"]
+
+[pre-commit]
+group = "CI, CD and forges"
+use = ["pre-commit sample-config > .pre-commit-config.yaml", "pre-commit install", "pre-commit run --all-files"]
+
+[act]
+group = "CI, CD and forges"
+deb = ""
+arch = "act docker"
+use = ["act -l", "act -n -P ubuntu-latest=registry:5000/alpine"]
+
+[actionlint]
+group = "CI, CD and forges"
+deb = ""
+use = ["actionlint"]
+
+[gitlab-runner]
+group = "CI, CD and forges"
+use = ["gitlab-runner list", "gitlab-runner register --non-interactive --url http://web:8080 --token x --executor shell", "tui: gitlab-runner run"]
+
+[jenkins-cli]
+group = "CI, CD and forges"
+brew = ""
+deb = ""
+arch = "jenkins"
+use = ["tui: java -jar /usr/share/java/jenkins/jenkins.war --httpPort=9999"]
+
+[circleci-cli]
+via = "brew"
+package = "circleci"
+group = "CI, CD and forges"
+brew = "circleci"
+deb = ""
+use = ["circleci version", "circleci config validate"]
+
+[goreleaser]
+group = "CI, CD and forges"
+deb = ""
+use = ["goreleaser init", "goreleaser check"]
+
+[dagger]
+group = "CI, CD and forges"
+deb = ""
+use = ["dagger version", "dagger init", "dagger core version"]
+
+[sonar-scanner]
+via = "brew"
+group = "CI, CD and forges"
+deb = ""
+use = ["sonar-scanner -Dsonar.host.url=http://web:8080 -Dsonar.projectKey=x"]
+
+[jfrog-cli]
+via = "brew"
+group = "CI, CD and forges"
+deb = ""
+use = ["CI=true jf config add lab --url=http://web:8080 --user=a --password=b --interactive=false --enc-password=false", "jf config show"]
+
+[just]
+group = "CI, CD and forges"
+use = ["just --init", "just"]
+
+[go-task]
+group = "CI, CD and forges"
+deb = ""
+use = ["go-task --init", "go-task"]
+
+[make]
+group = "CI, CD and forges"
+use = ["printf 'all:\\n\\techo hi\\n' > Makefile", "make"]
+
+[commitizen]
+via = "brew"
+group = "CI, CD and forges"
+deb = ""
+use = ["cz version", "cz check --message 'feat: a'"]
+
+[renovate]
+via = "brew"
+group = "CI, CD and forges"
+deb = ""
+use = ["renovate --platform=local"]
+
+# ------------------------------------------------------- Secrets and security
+
+[vault]
+group = "Secrets and security"
+brew = "hashicorp/tap/vault"
+deb = ""
+use = ["export VAULT_ADDR=http://vault:8200; vault login root; vault kv put secret/a b=c; vault kv get secret/a"]
+
+[openbao]
+group = "Secrets and security"
+deb = ""
+use = ["export BAO_ADDR=http://vault:8200; bao login root; bao kv list secret"]
+
+[sops]
+group = "Secrets and security"
+arch = "sops age"
+use = ["mkdir -p ~/.config/sops/age && age-keygen -o ~/.config/sops/age/keys.txt", "sops encrypt --age $(age-keygen -y ~/.config/sops/age/keys.txt) config.yaml"]
+
+[age]
+group = "Secrets and security"
+use = ["age-keygen -o key.txt", "age -r $(age-keygen -y key.txt) -o a.age config.yaml"]
+
+[pass]
+group = "Secrets and security"
+use = ["pass init demo", "pass ls", "gpg --list-keys"]
+
+[bitwarden-cli]
+group = "Secrets and security"
+deb = ""
+use = ["bw config server http://web:8080", "bw status"]
+
+[1password-cli]
+via = "apt"
+group = "Secrets and security"
+brew = "1password-cli"
+deb = ""
+use = ["op account list", "op --version"]
+
+[trivy]
+group = "Secrets and security"
+deb = ""
+use = ["trivy fs --scanners secret,misconfig .", "trivy fs ."]
+
+[grype]
+group = "Secrets and security"
+deb = ""
+arch = "grype-bin"
+use = ["grype db update", "grype dir:."]
+
+[syft]
+group = "Secrets and security"
+deb = ""
+use = ["syft dir:."]
+
+[cosign]
+group = "Secrets and security"
+deb = ""
+use = ["COSIGN_PASSWORD=x cosign generate-key-pair", "cosign initialize"]
+
+[gitleaks]
+group = "Secrets and security"
+use = ["gitleaks git .", "gitleaks dir ."]
+
+[trufflehog]
+via = "brew"
+group = "Secrets and security"
+deb = ""
+use = ["trufflehog filesystem . --no-verification --no-update"]
+
+[semgrep]
+via = "brew"
+group = "Secrets and security"
+deb = ""
+use = ["semgrep --config auto .", "semgrep scan --metrics=off -e 'print(...)' -l python ."]
+
+[snyk]
+via = "brew"
+package = "snyk-cli"
+group = "Secrets and security"
+brew = "snyk-cli"
+deb = ""
+use = ["snyk config set api=x", "snyk test"]
+
+[nuclei]
+via = "brew"
+group = "Secrets and security"
+deb = ""
+use = ["nuclei -u http://web:8080 -ni", "nuclei -tl"]
+
+[mkcert]
+group = "Secrets and security"
+use = ["mkcert -install", "mkcert localhost"]
+
+[step-cli]
+group = "Secrets and security"
+brew = "step"
+deb = ""
+use = ["step-cli version", "step-cli certificate create a ca.crt ca.key --profile root-ca --no-password --insecure", "step-cli ca init --name T --dns localhost --address :9443 --provisioner a --password-file main.tf"]
+
+[certbot]
+group = "Secrets and security"
+use = ["certbot --config-dir c --work-dir w --logs-dir l certificates", "certbot plugins"]
+
+[lego]
+group = "Secrets and security"
+use = ["lego run --email a@example.org --domains web --http --accept-tos --server http://web:8080"]
+
+[nmap]
+group = "Secrets and security"
+use = ["nmap -p 22 ssh", "nmap -sV web -p 8080"]
+
+[zenmap]
+group = "Secrets and security"
+brew = ""
+use = ["tui: zenmap"]
+
+[lynis]
+group = "Secrets and security"
+use = ["lynis audit system --quick", "lynis show version"]
+
+[opa]
+group = "Secrets and security"
+deb = ""
+arch = "open-policy-agent"
+use = ["opa eval '1+1'", "echo '1+1' | opa run"]
+
+[conftest]
+via = "brew"
+group = "Secrets and security"
+deb = ""
+use = ["conftest test config.yaml"]
+
+[wireshark-cli]
+arch = "wireshark-cli lua"  # Arch forgot the second
+group = "Secrets and security"
+brew = "wireshark"
+deb = "tshark"
+use = ["tshark -D", "tshark -G folders"]
+
+[wireshark-qt]
+arch = "wireshark-qt lua"
+group = "Secrets and security"
+brew = ""
+deb = "wireshark"
+use = ["tui: wireshark"]
+
+# ------------------------------------------------------ Monitoring and logs
+
+[prometheus]
+group = "Monitoring and logs"
+use = ["promtool query instant http://prometheus:9090 up", "tui: prometheus --config.file=/dev/null"]
+
+[alertmanager]
+group = "Monitoring and logs"
+deb = "prometheus-alertmanager"
+use = ["amtool --alertmanager.url=http://web:8080 alert", "amtool config routes"]
+
+[logcli]
+group = "Monitoring and logs"
+deb = ""
+arch = "logcli"
+use = ["logcli --addr=http://web:8080 labels"]
+
+[k6]
+via = "brew"
+group = "Monitoring and logs"
+deb = ""
+use = ["k6 new", "k6 run --vus 1 -i 1 script.js"]
+
+[htop]
+group = "Monitoring and logs"
+use = ["tui: htop", "timeout -s INT 5 htop"]
+
+[btop]
+privileged = true
+group = "Monitoring and logs"
+use = ["tui: btop"]
+
+[bpytop]
+group = "Monitoring and logs"
+use = ["tui: bpytop"]
+
+[glances]
+group = "Monitoring and logs"
+use = ["tui: glances", "glances --stdout cpu.user --stop-after 1"]
+
+[bottom]
+group = "Monitoring and logs"
+deb = "btm"
+use = ["tui: btm"]
+
+[atop]
+group = "Monitoring and logs"
+use = ["tui: atop"]
+
+[iotop]
+group = "Monitoring and logs"
+use = ["tui: iotop"]
+
+[nvtop]
+group = "Monitoring and logs"
+use = ["tui: nvtop"]
+
+[lnav]
+group = "Monitoring and logs"
+use = ["tui: lnav app.log"]
+
+[goaccess]
+group = "Monitoring and logs"
+use = ["goaccess app.log --log-format=COMBINED -o r.html"]
+
+[ncdu]
+group = "Monitoring and logs"
+use = ["tui: ncdu ."]
+
+[sysstat]
+group = "Monitoring and logs"
+use = ["sar 1 1", "iostat"]
+
+[fio]
+group = "Monitoring and logs"
+use = ["fio --name=a --size=1M --rw=read"]
+
+[stress-ng]
+group = "Monitoring and logs"
+use = ["stress-ng --cpu 1 -t 1"]
+
+# ---------------------------------------------------------- Remote and network
+
+[openssh]
+group = "Remote access and network"
+deb = "openssh-client"
+use = ["ssh ssh true", "scp main.tf ssh:/tmp/", "ssh-copy-id ssh"]
+
+[mosh]
+group = "Remote access and network"
+use = ["tui: mosh ssh"]
+
+[sshfs]
+privileged = true
+group = "Remote access and network"
+brew = "gromgit/fuse/sshfs-mac"
+use = ["mkdir -p m; sshfs ssh:/tmp m"]
+
+[sshuttle]
+group = "Remote access and network"
+use = ["tui: sshuttle -r ssh 10.99.0.0/24"]
+
+[sshpass]
+group = "Remote access and network"
+use = ["sshpass -p x ssh ssh true"]
+
+[autossh]
+group = "Remote access and network"
+use = ["tui: autossh -M 0 -N ssh"]
+
+[teleport]
+via = "brew"
+group = "Remote access and network"
+deb = ""
+use = ["tsh version", "tsh status", "tsh login --proxy=web:8080 --insecure"]
+
+[tailscale]
+group = "Remote access and network"
+use = ["tailscale status", "tui: tailscaled --tun=userspace-networking --socket=/tmp/ts.sock"]
+
+[wireguard-tools]
+group = "Remote access and network"
+use = ["wg genkey"]
+
+[openvpn]
+group = "Remote access and network"
+use = ["openvpn --genkey secret s.key"]
+
+[rsync]
+group = "Remote access and network"
+use = ["rsync -a main.tf ssh:/tmp/"]
+
+[lftp]
+group = "Remote access and network"
+use = ["lftp -e 'ls; bye' sftp://tester@ssh"]
+
+[filezilla]
+group = "Remote access and network"
+brew = ""
+use = ["tui: filezilla"]
+
+[putty]
+group = "Remote access and network"
+use = ["echo y | plink ssh true", "tui: putty"]
+
+[remmina]
+group = "Remote access and network"
+brew = ""
+use = ["tui: remmina"]
+
+[tigervnc]
+arch = "tigervnc ttf-dejavu"
+group = "Remote access and network"
+brew = ""
+deb = "tigervnc-viewer"
+use = ["tui: vncviewer", "tui: vncviewer web"]
+
+[freerdp]
+group = "Remote access and network"
+deb = "freerdp3-x11"
+use = ["tui: xfreerdp3 /v:web:8080 /u:a /p:b /cert:ignore"]
+
+[anydesk]
+group = "Remote access and network"
+brew = ""
+deb = "anydesk"
+arch = "anydesk-bin"
+use = ["tui: anydesk"]
+
+[rustdesk]
+group = "Remote access and network"
+brew = ""
+deb = ""
+use = ["tui: rustdesk"]
+
+[mtr]
+group = "Remote access and network"
+use = ["mtr -r -c 1 web"]
+
+[bind]
+group = "Remote access and network"
+deb = "bind9-dnsutils"
+use = ["dig web", "nslookup web", "delv web"]
+
+[doggo]
+group = "Remote access and network"
+deb = ""
+use = ["doggo web"]
+
+[iperf3]
+group = "Remote access and network"
+use = ["timeout 3 iperf3 -s"]
+
+[tcpdump]
+group = "Remote access and network"
+use = ["tcpdump -D"]
+
+[socat]
+group = "Remote access and network"
+use = ["echo | socat - TCP:web:8080"]
+
+[termshark]
+arch = "termshark lua"
+group = "Remote access and network"
+use = ["tui: termshark -r /dev/null"]
+
+[ngrok]
+group = "Remote access and network"
+brew = "ngrok"
+deb = ""
+use = ["ngrok config add-authtoken x", "ngrok config check", "tui: ngrok http 80"]
+
+# ---------------------------------------------------------- Databases, queues
+
+[postgresql]
+group = "Databases and queues"
+brew = "postgresql@18"
+deb = "postgresql-client"
+arch = "postgresql-libs"
+use = ["echo 'select 1;' | psql -h postgres -U postgres", "tui: psql -h postgres -U postgres"]
+
+[pgcli]
+group = "Databases and queues"
+use = ["tui: pgcli -h postgres -U postgres"]
+
+[mycli]
+via = "brew"
+group = "Databases and queues"
+use = ["tui: mycli -h mysql -u root -proot"]
+
+[mariadb-clients]
+group = "Databases and queues"
+brew = "mysql-client"
+deb = "mariadb-client"
+use = ["echo 'select 1;' | mariadb -h mysql -uroot -proot --skip-ssl", "tui: mariadb -h mysql -uroot -proot --skip-ssl"]
+
+[redis]
+group = "Databases and queues"
+arch = "valkey"
+deb = "redis-tools"
+use = ["valkey-cli -h redis set a b", "tui: valkey-cli -h redis"]
+
+[mongosh]
+group = "Databases and queues"
+deb = ""
+use = ["mongosh mongodb://mongo --eval 'db.version()'", "tui: mongosh mongodb://mongo"]
+
+[dbeaver]
+group = "Databases and queues"
+brew = ""
+deb = "dbeaver-ce"
+use = ["tui: dbeaver"]
+
+[pgadmin4]
+via = "apt"
+package = "pgadmin4-desktop"
+group = "Databases and queues"
+brew = ""
+deb = "pgadmin4"
+use = ["tui: /usr/pgadmin4/bin/pgadmin4 --no-sandbox"]
+
+[kcat]
+via = "brew"
+group = "Databases and queues"
+deb = "kcat"
+use = ["kcat -b web:8080 -L -m 2"]
+
+[mosquitto]
+group = "Databases and queues"
+deb = "mosquitto-clients"
+use = ["mosquitto_pub -h web -t a -m b"]
+
+[etcd]
+group = "Databases and queues"
+deb = "etcd-client"
+use = ["etcdctl --endpoints=http://web:2379 get a", "tui: etcd --data-dir d1"]
+
+[consul]
+group = "Databases and queues"
+deb = ""
+use = ["CONSUL_HTTP_ADDR=consul:8500 consul members", "CONSUL_HTTP_ADDR=consul:8500 consul kv put a b"]
+
+[nomad]
+group = "Databases and queues"
+deb = ""
+use = ["nomad job init", "nomad job validate example.nomad.hcl"]
+
+# --------------------------------------------------- Backups, virtual machines
+
+[restic]
+group = "Backups and virtual machines"
+use = ["export RESTIC_PASSWORD=x; restic init -r repo; restic backup -r repo main.tf; restic snapshots -r repo"]
+
+[borg]
+group = "Backups and virtual machines"
+brew = "borgbackup"
+deb = "borgbackup"
+use = ["borg init -e none repo", "borg create repo::a main.tf", "borg list repo"]
+
+[borgmatic]
+group = "Backups and virtual machines"
+use = ["borgmatic config generate -d bm.yaml", "borgmatic -c bm.yaml list"]
+
+[kopia]
+group = "Backups and virtual machines"
+deb = ""
+arch = "kopia-bin"
+use = ["mkdir -p r", "kopia repository create filesystem --path $PWD/r --password x", "kopia snapshot create main.tf", "kopia repository disconnect"]
+
+[duplicity]
+group = "Backups and virtual machines"
+use = ["duplicity --no-encryption . file:///tmp/dup"]
+
+[qemu]
+group = "Backups and virtual machines"
+deb = "qemu-system-x86"
+arch = "qemu-base"
+use = ["qemu-img create -f qcow2 d.qcow2 1M", "tui: qemu-system-x86_64 -display none"]
+
+[libvirt]
+group = "Backups and virtual machines"
+deb = "libvirt-clients"
+use = ["virsh -c qemu:///session list", "virsh -c test:///default list"]
+
+[virt-manager]
+group = "Backups and virtual machines"
+brew = "virt-manager"
+use = ["tui: virt-manager --no-fork -c test:///default", "virt-install --osinfo list"]
+
+[virtualbox]
+group = "Backups and virtual machines"
+brew = ""
+deb = "virtualbox"
+use = ["VBoxManage list vms", "tui: VirtualBox"]
+
+[quickemu]
+arch = "quickemu-git"
+group = "Backups and virtual machines"
+brew = ""
+use = ["quickget list", "quickemu --version"]
+
+# --------------------------------------------------------- Shell and terminal
+
+[tmux]
+group = "Shell and terminal"
+use = ["tmux new -d; tmux ls; tmux kill-server", "tui: tmux"]
+
+[screen]
+group = "Shell and terminal"
+use = ["tui: screen"]
+
+[zellij]
+group = "Shell and terminal"
+deb = ""
+use = ["tui: zellij", "zellij list-sessions"]
+
+[byobu]
+group = "Shell and terminal"
+use = ["tui: byobu"]
+
+[zsh]
+group = "Shell and terminal"
+use = ["tui: zsh -l", "zsh -c 'autoload -Uz compinit; compinit'"]
+
+[fish]
+group = "Shell and terminal"
+use = ["fish -c 'set -U a b'", "tui: fish"]
+
+[nushell]
+group = "Shell and terminal"
+deb = ""
+use = ["tui: nu", "nu -c 'plugin list'"]
+
+[powershell]
+group = "Shell and terminal"
+brew = "powershell"
+deb = "powershell"
+arch = "powershell-bin"
+use = ["pwsh -c 'Get-Date'", "tui: pwsh"]
+
+[starship]
+group = "Shell and terminal"
+use = ["starship init bash --print-full-init", "starship prompt", "starship preset plain-text-symbols -o ~/.config/starship.toml"]
+
+[fzf]
+group = "Shell and terminal"
+use = ["tui: fzf", "echo a | fzf --history=h -f a"]
+
+[atuin]
+group = "Shell and terminal"
+use = ["echo ls > h; HISTFILE=$PWD/h atuin import bash", "atuin stats", "atuin search ls"]
+
+[zoxide]
+group = "Shell and terminal"
+use = ["zoxide add /tmp", "zoxide query -l"]
+
+[direnv]
+group = "Shell and terminal"
+use = ["echo 'export A=1' > .envrc", "direnv allow", "direnv exec . true"]
+
+[tealdeer]
+group = "Shell and terminal"
+use = ["tldr --update", "tldr --seed-config", "tldr tar"]
+
+[bat]
+group = "Shell and terminal"
+use = ["bat --generate-config-file", "bat main.tf", "bat cache --build"]
+
+[jq]
+group = "Shell and terminal"
+use = ["jq . package.json"]
+
+[yq]
+group = "Shell and terminal"
+arch = "go-yq"
+use = ["yq . config.yaml"]
+
+[shellcheck]
+group = "Shell and terminal"
+use = ["shellcheck script.sh"]
+
+[shfmt]
+group = "Shell and terminal"
+use = ["shfmt script.sh"]
+
+[bats]
+group = "Shell and terminal"
+brew = "bats-core"
+use = ["printf '@test a { true; }' > a.bats", "bats a.bats"]
+
+[ranger]
+group = "Shell and terminal"
+use = ["tui: ranger", "ranger --copy-config=all"]
+
+[mc]
+group = "Shell and terminal"
+brew = "midnight-commander"
+use = ["tui: mc"]
+
+[neovim]
+group = "Shell and terminal"
+use = ["nvim --headless +q", "tui: nvim main.tf", "nvim --headless main.tf '+wq'"]
+
+[vim]
+group = "Shell and terminal"
+use = ["vim -c 'normal ix' -c wq a.txt"]
+
+[ripgrep]
+group = "Shell and terminal"
+use = ["rg variable"]
+
+[httpie]
+group = "Shell and terminal"
+use = ["http --session=a GET http://web:8080/"]
+
+[curl]
+via = "brew"
+group = "Shell and terminal"
+use = ["curl -s http://web:8080/", "curl -c c.txt http://web:8080/"]
+
+[wget]
+group = "Shell and terminal"
+use = ["wget -q http://web:8080/"]
+
+[asciinema]
+group = "Shell and terminal"
+use = ["asciinema rec -c true a.cast", "asciinema auth"]
+
+[mise]
+group = "Shell and terminal"
+deb = ""
+use = ["mise use -g node@24", "mise ls", "mise trust", "mise doctor"]
+
+[asdf]
+group = "Shell and terminal"
+deb = ""
+arch = "asdf-vm"
+use = ["asdf plugin add nodejs", "asdf plugin list", "asdf info"]
+
+# --------------------------------------------------- Languages and API clients
+
+[uv]
+group = "Languages and API clients"
+deb = ""
+use = ["uv init app", "cd app && uv add requests", "uv tool install ruff", "uv tool uninstall ruff"]
+
+[pipx]
+group = "Languages and API clients"
+deb = "pipx"
+arch = "python-pipx"
+use = ["pipx install yamllint", "pipx uninstall yamllint"]
+
+[poetry]
+group = "Languages and API clients"
+deb = "python3-poetry"
+arch = "python-poetry"
+use = ["poetry new app", "cd app && poetry add requests"]
+
+[pyenv]
+group = "Languages and API clients"
+deb = "pyenv"
+use = ["pyenv versions", "pyenv rehash", "eval \"$(pyenv init -)\"; pyenv global system"]
+
+[go]
+group = "Languages and API clients"
+deb = "golang-go"
+use = ["go env -w GOFLAGS=-mod=mod", "go build main.go", "go install golang.org/x/tools/cmd/stringer@latest", "go get rsc.io/quote"]
+
+[npm]
+group = "Languages and API clients"
+brew = "node"
+use = ["npm install left-pad", "npm config set fund false", "npm init -y"]
+
+[nvm]
+group = "Languages and API clients"
+deb = ""
+use = ["bash -c '. /usr/share/nvm/init-nvm.sh; nvm install 24; nvm alias default 24'"]
+
+[maven]
+group = "Languages and API clients"
+use = ["mvn -q help:system"]
+
+[gradle]
+group = "Languages and API clients"
+use = ["gradle init --type basic --dsl groovy --use-defaults", "gradle tasks"]
+
+[postman]
+group = "Languages and API clients"
+brew = ""
+deb = ""
+arch = "postman-bin"
+use = ["tui: postman --no-sandbox"]
+
+[insomnia]
+arch = "insomnia nss gtk3 alsa-lib"
+group = "Languages and API clients"
+brew = ""
+deb = ""
+use = ["tui: /opt/insomnia/insomnia --no-sandbox"]
+
+[bruno]
+group = "Languages and API clients"
+brew = ""
+deb = ""
+use = ["tui: bruno --no-sandbox"]
+
+[grpcurl]
+via = "brew"
+group = "Languages and API clients"
+deb = ""
+use = ["grpcurl -plaintext web:8080 list"]
+
+[code]
+group = "Languages and API clients"
+brew = "visual-studio-code"
+deb = "code"
+arch = "visual-studio-code-bin"
+use = ["code --list-extensions", "tui: code --no-sandbox --verbose main.tf"]
