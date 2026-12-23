@@ -156,6 +156,8 @@ rsvg-convert -w 256 -h 256 -o "$APPDIR/.DirIcon" "$HERE/../io.github._0xREAVEN.P
 mkdir -p "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/scalable/apps"
 cp "$HERE/../io.github._0xREAVEN.Plumeau.desktop" "$APPDIR/usr/share/applications/"
 cp "$HERE/../io.github._0xREAVEN.Plumeau.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/"
+mkdir -p "$APPDIR/usr/share/icons/hicolor/symbolic/apps"
+cp "$HERE/../io.github._0xREAVEN.Plumeau-symbolic.svg" "$APPDIR/usr/share/icons/hicolor/symbolic/apps/"
 
 # appimagetool turns the folder into one compressed, runnable file.
 # The runtime is the small program at the start of the file that mounts
