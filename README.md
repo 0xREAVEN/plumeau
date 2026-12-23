@@ -39,8 +39,12 @@ To put system files back, extract the archive from `/`, as plumeau
 reminds you after removing:
 
 ```sh
-sudo tar -xzf /var/backups/plumeau/plumeau-<date>.tar.gz -C /
+sudo tar -xzf /var/backups/plumeau/plumeau-<date>.tar.gz -C / \
+    --acls --xattrs --xattrs-include='*' --selinux
 ```
+
+The options on the second line also put back access lists, extended
+attributes and SELinux labels.
 
 dpkg takes a missing configuration file for your own choice: if you
 install the package again, it does not put the file back. plumeau also
@@ -172,7 +176,10 @@ plumeau clean         # shows what it will remove, asks, then removes
 
 `plumeau clean` takes only the leftovers that are certain and hold nothing
 precious, the ones ticked in advance in the window. Name others to take
-them instead: `plumeau clean /etc/vlc/vlcrc`. Removing system files asks
+them instead: `plumeau clean ~/.var/app/org.gimp.GIMP`. Data of Flatpak
+apps is never ticked in advance: Flatpak knows that an app is not
+installed, not that you uninstalled it. It may only be missing for now,
+e.g. after installing the system again and keeping `/home`. Removing system files asks
 for your administrator password through pkexec (`sudo apt install pkexec`
 if it is missing).
 

@@ -270,6 +270,20 @@ def test_clean_with_nothing_sure_removes_nothing(
     assert capsys.readouterr().out == "Nothing to remove.\n"
 
 
+def test_clean_says_when_leftovers_must_be_named(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # "Nothing to remove" would sound as if the scan had found nothing.
+    unsure = Residue(**{**vars(residue("/etc/b", None)), "confidence": "likely"})
+    fake_backends(monkeypatch, [unsure], [])
+    calls = fake_clean(monkeypatch)
+
+    assert cli.main(["clean", "--yes"]) == 0
+
+    assert calls == []
+    assert "plumeau clean <path>" in capsys.readouterr().out
+
+
 def test_clean_without_an_answer_removes_nothing(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
