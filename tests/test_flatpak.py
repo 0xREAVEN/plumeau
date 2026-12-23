@@ -7,6 +7,7 @@ import pytest
 
 from plumeau import flatpak
 from plumeau.model import Caution, Confidence
+from plumeau.selection import preselected
 
 # Tests never run the real flatpak command nor read the real home folder:
 # they use a temporary folder as home and a fake list of installed apps.
@@ -61,18 +62,23 @@ def test_data_of_uninstalled_app_is_reported(
     assert residue.path == folder
     assert residue.size == 120  # files in subfolders count too
     assert residue.origin == "org.videolan.VLC"
-    assert residue.confidence is Confidence.CERTAIN
+    # Flatpak cannot tell "uninstalled" from "not installed yet", e.g. after
+    # installing the system again with the same /home: never pre-selected.
+    assert residue.confidence is Confidence.LIKELY
+    assert not preselected(residue)
     assert residue.caution is Caution.NORMAL
     assert residue.backend == "flatpak"
     assert residue.modified == date(2026, 3, 12)
     assert residue.needs_root is False
 
 
-def test_unreadable_subfolder_stops_the_scan(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("error", [PermissionError(13, "no"), OSError(5, "bad disk")])
+def test_unreadable_subfolder_is_mentioned_and_a_disk_error_stops(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: OSError
 ) -> None:
     # A subfolder we may not open (e.g. chmod 000) hides its size: the
-    # summary would show too small a size (safety rule 5). Stop instead.
+    # summary would show too small a size (safety rule 5), so say it. A
+    # disk error, on the other hand, stops the scan.
     # The tests may run as root, who can open anything: fake the refusal.
     folder = make_app_data(tmp_path, "org.videolan.VLC")
     locked = folder / "config"
@@ -80,14 +86,18 @@ def test_unreadable_subfolder_stops_the_scan(
 
     def refuse(path: Path) -> object:
         if Path(path) == locked:
-            raise PermissionError(13, "Permission denied", str(path))
+            raise error
         return scandir(path)
 
     monkeypatch.setattr(os, "scandir", refuse)
     fake_installed(monkeypatch, set())
 
-    with pytest.raises(PermissionError):
-        flatpak.scan()
+    if isinstance(error, PermissionError):
+        [residue] = flatpak.scan()
+        assert "it takes more space than shown" in residue.reason
+    else:
+        with pytest.raises(OSError, match="bad disk"):
+            flatpak.scan()
 
 
 def test_data_of_installed_app_is_not_reported(

@@ -134,10 +134,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deb: a configuration file of a removed package that an installed
   package now ships as an ordinary file is no longer reported. dpkg still
   lists it for the removed package; deleting it would break the other one.
+- Deb: a configuration file of a removed package that an installed package
+  uses through `ucf` is no longer reported. Seen on Debian 13:
+  `/etc/default/grub` was pre-selected after removing `grub-cloud-amd64`,
+  although `grub-pc` uses it.
 - Deb: a configuration file flagged both `obsolete` and
   `remove-on-upgrade` by dpkg is read correctly.
-- Flatpak: a subfolder that cannot be read stops the scan with an error,
-  instead of being left out of the size shown before removing.
+- Flatpak: data of apps that are not installed is now `likely` instead of
+  `certain`, and never selected in advance. After installing the system
+  again and keeping `/home`, or for an app only built with
+  `flatpak build`, it was all selected although nothing had been
+  uninstalled. `plumeau clean` says how to name leftovers when none is
+  selected in advance.
+- Flatpak: a subfolder that cannot be read no longer stops the whole scan.
+  The app is listed, and its reason says that it takes more space than
+  shown.
+- The backup of system files keeps their access lists, extended attributes
+  and SELinux labels, and the command that puts them back restores them.
 - `plumeau scan | head` no longer ends with a Python error.
 - `plumeau clean` accepts a folder typed with a trailing `/` (as the Tab
   key writes it), and a path typed as it really is always names that

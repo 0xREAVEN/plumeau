@@ -1,0 +1,503 @@
+# The most used services of a Linux server, for survey_services.py.
+#
+# packages: Debian packages to install; default: the name of the section.
+# repository: where they come from when it is not Debian (survey_services.py).
+# units: what to start; default: the name of the section. The package often
+#   starts it already.
+# repair: command to run after the installation, before starting the service:
+#   the computer of the survey had no IPv6, which some default settings need.
+# use: commands typed as root once it runs.
+
+# ---------------------------------------------------------------- Containers
+
+[docker]
+group = "Containers"
+repository = "docker"
+packages = "docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin"
+use = ["docker pull alpine", "docker volume create data", "docker run --rm -v data:/d alpine touch /d/a", "docker run -d --name c1 alpine sleep 600", "docker network create n1"]
+
+["docker.io"]
+group = "Containers"
+units = "docker"
+use = ["docker pull alpine", "docker volume create data", "docker run --rm -v data:/d alpine touch /d/a", "docker run -d --name c1 alpine sleep 600"]
+
+[podman]
+group = "Containers"
+units = "podman.socket"
+use = ["podman pull docker.io/library/alpine", "podman volume create data", "podman run --rm -v data:/d docker.io/library/alpine touch /d/a"]
+
+[containerd]
+group = "Containers"
+use = ["ctr images pull docker.io/library/alpine:latest"]
+
+[lxc]
+group = "Containers"
+units = "lxc-net"
+use = ["lxc-ls", "lxc-create -n c1 -t busybox"]
+
+[incus]
+group = "Containers"
+use = ["incus admin init --minimal", "incus list", "incus storage list"]
+
+[kubernetes]
+group = "Containers"
+repository = "kubernetes"
+packages = "kubelet kubeadm kubectl"
+units = "kubelet"
+use = ["kubeadm config images list", "kubeadm init phase certs all", "kubeadm init phase kubeconfig all"]
+
+[snapd]
+group = "Containers"
+use = ["snap version", "snap install hello", "snap list"]
+
+# --------------------------------------------------------------- Web servers
+
+[nginx]
+group = "Web servers and proxies"
+repair = "sed -i /::/d /etc/nginx/sites-available/default"
+use = ["cp /etc/nginx/sites-available/default /etc/nginx/sites-available/site1", "ln -s ../sites-available/site1 /etc/nginx/sites-enabled/site1", "rm /etc/nginx/sites-enabled/default", "nginx -s reload", "curl -s localhost"]
+
+["nginx.org"]
+group = "Web servers and proxies"
+repository = "nginx"
+packages = "nginx"
+units = "nginx"
+use = ["cp /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/site1.conf.off", "curl -s localhost"]
+
+[apache2]
+group = "Web servers and proxies"
+use = ["a2enmod rewrite ssl", "a2ensite default-ssl", "systemctl reload apache2", "curl -s localhost"]
+
+[caddy]
+group = "Web servers and proxies"
+use = ["curl -s localhost", "caddy reload --config /etc/caddy/Caddyfile"]
+
+[haproxy]
+group = "Web servers and proxies"
+use = ["haproxy -c -f /etc/haproxy/haproxy.cfg"]
+
+[squid]
+group = "Web servers and proxies"
+use = ["curl -s -x localhost:3128 http://web:8080/"]
+
+[varnish]
+group = "Web servers and proxies"
+use = ["varnishadm status"]
+
+[php-fpm]
+group = "Web servers and proxies"
+units = "php8.4-fpm"
+use = ["php -v"]
+
+[tomcat11]
+group = "Web servers and proxies"
+use = ["curl -s localhost:8080"]
+
+[certbot]
+group = "Web servers and proxies"
+units = "certbot.timer"
+use = ["certbot certificates", "certbot register --agree-tos --register-unsafely-without-email --staging"]
+
+# ---------------------------------------------------------- Databases, queues
+
+[postgresql]
+group = "Databases and queues"
+# "apt purge postgresql" alone keeps the server: apt is told not to remove it
+packages = "postgresql postgresql-17 postgresql-client-17 postgresql-common postgresql-client-common"
+use = ["runuser -u postgres -- createdb demo", "runuser -u postgres -- psql -c 'create table a (b int)' demo"]
+
+[mariadb]
+group = "Databases and queues"
+packages = "mariadb-server"
+use = ["mariadb -e 'create database demo'"]
+
+[mysql]
+group = "Databases and queues"
+repository = "mysql"
+packages = "mysql-community-server"
+use = ["mysql -e 'create database demo'"]
+
+[redis]
+group = "Databases and queues"
+packages = "redis-server"
+units = "redis-server"
+use = ["redis-cli set a b", "redis-cli save"]
+
+[valkey]
+group = "Databases and queues"
+packages = "valkey-server"
+units = "valkey-server"
+use = ["valkey-cli set a b", "valkey-cli save"]
+
+[mongodb]
+group = "Databases and queues"
+repository = "mongodb"
+packages = "mongodb-org"
+units = "mongod"
+use = ["mongosh --eval 'db.a.insertOne({b: 1})'"]
+
+[memcached]
+group = "Databases and queues"
+repair = "sed -i /::1/d /etc/memcached.conf"
+use = []
+
+[rabbitmq]
+group = "Databases and queues"
+packages = "rabbitmq-server"
+units = "rabbitmq-server"
+use = ["rabbitmqctl add_user demo demo", "rabbitmq-plugins enable rabbitmq_management"]
+
+[mosquitto]
+group = "Databases and queues"
+packages = "mosquitto mosquitto-clients"
+use = ["mosquitto_pub -r -t a -m b"]
+
+[etcd]
+group = "Databases and queues"
+packages = "etcd-server etcd-client"
+use = ["etcdctl put a b"]
+
+[influxdb]
+group = "Databases and queues"
+repository = "influxdata"
+packages = "influxdb2"
+use = ["influx setup -f -u admin -p adminadmin -o org -b bucket"]
+
+[elasticsearch]
+group = "Databases and queues"
+repair = "printf '%s\\n' -Xms512m -Xmx512m > /etc/elasticsearch/jvm.options.d/heap.options"
+repository = "elastic"
+use = ["curl -sk https://localhost:9200"]
+
+[openldap]
+group = "Databases and queues"
+packages = "slapd ldap-utils"
+units = "slapd"
+use = ["ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config dn"]
+
+# ------------------------------------------------------- Monitoring and logs
+
+[prometheus]
+group = "Monitoring and logs"
+use = ["curl -s localhost:9090/-/ready"]
+
+[prometheus-node-exporter]
+group = "Monitoring and logs"
+use = ["curl -s localhost:9100/metrics | head -1"]
+
+[prometheus-alertmanager]
+group = "Monitoring and logs"
+use = []
+
+[grafana]
+group = "Monitoring and logs"
+repository = "grafana"
+units = "grafana-server"
+use = ["sleep 10; curl -s localhost:3000/api/health", "grafana cli plugins ls"]
+
+[loki]
+group = "Monitoring and logs"
+repository = "grafana"
+use = ["curl -s localhost:3100/ready"]
+
+[alloy]
+group = "Monitoring and logs"
+repository = "grafana"
+use = []
+
+[telegraf]
+group = "Monitoring and logs"
+repair = "printf '[[outputs.discard]]\\n' > /etc/telegraf/telegraf.d/none.conf"
+repository = "influxdata"
+use = []
+
+[kibana]
+group = "Monitoring and logs"
+repository = "elastic"
+use = ["sleep 15"]
+
+[filebeat]
+group = "Monitoring and logs"
+repository = "elastic"
+use = ["filebeat modules enable system"]
+
+[zabbix-server]
+group = "Monitoring and logs"
+repository = "zabbix"
+packages = "zabbix-server-mysql zabbix-frontend-php zabbix-agent2"
+units = "zabbix-server zabbix-agent2"
+use = []
+
+[zabbix-agent2]
+group = "Monitoring and logs"
+repository = "zabbix"
+use = []
+
+[icinga2]
+group = "Monitoring and logs"
+use = ["icinga2 feature enable api", "icinga2 node wizard < /dev/null"]
+
+[munin]
+group = "Monitoring and logs"
+packages = "munin munin-node"
+units = "munin-node"
+use = ["runuser -u munin -- munin-cron"]
+
+[monit]
+group = "Monitoring and logs"
+use = ["monit status"]
+
+[collectd]
+group = "Monitoring and logs"
+use = ["sleep 10"]
+
+[snmpd]
+group = "Monitoring and logs"
+repair = "sed -i 's/,.*::1.*//' /etc/snmp/snmpd.conf"
+use = []
+
+[sysstat]
+group = "Monitoring and logs"
+use = ["sar -o /var/log/sysstat/sa01 1 1"]
+
+[rsyslog]
+group = "Monitoring and logs"
+use = ["logger hello"]
+
+[cockpit]
+group = "Monitoring and logs"
+units = "cockpit.socket"
+use = ["curl -sk https://localhost:9090"]
+
+[webmin]
+group = "Monitoring and logs"
+repository = "webmin"
+use = ["curl -sk https://localhost:10000"]
+
+# --------------------------------------------------------------- CI and forges
+
+[jenkins]
+group = "CI and forges"
+repository = "jenkins"
+packages = "openjdk-21-jre-headless jenkins"
+use = ["sleep 15; curl -s localhost:8080/login"]
+
+[gitlab-runner]
+group = "CI and forges"
+repository = "gitlab-runner"
+use = ["gitlab-runner list"]
+
+[rundeck]
+group = "CI and forges"
+repository = "rundeck"
+packages = "openjdk-21-jre-headless rundeck"
+units = "rundeckd"
+use = ["sleep 20"]
+
+# --------------------------------------------------- Configuration and secrets
+
+[puppet-agent]
+group = "Configuration and secrets"
+units = "puppet"
+use = ["puppet apply -e 'notify{\"hi\":}'"]
+
+[salt-minion]
+group = "Configuration and secrets"
+repository = "salt"
+use = ["salt-call --local test.ping"]
+
+[vault]
+group = "Configuration and secrets"
+repository = "hashicorp"
+use = ["VAULT_SKIP_VERIFY=1 vault operator init"]
+
+[consul]
+group = "Configuration and secrets"
+repository = "hashicorp"
+use = ["timeout 8 consul agent -server -bootstrap -bind 127.0.0.1 -data-dir /opt/consul"]
+
+[nomad]
+group = "Configuration and secrets"
+repository = "hashicorp"
+use = ["nomad node status"]
+
+[boundary]
+group = "Configuration and secrets"
+repository = "hashicorp"
+use = []
+
+# -------------------------------------------------------- Security and access
+
+[openssh-server]
+group = "Security and access"
+units = "ssh"
+use = ["sshd -t"]
+
+[fail2ban]
+group = "Security and access"
+packages = "fail2ban rsyslog"
+use = ["fail2ban-client status"]
+
+[crowdsec]
+group = "Security and access"
+use = ["cscli hub list", "cscli decisions list"]
+
+[ufw]
+group = "Security and access"
+use = ["ufw allow 22", "ufw --force enable", "ufw status"]
+
+[firewalld]
+group = "Security and access"
+use = ["firewall-cmd --permanent --add-service=http", "firewall-cmd --reload"]
+
+[nftables]
+group = "Security and access"
+use = ["nft list ruleset"]
+
+[clamav]
+group = "Security and access"
+packages = "clamav clamav-daemon"
+units = "clamav-freshclam"
+use = ["sleep 20"]
+
+[auditd]
+group = "Security and access"
+use = ["auditctl -l"]
+
+[wazuh-agent]
+group = "Security and access"
+repository = "wazuh"
+use = []
+
+[sssd]
+group = "Security and access"
+use = []
+
+[teleport]
+group = "Security and access"
+repository = "teleport"
+use = ["teleport configure -o file", "tctl version"]
+
+[openvpn]
+group = "Security and access"
+use = ["openvpn --genkey secret /etc/openvpn/static.key"]
+
+[wireguard]
+group = "Security and access"
+packages = "wireguard-tools --no-install-recommends"  # or it brings a kernel
+units = ""
+use = ["umask 77; wg genkey > /etc/wireguard/private.key", "printf '[Interface]\\nPrivateKey = %s\\nAddress = 10.99.0.1/24\\n' $(cat /etc/wireguard/private.key) > /etc/wireguard/wg0.conf", "systemctl enable wg-quick@wg0"]
+
+[strongswan]
+group = "Security and access"
+packages = "strongswan strongswan-starter"
+units = "strongswan-starter"
+use = ["ipsec status"]
+
+[tailscale]
+group = "Security and access"
+repository = "tailscale"
+units = "tailscaled"
+use = ["tailscale status"]
+
+[netbird]
+group = "Security and access"
+repository = "netbird"
+use = ["netbird status"]
+
+[zerotier]
+group = "Security and access"
+repository = "zerotier"
+packages = "zerotier-one"
+units = "zerotier-one"
+use = ["zerotier-cli status"]
+
+[cloudflared]
+group = "Security and access"
+repository = "cloudflared"
+units = ""
+use = ["cloudflared version"]
+
+# ----------------------------------------------------- Network, files and mail
+
+[bind9]
+group = "Network, files and mail"
+units = "named"
+use = ["rndc status"]
+
+[dnsmasq]
+group = "Network, files and mail"
+use = []
+
+[unbound]
+group = "Network, files and mail"
+use = ["unbound-control status"]
+
+[kea]
+group = "Network, files and mail"
+packages = "kea-dhcp4-server"
+units = "kea-dhcp4-server"
+use = []
+
+[keepalived]
+group = "Network, files and mail"
+use = []
+
+[chrony]
+group = "Network, files and mail"
+use = ["chronyc sources"]
+
+[samba]
+group = "Network, files and mail"
+units = "smbd nmbd"
+use = ["printf 'demo\\ndemo\\n' | smbpasswd -a -s root", "smbclient -N -L localhost"]
+
+[nfs-server]
+group = "Network, files and mail"
+packages = "nfs-kernel-server"
+use = ["echo '/srv localhost(ro)' >> /etc/exports", "exportfs -ra"]
+
+[vsftpd]
+group = "Network, files and mail"
+repair = "sed -i 's/^listen=NO/listen=YES/; s/^listen_ipv6=YES/listen_ipv6=NO/' /etc/vsftpd.conf"
+use = []
+
+[glusterfs]
+group = "Network, files and mail"
+packages = "glusterfs-server"
+units = "glusterd"
+use = ["gluster volume list"]
+
+[postfix]
+group = "Network, files and mail"
+use = ["postconf -e myhostname=demo.example.org", "echo hello | sendmail root"]
+
+[dovecot]
+group = "Network, files and mail"
+repair = "sed -i 's/^#*listen = .*/listen = */' /etc/dovecot/dovecot.conf"
+packages = "dovecot-imapd"
+use = ["doveadm who"]
+
+# --------------------------------------------- Virtual machines and backups
+
+[libvirt]
+group = "Virtual machines and backups"
+packages = "qemu-system-x86 libvirt-daemon-system virtinst"
+units = "libvirtd"
+use = ["virsh net-start default", "qemu-img create -f qcow2 /var/lib/libvirt/images/vm1.qcow2 10M", "virt-install --name vm1 --memory 64 --disk /var/lib/libvirt/images/vm1.qcow2 --import --osinfo generic --noautoconsole --virt-type qemu --graphics none"]
+
+[borgmatic]
+group = "Virtual machines and backups"
+units = "borgmatic.timer"
+use = ["borgmatic config generate"]
+
+[bacula-fd]
+group = "Virtual machines and backups"
+packages = "bacula-client"
+use = []
+
+[pacemaker]
+group = "Virtual machines and backups"
+packages = "pacemaker corosync pcs"
+units = "corosync pacemaker"
+use = ["crm_mon -1"]

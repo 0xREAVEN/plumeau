@@ -240,6 +240,11 @@ SHARED = {
         # ... and caches of libraries
         "~/.cache/js-v8flags",
         "~/.cache/menus",
+        # DevOps tools (2026-12-23): each of these is used by several tools, and
+        # most hold the user's passwords and keys
+        "~/.ansible",
+        "~/.terraform.d",
+        "~/.vault-token",
         # Comparison of every format (2026-12-23), see
         # tools/leftover-survey/ACROSS-FORMATS.md: desktops and KDE families...
         "~/.cache/deepin",

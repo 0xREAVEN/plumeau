@@ -144,7 +144,10 @@ def test_notes_say_how_to_restore_and_reinstall() -> None:
 
     assert clean.notes(selected, backup) == [
         f"Backup of the system files: {backup}",
-        f"To put them back: sudo tar -xzf {backup} -C /",
+        (
+            f"To put them back: sudo tar -xzf {backup} -C / "
+            "--acls --xattrs --xattrs-include='*' --selinux"
+        ),
         (
             "To install vlc again and get back the configuration files, use: "
             "sudo apt install -o Dpkg::Options::=--force-confmiss vlc"
