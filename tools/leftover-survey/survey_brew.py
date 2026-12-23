@@ -30,6 +30,7 @@ For each package, in a fresh container:
 import argparse
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -46,6 +47,7 @@ from survey import (
     fetch_json,
     human,
     in_parallel,
+    low_disk,
     new_roots,
     run_container,
     snapshot,
@@ -159,6 +161,8 @@ def cmd_run(args: argparse.Namespace) -> None:
     here = os.path.dirname(os.path.abspath(__file__))
 
     def work(package: str, slot: int) -> str:
+        while low_disk(4):  # wait for others to end, and free their space
+            time.sleep(5)
         # a library that is already there could not be measured
         image = PREINSTALLED if common and package not in common else IMAGE
         script = ["python3", "/survey/survey_brew.py", "inside", package]
@@ -193,6 +197,9 @@ def brew(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
         errors="replace",
         stdin=subprocess.DEVNULL,
     )
+    if args[0] == "install":
+        # free the disk at once: big packages take gigabytes twice otherwise
+        shutil.rmtree("/brew-cache/downloads", ignore_errors=True)
     if check and result.returncode != 0:
         sys.exit(f"brew {' '.join(args)} failed:\n{result.stderr[-3000:]}")
     return result
@@ -207,8 +214,9 @@ def prefix_snapshot() -> dict[str, int]:
     """
     found: dict[str, int] = {}
     folders: set[str] = set()  # folders with a working link
-    # the packages themselves, Homebrew's own code and its own records
-    skipped = {f"{PREFIX}/{name}" for name in ("Cellar", "Homebrew", "var/homebrew")}
+    # the packages themselves, the links to them, Homebrew's own code and records
+    ours = ("Cellar", "opt", "Homebrew", "var/homebrew")
+    skipped = {f"{PREFIX}/{name}" for name in ours}
     cellar = f"{PREFIX}/Cellar/"
     for root, dirs, files in os.walk(PREFIX):
         dirs[:] = [d for d in dirs if os.path.join(root, d) not in skipped]
@@ -427,7 +435,12 @@ def cmd_report(args: argparse.Namespace) -> None:
                     text = f"`{i['path']}` ({human(i['size'])})"
                     texts.append(text + ("*" if i.get("named_in_test") else ""))
         prefix = [f"`{i['path'][2:]}` ({human(i['size'])})" for i in data["prefix"]]
-        cells = " | ".join(cell(c) for c in (own, prefix, tested, sorted(shared)))
+        # a few packages leave a hundred files: the raw results have them all
+        columns = [
+            c[:15] + [f"and {len(c) - 15} more"] * (len(c) > 15)
+            for c in (own, prefix, tested, sorted(shared))
+        ]
+        cells = " | ".join(cell(c) for c in columns)
         print(f"| {data['package']} | {cells} |")
 
 
