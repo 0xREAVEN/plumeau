@@ -1,15 +1,18 @@
+import gettext
 import io
 import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
 import pytest
 
-from plumeau import cli, deb, flatpak, rpm
-from plumeau.model import Caution, Confidence, Residue
+import plumeau
+from plumeau import cli, deb, flatpak, rpm, selection
+from plumeau.model import Caution, Confidence, Residue, to_json
 
 # Tests never run the real backends: they replace them with fakes.
 
@@ -533,3 +536,16 @@ def test_scan_into_a_full_disk_says_so() -> None:
 
     assert result.returncode == 1
     assert result.stderr == "plumeau: [Errno 28] No space left on device\n"
+
+
+def test_confidence_is_translated_in_the_list_but_not_in_the_json(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    locale = Path(plumeau.__file__).parent / "locale"
+    french = gettext.translation("plumeau", locale, languages=["fr"])
+    monkeypatch.setattr(selection, "_", french.gettext)
+    unsure = replace(residue("/etc/b", None), confidence=Confidence.LIKELY)
+
+    assert ", probable, " in cli.table([unsure])
+    # Scripts read the JSON: its values must not depend on the language.
+    assert '"confidence": "likely"' in to_json([unsure])

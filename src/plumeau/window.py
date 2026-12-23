@@ -26,7 +26,14 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from plumeau import _, deb, plugins, rpm
 from plumeau.clean import check_as_root, clean, notes
 from plumeau.model import Caution, Confidence, Residue
-from plumeau.selection import human_size, preselected, shown, shown_path, summary
+from plumeau.selection import (
+    confidence_text,
+    human_size,
+    preselected,
+    shown,
+    shown_path,
+    summary,
+)
 
 # Unique name of the application on the desktop. A part may not start with
 # a digit, hence the "_" before 0xREAVEN (the Flathub convention).
@@ -93,14 +100,6 @@ def confidence_tag(confidence: Confidence) -> Any:
         Confidence.UNCERTAIN: None,
     }[confidence]
     return tag(confidence_text(confidence), style)
-
-
-def confidence_text(confidence: Confidence) -> str:
-    return {
-        Confidence.CERTAIN: _("certain"),
-        Confidence.LIKELY: _("likely"),
-        Confidence.UNCERTAIN: _("uncertain"),
-    }[confidence]
 
 
 def confidence_help() -> Any:

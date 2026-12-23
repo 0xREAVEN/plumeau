@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plumeau\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 17:02+0000\n"
+"POT-Creation-Date: 2026-12-23 17:11+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -142,7 +142,7 @@ msgstr "Rien n'a été supprimé."
 msgid "plumeau: not removed: {error}"
 msgstr "plumeau : non supprimé : {error}"
 
-#: src/plumeau/cli.py:160 src/plumeau/window.py:603 src/plumeau/window.py:610
+#: src/plumeau/cli.py:160 src/plumeau/window.py:602 src/plumeau/window.py:609
 msgid "Done."
 msgstr "Terminé."
 
@@ -154,16 +154,16 @@ msgstr "Supprimer ? [o/N] "
 msgid "No leftovers found."
 msgstr "Aucun résidu trouvé."
 
-#: src/plumeau/cli.py:203 src/plumeau/window.py:366
+#: src/plumeau/cli.py:203 src/plumeau/window.py:365
 msgid "Unknown origin"
 msgstr "Origine inconnue"
 
-#: src/plumeau/cli.py:210 src/plumeau/window.py:162 src/plumeau/window.py:512
+#: src/plumeau/cli.py:210 src/plumeau/window.py:161 src/plumeau/window.py:511
 #, python-brace-format
 msgid "{name}, third-party plugin"
 msgstr "{name}, greffon tiers"
 
-#: src/plumeau/cli.py:219
+#: src/plumeau/cli.py:220
 #, python-brace-format
 msgid "Leftovers: {count}, total size: {total}"
 msgstr "Résidus : {count}, taille totale : {total}"
@@ -280,28 +280,28 @@ msgstr ""
 msgid "Selected: {count} of {total}, {size}"
 msgstr "Sélection : {count} sur {total}, {size}"
 
+#: src/plumeau/selection.py:40
+msgid "certain"
+msgstr "certain"
+
+#: src/plumeau/selection.py:41
+msgid "likely"
+msgstr "probable"
+
+#: src/plumeau/selection.py:42
+msgid "uncertain"
+msgstr "incertain"
+
 #: src/plumeau/system.py:61
 #, python-brace-format
 msgid "its folder {folder} is a link, or others can change it"
 msgstr "son dossier {folder} est un lien, ou d'autres peuvent le modifier"
 
-#: src/plumeau/system.py:175
+#: src/plumeau/system.py:177
 msgid "Cancelled: system files kept."
 msgstr "Annulé : fichiers système conservés."
 
-#: src/plumeau/window.py:100
-msgid "certain"
-msgstr "certain"
-
-#: src/plumeau/window.py:101
-msgid "likely"
-msgstr "probable"
-
-#: src/plumeau/window.py:102
-msgid "uncertain"
-msgstr "incertain"
-
-#: src/plumeau/window.py:113
+#: src/plumeau/window.py:112
 msgid ""
 "Your system confirms that the software was uninstalled. It cannot know "
 "whether you still want its files: check before removing. Only this level can "
@@ -311,13 +311,13 @@ msgstr ""
 "savoir si vous voulez encore ses fichiers : vérifiez avant de supprimer. "
 "Seul ce niveau peut être coché d'avance."
 
-#: src/plumeau/window.py:118
+#: src/plumeau/window.py:117
 msgid "Several clues agree, but nothing confirms it. Never ticked in advance."
 msgstr ""
 "Plusieurs indices concordent, mais rien ne le confirme. Jamais coché "
 "d'avance."
 
-#: src/plumeau/window.py:121
+#: src/plumeau/window.py:120
 msgid ""
 "Unknown origin, or a single clue. Never ticked in advance: when in doubt, "
 "keep it."
@@ -325,51 +325,51 @@ msgstr ""
 "Origine inconnue, ou un seul indice. Jamais coché d'avance : dans le doute, "
 "gardez-le."
 
-#: src/plumeau/window.py:126
+#: src/plumeau/window.py:125
 msgid "What do “certain”, “likely” and “uncertain” mean?"
 msgstr "Que veulent dire « certain », « probable » et « incertain » ?"
 
-#: src/plumeau/window.py:158 src/plumeau/window.py:497
+#: src/plumeau/window.py:157 src/plumeau/window.py:496
 msgid "May hold data you care about"
 msgstr "Peut contenir des données importantes pour vous"
 
-#: src/plumeau/window.py:160 src/plumeau/window.py:505
+#: src/plumeau/window.py:159 src/plumeau/window.py:504
 msgid "Removing it will need administrator rights"
 msgstr "Sa suppression demandera les droits d'administrateur"
 
-#: src/plumeau/window.py:191
+#: src/plumeau/window.py:190
 msgid "Leftovers of uninstalled software"
 msgstr "Restes des logiciels désinstallés"
 
-#: src/plumeau/window.py:195
+#: src/plumeau/window.py:194
 msgid "Scan again"
 msgstr "Relancer l'analyse"
 
-#: src/plumeau/window.py:206 src/plumeau/window.py:583
+#: src/plumeau/window.py:205 src/plumeau/window.py:582
 msgid "Removing…"
 msgstr "Suppression…"
 
-#: src/plumeau/window.py:210
+#: src/plumeau/window.py:209 src/plumeau/window.py:333
 msgid "Scan failed"
 msgstr "L'analyse a échoué"
 
-#: src/plumeau/window.py:212
+#: src/plumeau/window.py:211
 msgid "Try again"
 msgstr "Réessayer"
 
-#: src/plumeau/window.py:218 src/plumeau/window.py:352
+#: src/plumeau/window.py:217 src/plumeau/window.py:351
 msgid "No leftovers found"
 msgstr "Aucun résidu trouvé"
 
-#: src/plumeau/window.py:224
+#: src/plumeau/window.py:223
 msgid "Remove…"
 msgstr "Supprimer…"
 
-#: src/plumeau/window.py:249 src/plumeau/window.py:327
+#: src/plumeau/window.py:248 src/plumeau/window.py:326
 msgid "Find leftovers"
 msgstr "Chercher les résidus"
 
-#: src/plumeau/window.py:251
+#: src/plumeau/window.py:250
 msgid ""
 "Look for files left behind by software you uninstalled. Scanning changes "
 "nothing and needs no password."
@@ -377,41 +377,41 @@ msgstr ""
 "Cherche les fichiers laissés par les logiciels que vous avez désinstallés. "
 "L'analyse ne modifie rien et ne demande aucun mot de passe."
 
-#: src/plumeau/window.py:255
+#: src/plumeau/window.py:254
 msgid "Scan"
 msgstr "Analyser"
 
-#: src/plumeau/window.py:265 src/plumeau/window.py:291
-#: src/plumeau/window.py:447
+#: src/plumeau/window.py:264 src/plumeau/window.py:290
+#: src/plumeau/window.py:446
 msgid "Scanning…"
 msgstr "Analyse en cours…"
 
-#: src/plumeau/window.py:265
+#: src/plumeau/window.py:264
 msgid "Nothing is changed."
 msgstr "Rien n'est modifié."
 
-#: src/plumeau/window.py:270 src/plumeau/window.py:567
+#: src/plumeau/window.py:269 src/plumeau/window.py:566
 msgid "Cancel"
 msgstr "Annuler"
 
-#: src/plumeau/window.py:347
+#: src/plumeau/window.py:346
 msgid "Nothing was left behind by uninstalled software."
 msgstr "Les logiciels désinstallés n'ont rien laissé derrière eux."
 
-#: src/plumeau/window.py:375 src/plumeau/window.py:390
+#: src/plumeau/window.py:374 src/plumeau/window.py:389
 #, python-brace-format
 msgid "Leftovers found: {count}"
 msgstr "Résidus trouvés : {count}"
 
-#: src/plumeau/window.py:409
+#: src/plumeau/window.py:408
 msgid "Check with the administrator password…"
 msgstr "Vérifier avec le mot de passe administrateur…"
 
-#: src/plumeau/window.py:422
+#: src/plumeau/window.py:421
 msgid "Check the system files?"
 msgstr "Vérifier les fichiers système ?"
 
-#: src/plumeau/window.py:424
+#: src/plumeau/window.py:423
 msgid ""
 "Some configuration files of removed packages are in folders that only the "
 "administrator can open, so plumeau could not tell whether they are "
@@ -424,20 +424,20 @@ msgstr ""
 "passe administrateur. Rien n'est modifié. Si vous passez, les autres "
 "résultats restent tels quels."
 
-#: src/plumeau/window.py:431
+#: src/plumeau/window.py:430
 msgid "Skip"
 msgstr "Passer"
 
-#: src/plumeau/window.py:432
+#: src/plumeau/window.py:431
 msgid "Check"
 msgstr "Vérifier"
 
-#: src/plumeau/window.py:556
+#: src/plumeau/window.py:555
 #, python-brace-format
 msgid "To the trash: {count}"
 msgstr "À la corbeille : {count}"
 
-#: src/plumeau/window.py:560
+#: src/plumeau/window.py:559
 #, python-brace-format
 msgid ""
 "Backed up in /var/backups/plumeau, then deleted: {count}. Your administrator "
@@ -446,23 +446,23 @@ msgstr ""
 "Sauvegardés dans /var/backups/plumeau, puis supprimés : {count}. Votre mot "
 "de passe administrateur sera demandé."
 
-#: src/plumeau/window.py:565
+#: src/plumeau/window.py:564
 msgid "Remove the selected leftovers?"
 msgstr "Supprimer les résidus sélectionnés ?"
 
-#: src/plumeau/window.py:568
+#: src/plumeau/window.py:567
 msgid "Remove"
 msgstr "Supprimer"
 
-#: src/plumeau/window.py:603
+#: src/plumeau/window.py:602
 msgid "Some leftovers were not removed"
 msgstr "Certains résidus n'ont pas été supprimés"
 
-#: src/plumeau/window.py:607
+#: src/plumeau/window.py:606
 msgid "Close"
 msgstr "Fermer"
 
-#: src/plumeau/window.py:625
+#: src/plumeau/window.py:624
 msgid "plumeau-gtk needs a graphical session. In a terminal, use: plumeau scan"
 msgstr ""
 "plumeau-gtk a besoin d'une session graphique. Dans un terminal, utilisez : "

@@ -34,6 +34,15 @@ def summary(selected: list[Residue], total: int) -> str:
     )
 
 
+def confidence_text(confidence: Confidence) -> str:
+    """Return the level in the language of the user. The JSON stays in English."""
+    return {
+        Confidence.CERTAIN: _("certain"),
+        Confidence.LIKELY: _("likely"),
+        Confidence.UNCERTAIN: _("uncertain"),
+    }[confidence]
+
+
 def human_size(size: float) -> str:
     """Return a size in bytes as text, e.g. 48213 -> "48.2 kB"."""
     for unit in ["B", "kB", "MB"]:
