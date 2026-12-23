@@ -69,6 +69,10 @@ figure can be traced back to what was measured.
 - `snap-home-permissions.json`: the 64 snaps, of the 9807 in the store for a
   PC on 2026-12-22, that ask to write to given places of the home
   (`personal-files`), and these places.
+- `base-files-debian.txt`: what a new user has in their home before any app, on
+  28 systems of the Debian family (`survey_desktop.py base`). The tests refuse a
+  definition that claims one of these paths. `raw-results-base-debian-2026-12-23.tar.gz`:
+  `results-desktop/`, the full lists behind `../BASE-FILES-DEBIAN.md`.
 - `SHA256SUMS`: checksums of these archives and of the package map (`sha256sum -c SHA256SUMS`).
 
 To read them with the scripts:
