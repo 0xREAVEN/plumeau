@@ -121,16 +121,24 @@ DISTROS = {
 FROM archlinux:latest
 RUN printf '[multilib]\\nInclude = /etc/pacman.d/mirrorlist\\n' >> /etc/pacman.conf \\
     && pacman -Syu --noconfirm xorg-server-xvfb xorg-xauth dbus python procps-ng \\
+       libeatmydata \\
     && pacman -Scc --noconfirm
 """
         + HOME_FOLDERS,
         volume="plumeau-survey-pacman",
         cache="/var/cache/pacman/pkg",
         results="results-native",
-        install="pacman --noconfirm -Syu --needed {}",
+        install="eatmydata pacman --noconfirm -Syu --needed {}",
         files="pacman -Qlq {}",
-        remove="pacman --noconfirm -Rns {}",
-        preinstall="pacman --noconfirm -Syu --needed {} && pacman -Scc --noconfirm",
+        remove="eatmydata pacman --noconfirm -Rns {}",
+        # Once the common libraries are there, turn off the hooks that rebuild
+        # lists in /usr after each install (icons, file types, hardware): minutes
+        # of work on a busy machine, for files that are not compared
+        preinstall="pacman --noconfirm -Syu --needed {} && pacman -Scc --noconfirm "
+        "&& mkdir -p /etc/pacman.d/hooks && cd /etc/pacman.d/hooks "
+        "&& for hook in 25-systemd-catalog 25-systemd-hwdb 30-update-mime-database "
+        "60-depmod gtk-update-icon-cache update-desktop-database; "
+        "do ln -s /dev/null $hook.hook; done",
         owned="pacman -Qlq",
     ),
     "debian": Distro(
@@ -337,12 +345,15 @@ def cmd_run(args: argparse.Namespace) -> None:
             print(f"   {package}: low disk space, emptying the package cache first")
             docker("volume", "rm", "-f", volume, capture_output=True)
         proxy = ["-e", f"http_proxy={args.apt_proxy}"] if args.apt_proxy else []
+        # Docker's default isolation refuses the sandbox of Chromium and Electron
+        app_sandbox = ["--security-opt", "seccomp=unconfined"]
         # Default Docker isolation; the container runs as root only for
         # the package manager, the app itself runs as the ordinary user "tester".
         output, error = run_container(
             [
                 *proxy,
                 *cache,
+                *(app_sandbox if args.app_sandbox else []),
                 "-v",
                 f"{here}:/survey:ro",
                 image,
@@ -766,6 +777,17 @@ SHARED = {
     "~/.local/share/containers",  # Podman's containers and images
     "~/.subversion",  # settings and saved passwords of svn
     "~/snap",  # the data of every snap
+    # Arch and AUR survey (2026-12-23): libraries...
+    "~/.cache/JNA",  # lets Java apps call the system
+    "~/.cache/python-entrypoints",
+    "~/.cache/snowflake",  # database driver, in telegraf, grafana...
+    "~/.config/configstore",  # npm library
+    "~/.log",  # logs of the whole UKUI desktop, and of a2jmidid
+    # ... and the user's own: what they typed, and the keys of their phones
+    "~/.android",
+    "~/.node_repl_history",
+    "~/.python_history",
+    "~/.sqlite_history",
 }
 
 
@@ -822,6 +844,11 @@ def main() -> None:
         "--no-cache",
         action="store_true",
         help="keep no downloaded package (the image uses a local mirror)",
+    )
+    run.add_argument(
+        "--app-sandbox",
+        action="store_true",
+        help="let apps start their own sandbox (Chromium, Electron)",
     )
     inside = sub.add_parser("inside")  # used by `run`, inside the container
     inside.add_argument("package")

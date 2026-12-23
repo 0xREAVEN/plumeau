@@ -20,6 +20,9 @@ action, asked to quit (SIGTERM, as when closing its window), then removed
 home folder afterwards counts. What a Flatpak only **declares** it may write
 is listed apart.
 
+The rest of Arch, 17,397 official and AUR packages, and a second measure of its
+apps: see [FINDINGS-arch.md](FINDINGS-arch.md) (2026-12-23).
+
 Homebrew packages, which Bazzite users install: see
 [FINDINGS-homebrew.md](FINDINGS-homebrew.md) (3139 packages, 2026-12-23). Nix and Guix, which also run on any distribution:
 see [FINDINGS-nix-guix.md](FINDINGS-nix-guix.md) (4367 packages, 2026-12-23).

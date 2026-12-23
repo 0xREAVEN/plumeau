@@ -197,6 +197,17 @@ SHARED = {
         "~/.local/share/umu",  # Windows games: Lutris, Heroic, Bottles...
         "~/.local/share/wallpapers",
         "~/.local/share/zsh",
+        # Arch and AUR survey (2026-12-23): libraries...
+        "~/.cache/JNA",  # lets Java apps call the system
+        "~/.cache/python-entrypoints",
+        "~/.cache/snowflake",  # database driver, in telegraf, grafana...
+        "~/.config/configstore",  # npm library
+        "~/.log",  # logs of the whole UKUI desktop, and of a2jmidid
+        # ... and the user's own: what they typed, and the keys of their phones
+        "~/.android",
+        "~/.node_repl_history",
+        "~/.python_history",
+        "~/.sqlite_history",
         # Flatpak data: the Flatpak plugin handles it.
         "~/.var",
         "~/.gnupg",
