@@ -6,6 +6,10 @@
 #   starts it already.
 # repair: command to run after the installation, before starting the service:
 #   the computer of the survey had no IPv6, which some default settings need.
+# seconds: how long a command may last; default: 120.
+# env: variables for the installation.
+# install, remove, purge: commands that replace those of apt, for software
+#   installed by a script of its publisher.
 # use: commands typed as root once it runs.
 
 # ---------------------------------------------------------------- Containers
@@ -501,3 +505,1111 @@ group = "Virtual machines and backups"
 packages = "pacemaker corosync pcs"
 units = "corosync pacemaker"
 use = ["crm_mon -1"]
+
+# ------------------------------------------------- Web servers and proxies
+
+[lighttpd]
+group = "Web servers and proxies"
+repair = "sed -i /use-ipv6/d /etc/lighttpd/lighttpd.conf"
+use = ["lighttpd-enable-mod status", "systemctl restart lighttpd", "curl -s localhost"]
+
+[privoxy]
+group = "Web servers and proxies"
+repair = "sed -i '/::1/d' /etc/privoxy/config"
+use = ["curl -s -x localhost:8118 http://web:8080/"]
+
+[tinyproxy]
+group = "Web servers and proxies"
+use = ["curl -s -x localhost:8888 http://web:8080/"]
+
+[uwsgi]
+group = "Web servers and proxies"
+packages = "uwsgi uwsgi-plugin-python3"
+use = ["printf '[uwsgi]\\nsocket=127.0.0.1:9000\\n' > /etc/uwsgi/apps-available/a.ini", "ln -s ../apps-available/a.ini /etc/uwsgi/apps-enabled/a.ini", "systemctl restart uwsgi"]
+
+[hitch]
+group = "Web servers and proxies"
+use = ["hitch --version"]
+
+[stunnel]
+group = "Web servers and proxies"
+packages = "stunnel4"
+units = "stunnel4"
+use = ["openssl req -new -x509 -nodes -subj /CN=demo -keyout /etc/stunnel/demo.pem -out /etc/stunnel/demo.crt", "printf '[a]\\naccept=127.0.0.1:4433\\nconnect=web:8080\\ncert=/etc/stunnel/demo.crt\\nkey=/etc/stunnel/demo.pem\\n' > /etc/stunnel/a.conf", "systemctl restart stunnel4"]
+
+[shellinabox]
+group = "Web servers and proxies"
+use = ["curl -sk https://localhost:4200"]
+
+["caddy.com"]
+group = "Web servers and proxies"
+repository = "caddy"
+packages = "caddy"
+units = "caddy"
+use = ["curl -s localhost", "caddy reload --config /etc/caddy/Caddyfile"]
+
+["haproxy.net"]
+group = "Web servers and proxies"
+repository = "haproxy"
+packages = "haproxy=3.2.*"
+units = "haproxy"
+use = ["haproxy -c -f /etc/haproxy/haproxy.cfg"]
+
+
+# ---------------------------------------------------- Databases and queues
+
+["postgresql.org"]
+group = "Databases and queues"
+repository = "pgdg"
+packages = "postgresql-18 postgresql-client-18 postgresql-common postgresql-client-common"
+units = "postgresql"
+use = ["runuser -u postgres -- createdb demo", "runuser -u postgres -- psql -c 'create table a (b int)' demo"]
+
+["mariadb.org"]
+group = "Databases and queues"
+repository = "mariadb"
+packages = "mariadb-server"
+units = "mariadb"
+use = ["mariadb -e 'create database demo'"]
+
+[clickhouse]
+group = "Databases and queues"
+repository = "clickhouse"
+packages = "clickhouse-server clickhouse-client"
+units = "clickhouse-server"
+use = ["sleep 5", "clickhouse-client -q 'create table a (b Int8) engine=MergeTree order by b'"]
+
+[neo4j]
+group = "Databases and queues"
+repository = "neo4j"
+use = ["sleep 15", "neo4j status"]
+
+[opensearch]
+group = "Databases and queues"
+repository = "opensearch"
+env = "OPENSEARCH_INITIAL_ADMIN_PASSWORD=Demo-Survey-2026!"
+use = ["curl -s localhost:9200"]
+
+[pgbouncer]
+group = "Databases and queues"
+use = ["systemctl status pgbouncer"]
+
+[pgpool2]
+group = "Databases and queues"
+use = ["pgpool --version"]
+
+[pgbackrest]
+group = "Databases and queues"
+use = ["pgbackrest version"]
+
+[barman]
+group = "Databases and queues"
+use = ["runuser -u barman -- barman list-servers"]
+
+[patroni]
+group = "Databases and queues"
+use = ["patronictl version"]
+
+[firebird]
+group = "Databases and queues"
+packages = "firebird4.0-server"
+units = "firebird4.0"
+use = ["echo \"create database '/var/lib/firebird/4.0/data/demo.fdb';\" | isql-fb -user sysdba"]
+
+[zookeeper]
+group = "Databases and queues"
+packages = "zookeeperd"
+units = "zookeeper"
+use = ["sleep 5", "/usr/share/zookeeper/bin/zkCli.sh create /a b"]
+
+[nats-server]
+group = "Databases and queues"
+use = ["nats-server --version"]
+
+[beanstalkd]
+group = "Databases and queues"
+use = []
+
+[gearman]
+group = "Databases and queues"
+packages = "gearman-job-server gearman-tools"
+units = "gearman-job-server"
+use = ["gearadmin --status"]
+
+
+# ----------------------------------------------------- Monitoring and logs
+
+[nagios]
+group = "Monitoring and logs"
+packages = "nagios4 apache2"
+units = "nagios4"
+use = ["nagios4 -v /etc/nagios4/nagios.cfg"]
+
+[cacti]
+group = "Monitoring and logs"
+packages = "cacti mariadb-server"
+units = "apache2"
+use = ["curl -s localhost/cacti/"]
+
+[smokeping]
+group = "Monitoring and logs"
+use = ["sleep 10"]
+
+[prometheus-blackbox-exporter]
+group = "Monitoring and logs"
+use = ["curl -s localhost:9115/metrics"]
+
+[prometheus-mysqld-exporter]
+group = "Monitoring and logs"
+use = []
+
+[prometheus-postgres-exporter]
+group = "Monitoring and logs"
+use = []
+
+[prometheus-pushgateway]
+group = "Monitoring and logs"
+use = ["echo 'a 1' | curl -s --data-binary @- localhost:9091/metrics/job/demo"]
+
+[graphite]
+group = "Monitoring and logs"
+packages = "graphite-carbon graphite-web"
+units = "carbon-cache"
+use = ["graphite-manage migrate --run-syncdb", "bash -c 'echo a.b 1 $(date +%s) > /dev/tcp/localhost/2003'"]
+
+[syslog-ng]
+group = "Monitoring and logs"
+use = ["logger hello"]
+
+[logwatch]
+group = "Monitoring and logs"
+use = ["logwatch --output stdout --range all"]
+
+[logcheck]
+group = "Monitoring and logs"
+use = ["runuser -u logcheck -- logcheck -o"]
+
+[victoria-metrics]
+group = "Monitoring and logs"
+use = ["curl -s localhost:8428/metrics"]
+
+[vnstat]
+group = "Monitoring and logs"
+use = ["vnstat"]
+
+[darkstat]
+group = "Monitoring and logs"
+use = []
+
+[smartmontools]
+group = "Monitoring and logs"
+units = "smartmontools"
+use = ["smartctl --scan"]
+
+[lm-sensors]
+group = "Monitoring and logs"
+use = ["sensors-detect --auto"]
+
+[rasdaemon]
+group = "Monitoring and logs"
+use = []
+
+[atop]
+group = "Monitoring and logs"
+use = ["atop -P CPU 1 1"]
+
+[nrpe]
+group = "Monitoring and logs"
+packages = "nagios-nrpe-server"
+units = "nagios-nrpe-server"
+use = []
+
+[nsca]
+group = "Monitoring and logs"
+use = []
+
+[pcp]
+group = "Monitoring and logs"
+units = "pmcd pmlogger"
+use = ["pminfo -f hinv.ncpu"]
+
+[arpwatch]
+group = "Monitoring and logs"
+use = []
+
+[logstash]
+group = "Monitoring and logs"
+repository = "elastic"
+use = ["/usr/share/logstash/bin/logstash-plugin list"]
+
+[metricbeat]
+group = "Monitoring and logs"
+repository = "elastic"
+use = ["metricbeat modules enable nginx"]
+
+[packetbeat]
+group = "Monitoring and logs"
+repository = "elastic"
+use = []
+
+[auditbeat]
+group = "Monitoring and logs"
+repository = "elastic"
+use = []
+
+[heartbeat]
+group = "Monitoring and logs"
+repository = "elastic"
+packages = "heartbeat-elastic"
+units = "heartbeat-elastic"
+use = []
+
+[apm-server]
+group = "Monitoring and logs"
+repository = "elastic"
+use = []
+
+[influxdb1]
+group = "Monitoring and logs"
+repository = "influxdata"
+packages = "influxdb"
+units = "influxdb"
+use = ["influx -execute 'create database demo'"]
+
+[tempo]
+group = "Monitoring and logs"
+repository = "grafana"
+use = []
+
+[mimir]
+group = "Monitoring and logs"
+repository = "grafana"
+use = []
+
+[pyroscope]
+group = "Monitoring and logs"
+repository = "grafana"
+use = []
+
+[fluent-bit]
+group = "Monitoring and logs"
+repository = "fluentbit"
+use = []
+
+[vector]
+group = "Monitoring and logs"
+repository = "vector"
+use = ["vector validate"]
+
+[datadog-agent]
+group = "Monitoring and logs"
+repository = "datadog"
+use = ["datadog-agent version"]
+
+[falco]
+group = "Monitoring and logs"
+repository = "falco"
+use = ["falco --version"]
+
+[monitorix]
+group = "Monitoring and logs"
+use = []
+
+[netdata]
+group = "Monitoring and logs"
+install = "curl -fsSL https://get.netdata.cloud/kickstart.sh -o /tmp/k.sh && sh /tmp/k.sh --non-interactive --native-only --disable-telemetry"
+remove = "apt-get remove -y --autoremove netdata netdata-repo"
+purge = "apt-get purge -y --autoremove netdata netdata-repo '~c'"
+use = ["sleep 10", "curl -s localhost:19999/api/v1/info"]
+
+
+# ----------------------------------------------------------- CI and forges
+
+[gitlab]
+group = "CI and forges"
+seconds = 900
+repository = "gitlab"
+packages = "gitlab-ce"
+units = "gitlab-runsvdir"
+use = ["gitlab-ctl reconfigure", "gitlab-ctl status"]
+
+[gitolite]
+group = "CI and forges"
+packages = "gitolite3"
+units = ""
+use = ["runuser -u gitolite3 -- gitolite setup -a admin", "su -s /bin/sh gitolite3 -c 'gitolite setup -a admin'"]
+
+[gitweb]
+group = "CI and forges"
+packages = "gitweb apache2"
+units = "apache2"
+use = ["git init --bare /var/lib/git/demo.git"]
+
+[cgit]
+group = "CI and forges"
+packages = "cgit git apache2"
+units = "apache2"
+use = ["git init --bare /srv/git/demo.git"]
+
+[buildbot]
+group = "CI and forges"
+use = ["buildbot create-master /var/lib/buildbot/masters/demo"]
+
+[docker-registry]
+group = "CI and forges"
+use = ["curl -s localhost:5000/v2/"]
+
+[apt-cacher-ng]
+group = "CI and forges"
+use = ["curl -s localhost:3142/acng-report.html"]
+
+[aptly]
+group = "CI and forges"
+use = ["aptly repo create demo"]
+
+[reprepro]
+group = "CI and forges"
+use = ["mkdir -p /srv/repo/conf && printf 'Codename: a\\nComponents: main\\nArchitectures: amd64\\n' > /srv/repo/conf/distributions && reprepro -b /srv/repo export"]
+
+[subversion]
+group = "CI and forges"
+use = ["mkdir -p /srv/svn && svnadmin create /srv/svn/demo"]
+
+[nodejs]
+group = "CI and forges"
+repository = "nodesource"
+packages = "nodejs"
+use = ["npm install -g http-server", "npx --yes cowsay hi"]
+
+
+# ----------------------------------------------- Configuration and secrets
+
+[puppetserver]
+group = "Configuration and secrets"
+use = ["puppetserver ca list", "puppetserver ca generate --certname demo"]
+
+[openvox-agent]
+group = "Configuration and secrets"
+repository = "openvox"
+use = ["/opt/puppetlabs/bin/puppet apply -e 'notify{\"hi\":}'"]
+
+[openvox-server]
+group = "Configuration and secrets"
+repository = "openvox"
+use = ["/opt/puppetlabs/bin/puppetserver ca setup"]
+
+[salt-master]
+group = "Configuration and secrets"
+repository = "salt"
+use = ["salt-key -L", "salt-key --gen-keys=demo"]
+
+[cfengine3]
+group = "Configuration and secrets"
+use = ["cf-key", "cf-agent --version"]
+
+[etckeeper]
+group = "Configuration and secrets"
+packages = "etckeeper git"
+units = "etckeeper.timer"
+use = ["git config --global user.email a@example.org", "git config --global user.name A", "touch /etc/demo.conf", "etckeeper commit demo"]
+
+[cloud-init]
+group = "Configuration and secrets"
+units = "cloud-init"
+use = ["cloud-init status"]
+
+[ansible]
+group = "Configuration and secrets"
+use = ["ansible localhost -m ping", "ansible localhost -m copy -a 'content=a dest=/etc/ansible/facts.d/a.fact'", "ansible-galaxy collection install ansible.posix -p /etc/ansible/collections", "ansible-config init --disabled > /etc/ansible/ansible.cfg"]
+
+[step-ca]
+group = "Configuration and secrets"
+repository = "smallstep"
+packages = "step-ca step-cli"
+use = ["step ca init --name demo --dns localhost --address :9000 --provisioner admin --password-file /etc/hostname"]
+
+[foreman-proxy]
+group = "Configuration and secrets"
+repository = "foreman"
+use = []
+
+[packer]
+group = "Configuration and secrets"
+repository = "hashicorp"
+use = ["packer plugins installed"]
+
+[terraform]
+group = "Configuration and secrets"
+repository = "hashicorp"
+use = ["mkdir -p /srv/tf && cd /srv/tf && printf 'resource \"terraform_data\" \"a\" {}' > main.tf && terraform init && terraform apply -auto-approve"]
+
+[azure-cli]
+group = "Configuration and secrets"
+repository = "microsoft"
+use = ["az version", "az config set core.collect_telemetry=false"]
+
+[google-cloud-cli]
+group = "Configuration and secrets"
+repository = "google"
+use = ["gcloud version", "gcloud config set project demo"]
+
+[powershell]
+group = "Configuration and secrets"
+repository = "microsoft"
+use = ["pwsh -c 'Get-Date'", "pwsh -c 'Set-PSRepository PSGallery -InstallationPolicy Trusted'"]
+
+[aws-cli]
+group = "Configuration and secrets"
+install = "apt-get install -y unzip && cd /var/tmp && curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o a.zip && unzip -q a.zip && ./aws/install && rm -r a.zip aws"
+remove = "rm /usr/local/bin/aws /usr/local/bin/aws_completer && rm -rf /usr/local/aws-cli && apt-get purge -y --autoremove unzip"
+use = ["aws configure set region eu-west-3"]
+
+[rclone]
+group = "Configuration and secrets"
+install = "apt-get install -y unzip man-db && curl -fsSL https://rclone.org/install.sh -o /tmp/r.sh && bash /tmp/r.sh"
+remove = "rm /usr/bin/rclone /usr/local/share/man/man1/rclone.1 && apt-get purge -y --autoremove unzip man-db"
+use = ["rclone config create demo local"]
+
+
+# ----------------------------------------------------- Security and access
+
+[kerberos]
+group = "Security and access"
+packages = "krb5-kdc krb5-admin-server"
+units = "krb5-kdc"
+use = ["printf '[libdefaults]\\ndefault_realm=EXAMPLE.ORG\\n' > /etc/krb5.conf", "printf 'demo\\ndemo\\n' | kdb5_util create -s -r EXAMPLE.ORG", "kadmin.local -q 'addprinc -pw demo admin'", "systemctl restart krb5-kdc krb5-admin-server"]
+
+[samba-ad-dc]
+group = "Security and access"
+seconds = 400
+packages = "samba-ad-dc winbind krb5-user"
+units = "samba-ad-dc"
+use = ["systemctl stop smbd nmbd winbind samba-ad-dc", "rm /etc/samba/smb.conf", "samba-tool domain provision --realm=EXAMPLE.ORG --domain=EXAMPLE --adminpass=Demo-2026", "systemctl restart samba-ad-dc"]
+
+[freeipa-client]
+group = "Security and access"
+use = ["ipa-client-install --version"]
+
+[aide]
+group = "Security and access"
+packages = "aide aide-common"
+use = ["timeout 100 aideinit -y -f"]
+
+[rkhunter]
+group = "Security and access"
+seconds = 400
+use = ["rkhunter --propupd", "rkhunter --check --sk"]
+
+[chkrootkit]
+group = "Security and access"
+use = ["chkrootkit -q"]
+
+[tripwire]
+group = "Security and access"
+use = ["tripwire --version"]
+
+[samhain]
+group = "Security and access"
+use = ["samhain --version"]
+
+[lynis]
+group = "Security and access"
+use = ["lynis audit system --quick"]
+
+[suricata]
+group = "Security and access"
+use = ["suricata-update", "suricata --build-info"]
+
+[psad]
+group = "Security and access"
+packages = "psad rsyslog"
+units = "psad"
+use = ["psad --Status"]
+
+[sshguard]
+group = "Security and access"
+use = []
+
+[shorewall]
+group = "Security and access"
+use = ["cp /usr/share/doc/shorewall/examples/one-interface/* /etc/shorewall/", "sed -i s/^STARTUP_ENABLED=.*/STARTUP_ENABLED=Yes/ /etc/shorewall/shorewall.conf", "shorewall start"]
+
+[iptables-persistent]
+group = "Security and access"
+units = "netfilter-persistent"
+use = ["iptables -A INPUT -p tcp --dport 22 -j ACCEPT", "netfilter-persistent save"]
+
+[opensnitch]
+group = "Security and access"
+use = ["sleep 3"]
+
+[usbguard]
+group = "Security and access"
+use = ["usbguard generate-policy > /etc/usbguard/rules.conf"]
+
+[tor]
+group = "Security and access"
+units = "tor"
+use = ["sleep 10", "printf 'HiddenServiceDir /var/lib/tor/demo/\\nHiddenServicePort 80 127.0.0.1:80\\n' >> /etc/tor/torrc", "systemctl restart tor"]
+
+[i2pd]
+group = "Security and access"
+use = ["sleep 5"]
+
+[stubby]
+group = "Security and access"
+use = []
+
+[dnscrypt-proxy]
+group = "Security and access"
+use = ["dnscrypt-proxy -version"]
+
+[freeradius]
+group = "Security and access"
+use = ["radtest a b localhost 0 testing123"]
+
+[ocserv]
+group = "Security and access"
+use = []
+
+[tinc]
+group = "Security and access"
+use = ["mkdir -p /etc/tinc/demo/hosts && printf 'Name = a\\n' > /etc/tinc/demo/tinc.conf", "tincd -n demo -K < /dev/null"]
+
+[nebula]
+group = "Security and access"
+use = ["cd /etc/nebula && nebula-cert ca -name demo"]
+
+[n2n]
+group = "Security and access"
+use = []
+
+[xl2tpd]
+group = "Security and access"
+use = []
+
+[knockd]
+group = "Security and access"
+use = []
+
+[endlessh]
+group = "Security and access"
+use = []
+
+[unattended-upgrades]
+group = "Security and access"
+use = ["unattended-upgrade --dry-run"]
+
+[needrestart]
+group = "Security and access"
+use = ["needrestart -b"]
+
+[acct]
+group = "Security and access"
+use = ["lastcomm", "sa"]
+
+[opendkim]
+group = "Security and access"
+packages = "opendkim opendkim-tools"
+units = "opendkim"
+use = ["mkdir -p /etc/dkimkeys && opendkim-genkey -D /etc/dkimkeys -d example.org -s demo"]
+
+[fwknop]
+group = "Security and access"
+packages = "fwknop-server"
+units = "fwknop-server"
+use = ["fwknopd --fw-list"]
+
+["crowdsec.net"]
+group = "Security and access"
+repository = "crowdsec"
+packages = "crowdsec"
+units = "crowdsec"
+use = ["cscli hub list", "cscli decisions list"]
+
+[warp]
+group = "Security and access"
+repository = "cloudflarewarp"
+packages = "cloudflare-warp"
+units = "warp-svc"
+use = ["warp-cli --accept-tos status"]
+
+
+# ------------------------------------------------- Network, files and mail
+
+[isc-dhcp-server]
+group = "Network, files and mail"
+use = ["dhcpd -t"]
+
+[powerdns]
+group = "Network, files and mail"
+packages = "pdns-server pdns-backend-sqlite3"
+units = "pdns"
+use = ["pdnsutil create-zone example.org"]
+
+[knot]
+group = "Network, files and mail"
+use = ["knotc status"]
+
+[nsd]
+group = "Network, files and mail"
+use = ["nsd-control-setup", "nsd-control status"]
+
+[dnsdist]
+group = "Network, files and mail"
+use = []
+
+[frr]
+group = "Network, files and mail"
+use = ["vtysh -c 'show version'", "vtysh -c 'write memory'"]
+
+[bird2]
+group = "Network, files and mail"
+units = "bird"
+use = ["birdc show status"]
+
+[radvd]
+group = "Network, files and mail"
+use = []
+
+[avahi]
+group = "Network, files and mail"
+packages = "avahi-daemon"
+units = "avahi-daemon"
+use = []
+
+[ntpsec]
+group = "Network, files and mail"
+use = ["ntpq -p"]
+
+[openntpd]
+group = "Network, files and mail"
+use = ["ntpctl -s all"]
+
+[tftpd-hpa]
+group = "Network, files and mail"
+repair = "sed -i 's/\":69\"/\"0.0.0.0:69\"/' /etc/default/tftpd-hpa"
+use = ["touch /srv/tftp/a"]
+
+[proftpd]
+group = "Network, files and mail"
+packages = "proftpd-core"
+units = "proftpd"
+use = ["proftpd -t"]
+
+[pure-ftpd]
+group = "Network, files and mail"
+use = ["useradd ftpdemo", "printf 'a\\na\\n' | pure-pw useradd demo -u ftpdemo -d /srv/ftp", "userdel ftpdemo"]
+
+[rsync]
+group = "Network, files and mail"
+use = ["printf '[data]\\npath=/srv\\n' > /etc/rsyncd.conf", "systemctl restart rsync"]
+
+[syncthing]
+group = "Network, files and mail"
+units = "syncthing@root"
+use = ["sleep 10"]
+
+["syncthing.net"]
+group = "Network, files and mail"
+repository = "syncthing"
+packages = "syncthing"
+units = "syncthing@root"
+use = ["sleep 10"]
+
+[minidlna]
+group = "Network, files and mail"
+use = ["sleep 3"]
+
+[netatalk]
+group = "Network, files and mail"
+use = []
+
+[exim4]
+group = "Network, files and mail"
+repair = "sed -i \"s/^dc_local_interfaces=.*/dc_local_interfaces='127.0.0.1'/\" /etc/exim4/update-exim4.conf.conf"
+packages = "exim4-daemon-light"
+units = "exim4"
+use = ["echo hello | sendmail root"]
+
+[opensmtpd]
+group = "Network, files and mail"
+use = ["echo hello | sendmail root"]
+
+[rspamd]
+group = "Network, files and mail"
+use = ["rspamadm dkim_keygen -d example.org -s demo -k /var/lib/rspamd/dkim.key"]
+
+[spamassassin]
+group = "Network, files and mail"
+packages = "spamassassin spamd"
+units = "spamd"
+use = ["echo hello | spamc", "sa-learn --spam /etc/hostname"]
+
+[opendmarc]
+group = "Network, files and mail"
+use = []
+
+[amavisd-new]
+group = "Network, files and mail"
+units = "amavis"
+use = []
+
+[mailman3]
+group = "Network, files and mail"
+repair = "sed -i /::/d /etc/nginx/sites-available/default"
+packages = "mailman3-full"
+units = "mailman3"
+use = ["mailman info", "mailman create a@example.org"]
+
+[cyrus-imapd]
+group = "Network, files and mail"
+use = ["printf 'a\\n' | saslpasswd2 -p -c cyrus"]
+
+[roundcube]
+group = "Network, files and mail"
+packages = "roundcube roundcube-sqlite3"
+units = "apache2"
+use = ["curl -s localhost/roundcube/"]
+
+[courier-imap]
+group = "Network, files and mail"
+units = "courier-imap"
+use = []
+
+[postgrey]
+group = "Network, files and mail"
+use = []
+
+[prosody]
+group = "Network, files and mail"
+use = ["prosodyctl register a localhost b", "prosodyctl about"]
+
+[ejabberd]
+group = "Network, files and mail"
+use = ["ejabberdctl status", "ejabberdctl register a localhost b"]
+
+[coturn]
+group = "Network, files and mail"
+use = ["turnadmin -a -u a -r b -p c"]
+
+[mumble-server]
+group = "Network, files and mail"
+use = []
+
+[cups]
+group = "Network, files and mail"
+units = "cups"
+use = ["lpadmin -p demo -E -v file:///dev/null", "lp -d demo /etc/hostname"]
+
+[autofs]
+group = "Network, files and mail"
+use = ["echo '/net -hosts' > /etc/auto.master.d/net.autofs", "systemctl restart autofs"]
+
+[ceph]
+group = "Network, files and mail"
+packages = "ceph-mon ceph-osd ceph-mgr"
+use = ["ceph-authtool --create-keyring /etc/ceph/ceph.client.admin.keyring --gen-key -n client.admin"]
+
+[drbd]
+group = "Network, files and mail"
+packages = "drbd-utils"
+units = ""
+use = ["drbdadm --version"]
+
+[iscsi]
+group = "Network, files and mail"
+packages = "open-iscsi tgt"
+units = "iscsid tgt"
+use = ["tgtadm --lld iscsi --op new --mode target --tid 1 -T iqn.2026-01.org.example:a"]
+
+[targetcli]
+group = "Network, files and mail"
+packages = "targetcli-fb"
+units = ""
+use = ["targetcli ls", "targetcli saveconfig"]
+
+[lvm2]
+group = "Network, files and mail"
+units = "lvm2-monitor"
+use = ["pvs", "vgs"]
+
+[mdadm]
+group = "Network, files and mail"
+use = ["mdadm --detail --scan >> /etc/mdadm/mdadm.conf"]
+
+[multipath]
+group = "Network, files and mail"
+packages = "multipath-tools"
+units = "multipathd"
+use = ["multipath -ll"]
+
+[moosefs]
+group = "Network, files and mail"
+packages = "moosefs-master moosefs-chunkserver"
+units = "moosefs-master"
+use = []
+
+[radicale]
+group = "Network, files and mail"
+use = []
+
+[davfs2]
+group = "Network, files and mail"
+use = ["echo 'https://example.org/dav a b' >> /etc/davfs2/secrets"]
+
+[xinetd]
+group = "Network, files and mail"
+use = ["printf 'service a\\n{\\ndisable=yes\\n}\\n' > /etc/xinetd.d/a"]
+
+[ngircd]
+group = "Network, files and mail"
+use = []
+
+[icecast2]
+group = "Network, files and mail"
+use = []
+
+[network-manager]
+group = "Network, files and mail"
+units = "NetworkManager"
+use = ["nmcli connection add type dummy ifname dummy9 con-name demo ipv4.method manual ipv4.addresses 10.98.0.1/24"]
+
+[netplan]
+group = "Network, files and mail"
+packages = "netplan.io"
+units = ""
+use = ["printf 'network:\\n  version: 2\\n' > /etc/netplan/01-a.yaml", "netplan generate"]
+
+[openvswitch]
+group = "Network, files and mail"
+packages = "openvswitch-switch"
+units = "openvswitch-switch"
+use = ["ovs-vsctl add-br br9"]
+
+[hostapd]
+group = "Network, files and mail"
+use = []
+
+[lldpd]
+group = "Network, files and mail"
+use = ["lldpcli show neighbors"]
+
+
+# -------------------------------------------- Virtual machines and backups
+
+[cri-o]
+group = "Virtual machines and backups"
+repository = "crio"
+packages = "cri-o"
+units = "crio"
+use = ["crio version"]
+
+[qemu-guest-agent]
+group = "Virtual machines and backups"
+use = []
+
+[open-vm-tools]
+group = "Virtual machines and backups"
+units = "open-vm-tools"
+use = []
+
+[proxmox-backup-client]
+group = "Virtual machines and backups"
+repository = "proxmox"
+use = ["proxmox-backup-client version"]
+
+[bareos]
+group = "Virtual machines and backups"
+repository = "bareos"
+packages = "bareos-filedaemon"
+units = "bareos-fd"
+use = []
+
+[bareos-server]
+group = "Virtual machines and backups"
+repository = "bareos"
+packages = "bareos-director bareos-storage bareos-database-tools postgresql postgresql-17 postgresql-common postgresql-client-common"
+units = "bareos-dir"
+use = []
+
+[bacula-director]
+group = "Virtual machines and backups"
+packages = "bacula-director-sqlite3 bacula-sd"
+units = "bacula-director"
+use = []
+
+[amanda]
+group = "Virtual machines and backups"
+packages = "amanda-server amanda-client"
+use = ["amadmin --version"]
+
+[burp]
+group = "Virtual machines and backups"
+use = ["burp -v"]
+
+[backuppc]
+group = "Virtual machines and backups"
+packages = "backuppc apache2"
+units = "backuppc"
+use = []
+
+[rsnapshot]
+group = "Virtual machines and backups"
+use = ["rsnapshot configtest", "rsnapshot -v alpha", "mkdir -p /srv/d"]
+
+[snapper]
+group = "Virtual machines and backups"
+use = ["snapper list-configs"]
+
+[timeshift]
+group = "Virtual machines and backups"
+use = ["timeshift --list"]
+
+[rdiff-backup]
+group = "Virtual machines and backups"
+use = ["mkdir -p /srv/a && rdiff-backup backup /srv/a /srv/b"]
+
+[backupninja]
+group = "Virtual machines and backups"
+use = ["backupninja --test"]
+
+[restic]
+group = "Virtual machines and backups"
+packages = "restic"
+use = ["mkdir -p /srv/r", "RESTIC_PASSWORD=a restic -r /srv/r init", "RESTIC_PASSWORD=a restic -r /srv/r backup /etc/hostname"]
+
+[borgbackup]
+group = "Virtual machines and backups"
+use = ["BORG_PASSPHRASE=a borg init -e repokey-blake2 /srv/borg", "BORG_PASSPHRASE=a borg create /srv/borg::a /etc/hostname"]
+
+[ganeti]
+group = "Virtual machines and backups"
+use = []
+
+[ctdb]
+group = "Virtual machines and backups"
+use = []
+
+[xrdp]
+group = "Virtual machines and backups"
+use = ["ls /etc/xrdp"]
+
+[tigervnc]
+group = "Virtual machines and backups"
+packages = "tigervnc-standalone-server"
+units = ""
+use = ["printf 'demodemo\\ndemodemo\\nn\\n' | vncpasswd"]
+
+[vagrant]
+group = "Virtual machines and backups"
+repository = "hashicorp"
+use = ["vagrant global-status"]
+
+[virt-manager]
+group = "Virtual machines and backups"
+use = ["virsh -c test:///default list"]
+
+
+# ----------------------------------------------------------- System upkeep
+
+[nut]
+group = "System upkeep"
+packages = "nut-server nut-client"
+units = "nut-server"
+use = []
+
+[apcupsd]
+group = "System upkeep"
+use = []
+
+[tuned]
+group = "System upkeep"
+use = ["tuned-adm profile virtual-guest"]
+
+[earlyoom]
+group = "System upkeep"
+use = []
+
+[irqbalance]
+group = "System upkeep"
+use = []
+
+[zram-tools]
+group = "System upkeep"
+units = "zramswap"
+use = []
+
+[at]
+group = "System upkeep"
+units = "atd"
+use = ["echo true | at now + 1 day"]
+
+[anacron]
+group = "System upkeep"
+use = ["anacron -T"]
+
+[dkms]
+group = "System upkeep"
+use = ["dkms status"]
+
+[tlp]
+group = "System upkeep"
+use = ["tlp-stat -s"]
+
+[thermald]
+group = "System upkeep"
+use = []
+
+[schroot]
+group = "System upkeep"
+use = ["schroot -l"]
+
+[nullmailer]
+group = "System upkeep"
+use = ["echo hello | sendmail root"]
+
+[msmtp]
+group = "System upkeep"
+packages = "msmtp-mta"
+units = ""
+use = []
+
+[quota]
+group = "System upkeep"
+units = "quota"
+use = []
+
+[watchdog]
+group = "System upkeep"
+use = []
+
+[kdump]
+group = "System upkeep"
+packages = "kdump-tools"
+units = "kdump-tools"
+use = []
+
+[ipmitool]
+group = "System upkeep"
+packages = "ipmitool openipmi"
+units = "openipmi"
+use = []
+
+[supervisor]
+group = "System upkeep"
+use = ["printf '[program:a]\\ncommand=sleep 99\\n' > /etc/supervisor/conf.d/a.conf", "supervisorctl update"]
+
+[runit]
+group = "System upkeep"
+use = []
+
+[rng-tools]
+group = "System upkeep"
+packages = "rng-tools-debian"
+units = "rng-tools-debian"
+use = []
+
+[lxcfs]
+group = "System upkeep"
+use = []

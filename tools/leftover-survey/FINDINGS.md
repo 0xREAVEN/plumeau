@@ -46,7 +46,9 @@ GNOME Shell extensions, GSConnect among them: see
 [FINDINGS-gnome.md](FINDINGS-gnome.md) (1779 extensions, 2026-12-23).
 
 DevOps and administration tools, and services, after a real use: see
-[FINDINGS-devops.md](FINDINGS-devops.md) (254 tools, 94 services, 2026-12-23).
+[FINDINGS-devops.md](FINDINGS-devops.md) (254 tools, 2026-12-23), and what server
+software leaves in the system, on Debian and Fedora:
+[FINDINGS-services.md](FINDINGS-services.md) (318 services, 2026-12-23).
 
 > **Measured on Arch Linux packages, not Debian.** plumeau targets Debian 13
 > and Bazzite; Debian paths are expected to match in most cases but were not

@@ -7,6 +7,8 @@ it means.
 "Homebrew installs" is over one year, macOS included; "Debian machines" is how
 many of the machines that send statistics (popcon) have the package. An empty
 cell means that the package does not exist there under one name.
+"Left in the system" also counts what the tool leaves there when it is used as root
+(`data/raw-results-devops-system-2026-12-23.tar.xz`).
 
 ## Containers
 
@@ -15,12 +17,12 @@ cell means that the package does not exist there under one name.
 | docker | 740,736 | 16,932 | `~/.docker` (173 B) | none | none |
 | docker-buildx | 121,003 |  | `~/.docker` (394 B) | none | none |
 | docker-compose | 363,157 | 14,876 | none | none | none |
-| podman | 210,461 | 12,500 | none | `~/.local/share/containers` (8 MB) | none |
-| podman-compose | 38,536 | 3,287 | none | `~/.local/share/containers` (16 MB) | none |
-| buildah |  | 11,763 | none | `~/.local/share/containers` (16 MB) | none |
-| skopeo | 40,288 | 3,472 | none | `~/.local/share/containers` (48 KB) | none |
-| nerdctl | 2,826 |  | `~/.local/share/nerdctl` (0 B) | none | none |
-| distrobox | 1,869 | 875 | none | `~/.local/share/applications` (407 B)<br>`~/.local/share/containers` (24 MB)<br>`~/.local/share/icons` (21 KB) | none |
+| podman | 210,461 | 12,500 | none | `~/.local/share/containers` (8 MB) | `/var/lib/containers` (8 MB) |
+| podman-compose | 38,536 | 3,287 | none | `~/.local/share/containers` (16 MB) | `/etc/containers` (634 B)<br>`/var/lib/containers` (16 MB) |
+| buildah |  | 11,763 | none | `~/.local/share/containers` (16 MB) | `/var/lib/containers` (16 MB) |
+| skopeo | 40,288 | 3,472 | none | `~/.local/share/containers` (48 KB) | `/var/lib/containers` (48 KB) |
+| nerdctl | 2,826 |  | `~/.local/share/nerdctl` (0 B) | none | `/var/lib/nerdctl` (0 B) |
+| distrobox | 1,869 | 875 | none | `~/.local/share/applications` (407 B)<br>`~/.local/share/containers` (24 MB)<br>`~/.local/share/icons` (21 KB) | `/var/lib/containers` (16 MB) |
 | lazydocker | 39,988 |  | `~/.config/lazydocker` (0 B) | none | none |
 | ctop | 3,778 |  | none | none | none |
 | dive | 9,625 |  | none | none | none |
@@ -99,7 +101,7 @@ cell means that the package does not exist there under one name.
 | ansible-lint | 45,590 | 778 | `~/.ansible` (0 B) | none | none |
 | molecule | 2,636 |  | `~/.ansible` (3 KB) | none | none |
 | salt |  | 2,865 | `~/.local/relenv` (0 B) | none | none |
-| puppet |  | 2,345 | `~/.puppetlabs` (11 KB) | none | none |
+| puppet |  | 2,345 | `~/.puppetlabs` (11 KB) | none | `/etc/puppetlabs` (0 B)<br>`/opt/puppetlabs` (10 KB) |
 | chezmoi | 166,920 | 127 | `~/.config/chezmoi` (32 KB)<br>`~/.local/share/chezmoi` (27 KB) | none | none |
 | fabric | 1,005 | 108 | none | none | none |
 
@@ -139,8 +141,8 @@ cell means that the package does not exist there under one name.
 | pre-commit | 126,215 | 544 | `~/.cache/pre-commit` (24 KB) | none | none |
 | act | 65,949 |  | `~/.cache/act` (36 B)<br>`~/.cache/actcache` (16 KB)<br>`~/.config/act` (0 B) | none | none |
 | actionlint | 235,806 |  | none | none | none |
-| gitlab-runner | 29,289 | 1,702 | `~/.gitlab-runner` (14 B) | none | `/var/lib/gitlab-runner` |
-| jenkins-cli |  |  | `~/.jenkins` (70 MB) | `~/.java` (10 KB) | `/etc/fonts`<br>`/var/cache/jenkins`<br>`/var/lib/jenkins` |
+| gitlab-runner | 29,289 | 1,702 | `~/.gitlab-runner` (14 B) | none | `/etc/gitlab-runner` (14 B)<br>`/var/lib/gitlab-runner` (0 B) |
+| jenkins-cli |  |  | `~/.jenkins` (70 MB) | `~/.java` (10 KB) | `/var/cache/jenkins` (0 B)<br>`/var/lib/jenkins` (0 B) |
 | circleci-cli | 28,235 |  | `~/.config/circleci` (48 B)<br>`~/.local/state/circleci` (0 B) | none | none |
 | goreleaser | 25,333 |  | none | none | none |
 | dagger | 5,935 |  | `~/.local/state/dagger` (26 B) | none | none |
@@ -156,8 +158,8 @@ cell means that the package does not exist there under one name.
 
 | Tool | Homebrew installs | Debian machines | Left in the home (observed) | Shared with other apps | Left in the system |
 |---|---|---|---|---|---|
-| vault | 60,097 |  | `~/.vault-token` (4 B) | `~/.cache/snowflake` (0 B) | `/var/lib/vault` |
-| openbao | 7,725 |  | `~/.vault-token` (4 B) | none | `/var/lib/openbao` |
+| vault | 60,097 |  | `~/.vault-token` (4 B) | `~/.cache/snowflake` (0 B) | `/var/lib/vault` (0 B) |
+| openbao | 7,725 |  | `~/.vault-token` (4 B) | none | `/usr/lib/openbao` (0 B)<br>`/var/lib/openbao` (0 B) |
 | sops | 100,626 | 156 | `~/.config/sops` (2 KB) | none | none |
 | age | 86,680 | 1,656 | none | none | none |
 | pass | 6,261 | 4,899 | none | `~/.gnupg` (65 KB)<br>`~/.password-store` (5 B) | none |
@@ -172,17 +174,17 @@ cell means that the package does not exist there under one name.
 | semgrep | 82,845 |  | `~/.cache/semgrep_version` (822 B)<br>`~/.semgrep` (445 B) | none | none |
 | snyk | 17,828 |  | `~/.cache/pkg` (140 KB)<br>`~/.cache/snyk` (81 MB)<br>`~/.snyk` (223 B) | `~/.config/configstore` (15 B) | none |
 | nuclei | 18,488 |  | `~/.cache/nuclei` (0 B)<br>`~/.config/nuclei` (19 KB)<br>`~/.config/uncover` (219 B)<br>`~/nuclei-templates` (0 B) | none | none |
-| mkcert | 309,565 | 810 | `~/.local/share/mkcert` (4 KB) | none | none |
+| mkcert | 309,565 | 810 | `~/.local/share/mkcert` (4 KB) | none | `/etc/ca-certificates/extracted/cadir/074d44b6.0` (28 B)<br>`/etc/ca-certificates/extracted/cadir/81c3f858.0` (28 B)<br>`/etc/ca-certificates/extracted/cadir/mkcert_root_abef45d86fa6.pem` (2 KB)<br>`/etc/ca-certificates/trust-source/anchors/mkcert_development_CA_318932609598190072948702364235411836283.crt` (2 KB)<br>`/etc/ssl/certs/074d44b6.0` (66 B)<br>`/etc/ssl/certs/81c3f858.0` (66 B)<br>`/etc/ssl/certs/mkcert_root_abef45d86fa6.pem` (66 B) |
 | step-cli | 11,348 |  | `~/.step` (4 KB) | none | none |
-| certbot | 38,923 | 22,548 | none | none | `/etc/letsencrypt`<br>`/var/lib/letsencrypt`<br>`/var/log/letsencrypt` |
+| certbot | 38,923 | 22,548 | none | none | `/etc/letsencrypt` (0 B)<br>`/var/lib/letsencrypt` (0 B)<br>`/var/log/letsencrypt` (2 KB) |
 | lego | 5,552 | 179 | none | none | none |
 | nmap | 276,032 | 54,169 | none | none | none |
-| zenmap |  | 1,110 | `~/.zenmap` (3 KB) | none | `/etc/fonts` |
-| lynis | 2,299 | 2,691 | `~/lynis-report.dat` (703 B)<br>`~/lynis.log` (224 KB) | none | none |
+| zenmap |  | 1,110 | `~/.zenmap` (3 KB) | none | none |
+| lynis | 2,299 | 2,691 | `~/lynis-report.dat` (703 B)<br>`~/lynis.log` (224 KB) | none | `/var/log/lynis-report.dat` (703 B)<br>`/var/log/lynis.log` (227 KB) |
 | opa | 20,516 |  | none | none | none |
 | conftest | 13,142 |  | none | none | none |
 | wireshark-cli | 53,648 | 7,055 | none | none | none |
-| wireshark-qt |  | 11,535 | `~/.config/wireshark` (0 B) | none | `/etc/fonts` |
+| wireshark-qt |  | 11,535 | `~/.config/wireshark` (0 B) | none | `/usr/lib/libvsscript.so` (26 B) |
 
 ## Monitoring and logs
 
@@ -204,7 +206,7 @@ cell means that the package does not exist there under one name.
 | goaccess | 4,550 | 1,879 | none | none | none |
 | ncdu | 35,708 | 26,405 | none | none | none |
 | sysstat | 383 | 49,511 | none | none | none |
-| fio | 6,409 | 5,211 | none | none | `/var/lib/rpcbind` |
+| fio | 6,409 | 5,211 | none | none | `/var/lib/rpcbind` (0 B) |
 | stress-ng | 38,621 | 4,017 | none | none | none |
 
 ## Remote access and network
@@ -218,18 +220,18 @@ cell means that the package does not exist there under one name.
 | sshpass | 81,412 | 13,238 | none | `~/.ssh/known_hosts` (85 B) | none |
 | autossh | 12,601 | 2,705 | none | `~/.ssh/known_hosts` (85 B) | none |
 | teleport | 11,565 |  | `~/.tsh` (0 B) | none | none |
-| tailscale | 171,280 | 22,049 | `~/.local/share/tailscale` (3 KB) | none | none |
+| tailscale | 171,280 | 22,049 | `~/.local/share/tailscale` (3 KB) | none | `/var/lib/tailscale` (3 KB) |
 | wireguard-tools | 36,444 | 24,620 | none | none | none |
-| openvpn | 47,936 | 26,174 | none | none | `/etc/openvpn` |
+| openvpn | 47,936 | 26,174 | none | none | `/etc/openvpn` (0 B) |
 | rsync | 161,028 | 161,469 | none | `~/.ssh/known_hosts` (85 B) | none |
 | lftp | 16,601 | 6,577 | `~/.config/lftp` (0 B)<br>`~/.local/share/lftp` (0 B) | `~/.ssh/known_hosts` (85 B) | none |
-| filezilla |  | 10,029 | `~/.cache/filezilla` (15 KB)<br>`~/.config/filezilla` (35 KB) | `~/.cache/glycin` (0 B) | `/etc/fonts` |
-| putty | 22,833 | 3,215 | `~/.putty` (281 B) | `~/.cache/glycin` (0 B) | `/etc/fonts` |
-| remmina |  | 17,549 | `~/.cache/remmina` (0 B)<br>`~/.config/remmina` (3 KB)<br>`~/.local/share/remmina` (0 B) | `~/.cache/glycin` (0 B)<br>`~/.config/autostart` (193 B) | `/etc/fonts` |
-| tigervnc |  | 3,871 | `~/.config/tigervnc` (0 B)<br>`~/.local/share/tigervnc` (0 B)<br>`~/.local/state/tigervnc` (0 B) | `~/.fltk` (94 B) | `/etc/fonts` |
-| freerdp | 40,888 | 2,147 | none | none | `/etc/fonts` |
-| anydesk |  | 6,049 | `~/.anydesk` (46 KB) | `~/.cache/glycin` (0 B) | `/etc/fonts` |
-| rustdesk |  |  | `~/.config/rustdesk` (1 KB)<br>`~/.local/share/logs` (8 KB) | `~/.cache/mesa_shader_cache` (2 MB) | `/etc/fonts` |
+| filezilla |  | 10,029 | `~/.cache/filezilla` (15 KB)<br>`~/.config/filezilla` (35 KB) | `~/.cache/glycin` (0 B) | none |
+| putty | 22,833 | 3,215 | `~/.putty` (281 B) | `~/.cache/glycin` (0 B) | none |
+| remmina |  | 17,549 | `~/.cache/remmina` (0 B)<br>`~/.config/remmina` (3 KB)<br>`~/.local/share/remmina` (0 B) | `~/.cache/glycin` (0 B)<br>`~/.config/autostart` (193 B) | none |
+| tigervnc |  | 3,871 | `~/.config/tigervnc` (0 B)<br>`~/.local/share/tigervnc` (0 B)<br>`~/.local/state/tigervnc` (0 B) | `~/.fltk` (94 B) | `/etc/fltk` (94 B)<br>`/usr/lib/libvsscript.so` (26 B) |
+| freerdp | 40,888 | 2,147 | none | none | `/usr/lib/libvsscript.so` (26 B) |
+| anydesk |  | 6,049 | `~/.anydesk` (46 KB) | `~/.cache/glycin` (0 B) | none |
+| rustdesk |  |  | `~/.config/rustdesk` (1 KB)<br>`~/.local/share/logs` (8 KB) | `~/.cache/mesa_shader_cache` (2 MB) | `/usr/lib/libvsscript.so` (26 B) |
 | mtr | 37,569 | 11,583 | none | none | none |
 | bind | 17,207 | 250,008 | none | none | none |
 | doggo | 11,916 |  | none | none | none |
@@ -247,15 +249,15 @@ cell means that the package does not exist there under one name.
 | pgcli | 15,129 | 262 | `~/.config/pgcli` (11 KB) | none | none |
 | mycli | 31,258 | 457 | `~/.config/io.datasette.llm` (0 B)<br>`~/.mycli.log` (0 B)<br>`~/.myclirc` (25 KB) | none | none |
 | mariadb-clients | 110,751 | 34,813 | `~/.mariadb_history` (0 B) | none | none |
-| redis | 350,340 | 14,058 | none | none | `/var/lib/valkey` |
+| redis | 350,340 | 14,058 | none | none | `/var/lib/valkey` (0 B) |
 | mongosh | 126,321 |  | `~/.mongodb` (16 KB) | none | none |
-| dbeaver |  | 3,323 | `~/.eclipse` (223 KB) | none | `/etc/fonts` |
-| pgadmin4 |  | 791 | `~/.config/pgadmin4` (2 MB)<br>`~/.pgadmin` (196 KB) | `~/.cache/fontconfig` (22 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.local/share/pki` (64 KB) | `/etc/default/locale`<br>`/etc/machine-id`<br>`/etc/rc2.d/S01dbus`<br>`/etc/rc3.d/S01dbus`<br>`/etc/rc4.d/S01dbus`<br>`/etc/rc5.d/S01dbus`<br>`/etc/systemd/system/dbus-org.freedesktop.timesync1.service`<br>`/etc/systemd/system/getty.target.wants`<br>`/etc/systemd/system/multi-user.target.wants`<br>`/etc/systemd/system/sysinit.target.wants`<br>`/etc/vconsole.conf`<br>`/var/cache/private`<br>`/var/lib/private`<br>`/var/lib/systemd/catalog`<br>`/var/lib/systemd/coredump`<br>`/var/lib/systemd/deb-systemd-helper-enabled/dbus-org.freedesktop.timesync1.service`<br>`/var/lib/systemd/deb-systemd-helper-enabled/sysinit.target.wants`<br>`/var/lib/systemd/deb-systemd-helper-enabled/systemd-time-wait-sync.service.dsh-also`<br>`/var/lib/systemd/deb-systemd-helper-enabled/systemd-timesyncd.service.dsh-also`<br>`/var/lib/systemd/ephemeral-trees`<br>`/var/lib/systemd/network`<br>`/var/lib/systemd/pstore`<br>`/var/log/README`<br>`/var/log/journal`<br>`/var/log/private` |
+| dbeaver |  | 3,323 | `~/.eclipse` (223 KB) | none | `/usr/share/dbeaver` (2 MB) |
+| pgadmin4 |  | 791 | `~/.config/pgadmin4` (2 MB)<br>`~/.pgadmin` (196 KB) | `~/.cache/fontconfig` (22 KB)<br>`~/.cache/mesa_shader_cache` (0 B)<br>`~/.cache/mesa_shader_cache_db` (1 MB)<br>`~/.local/share/pki` (64 KB) | `/etc/default/locale` (14 B)<br>`/etc/machine-id` (33 B)<br>`/etc/vconsole.conf` (16 B)<br>`/var/cache/private` (0 B)<br>`/var/lib/private` (0 B)<br>`/var/lib/systemd/catalog`<br>`/var/lib/systemd/coredump`<br>`/var/lib/systemd/deb-systemd-helper-enabled/dbus-org.freedesktop.timesync1.service`<br>`/var/lib/systemd/deb-systemd-helper-enabled/sysinit.target.wants`<br>`/var/lib/systemd/deb-systemd-helper-enabled/systemd-time-wait-sync.service.dsh-also`<br>`/var/lib/systemd/deb-systemd-helper-enabled/systemd-timesyncd.service.dsh-also`<br>`/var/lib/systemd/ephemeral-trees`<br>`/var/lib/systemd/network`<br>`/var/lib/systemd/pstore`<br>`/var/log/README` (39 B)<br>`/var/log/journal`<br>`/var/log/private` (0 B) |
 | kcat | 10,418 | 128 | none | none | none |
 | mosquitto | 25,443 | 5,121 | none | none | none |
-| etcd | 9,025 | 259 | none | none | `/var/lib/etcd` |
+| etcd | 9,025 | 259 | none | none | `/var/lib/etcd` (0 B) |
 | consul |  |  | none | none | none |
-| nomad | 3 |  | none | none | `/var/lib/nomad` |
+| nomad | 3 |  | none | none | `/usr/lib/nomad` (0 B)<br>`/var/lib/nomad` (0 B) |
 
 ## Backups and virtual machines
 
@@ -268,9 +270,9 @@ cell means that the package does not exist there under one name.
 | duplicity | 2,747 | 12,899 | `~/.cache/duplicity` (7 KB) | none | none |
 | qemu | 256,480 | 31,392 | none | none | none |
 | libvirt | 20,232 | 21,420 | `~/.cache/libvirt` (0 B) | `~/.config/libvirt` (0 B) | none |
-| virt-manager | 7,021 | 14,154 | `~/.cache/virt-manager` (7 KB) | `~/.cache/glycin` (0 B)<br>`~/.config/dconf` (443 B) | `/etc/fonts` |
-| virtualbox |  | 1,086 | `~/.config/VirtualBox` (39 KB) | none | `/etc/fonts` |
-| quickemu |  | 235 | none | none | `/etc/fonts` |
+| virt-manager | 7,021 | 14,154 | `~/.cache/virt-manager` (7 KB) | `~/.cache/glycin` (0 B)<br>`~/.config/dconf` (443 B) | none |
+| virtualbox |  | 1,086 | `~/.config/VirtualBox` (39 KB) | none | none |
+| quickemu |  | 235 | none | none | none |
 
 ## Shell and terminal
 
@@ -279,7 +281,7 @@ cell means that the package does not exist there under one name.
 | tmux | 673,191 | 52,806 | none | none | none |
 | screen | 14,901 | 56,043 | `~/.screen` (0 B) | none | none |
 | zellij | 75,020 |  | `~/.cache/zellij` (31 KB)<br>`~/.config/zellij` (16 KB)<br>`~/.local/share/zellij` (332 B) | none | none |
-| byobu | 9,854 | 4,423 | `~/.config/byobu` (8 KB) | `~/.bashrc` (changed) | none |
+| byobu | 9,854 | 4,423 | `~/.config/byobu` (8 KB) | `~/.bashrc` (changed) | `/usr/lib/python3.14/site-packages/__pycache__/snack.cpython-314.pyc` (50 KB) |
 | zsh | 243,576 | 19,924 | `~/.zcompdump` (46 KB) | none | none |
 | fish | 161,316 | 6,083 | `~/.cache/fish` (0 B)<br>`~/.config/fish` (172 B)<br>`~/.local/share/fish` (0 B) | none | none |
 | nushell | 50,718 |  | `~/.config/nushell` (1 KB) | none | none |
@@ -321,8 +323,8 @@ cell means that the package does not exist there under one name.
 | nvm | 511,617 |  | `~/.nvm` (248 MB) | none | none |
 | maven | 309,249 | 3,686 | none | `~/.m2` (3 MB) | none |
 | gradle | 213,128 | 1,687 | `~/.gradle` (685 KB) | none | none |
-| postman |  |  | `~/.config/Postman` (5 MB)<br>`~/Postman` (0 B) | `~/.cache/fontconfig` (45 KB)<br>`~/.cache/mesa_shader_cache` (2 MB)<br>`~/.pki` (64 KB) | `/etc/fonts` |
-| insomnia |  |  | `~/.config/Insomnia` (2 MB) | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.config/mimeapps.list` (132 B)<br>`~/.local/share/pki` (64 KB) | `/etc/fonts` |
-| bruno |  |  | `~/.config/bruno` (3 MB)<br>`~/bruno` (0 B) | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.local/share/pki` (64 KB) | `/etc/fonts` |
+| postman |  |  | `~/.config/Postman` (5 MB)<br>`~/Postman` (0 B) | `~/.cache/fontconfig` (45 KB)<br>`~/.cache/mesa_shader_cache` (2 MB)<br>`~/.pki` (64 KB) | none |
+| insomnia |  |  | `~/.config/Insomnia` (2 MB) | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.config/mimeapps.list` (132 B)<br>`~/.local/share/pki` (64 KB) | none |
+| bruno |  |  | `~/.config/bruno` (3 MB)<br>`~/bruno` (0 B) | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.local/share/pki` (64 KB) | none |
 | grpcurl | 30,591 |  | none | none | none |
-| code |  | 19,385 | `~/.cache/Microsoft` (36 B)<br>`~/.config/Code` (28 MB)<br>`~/.copilot` (24 KB)<br>`~/.vscode` (800 B)<br>`~/.vscode-shared` (12 KB) | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.local/share/pki` (64 KB) | `/etc/fonts` |
+| code |  | 19,385 | `~/.cache/Microsoft` (36 B)<br>`~/.config/Code` (28 MB)<br>`~/.copilot` (24 KB)<br>`~/.vscode` (800 B)<br>`~/.vscode-shared` (12 KB) | `~/.cache/mesa_shader_cache` (2 MB)<br>`~/.local/share/pki` (64 KB) | none |
