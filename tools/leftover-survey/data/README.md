@@ -50,6 +50,11 @@ figure can be traced back to what was measured.
 - `raw-results-gentoo-2026-12-23.tar.gz`: the 910 Gentoo packages of
   `../FINDINGS-gentoo.md` (`survey_gentoo.py`). `gentoo-common-packages.txt`:
   the packages their image held from the start.
+- `raw-results-devops-2026-12-23.tar.xz`, for `../FINDINGS-devops.md`:
+  `results-devops/`, 254 DevOps and administration tools after a real use
+  (`survey_devops.py`), and `results-services/`, 94 services (`survey_services.py`;
+  `still_installed` is what `apt purge` did not remove). `devops-popularity.json`:
+  how much each tool is installed.
 - `raw-results-again-2026-12-23.tar.gz`: Debian, Fedora and Arch packages of
   the first archive measured a second time, because the first result was
   incomplete or did not say how the app ended (`results-deb-again/`,
