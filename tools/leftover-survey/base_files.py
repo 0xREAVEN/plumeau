@@ -3,8 +3,9 @@
 
 The other surveys measure what one app adds. This one installs a whole desktop
 in a container, creates a user, opens a real session for them, waits until the
-home folder no longer changes, logs out, and does it again. Everything found is a "base
-file": it belongs to the system or its desktop, so plumeau must never offer it.
+home folder no longer changes, logs out, and does it again. Everything found is
+a "base file": it belongs to the system or its desktop, so plumeau must never
+offer it.
 
     base_files.py DISTRO run [DESKTOP...] [--jobs N] [--skip-done]
     base_files.py DISTRO cleanup        remove the images
@@ -202,7 +203,7 @@ def start(desktop: str, session: str) -> str:
             ["systemctl", "restart", f"gnome-headless-session@{USER}"], check=True
         )
         return "gdm"
-    if not wayland and shutil.which("lightdm"):
+    if not wayland and not nixos and shutil.which("lightdm"):
         start_lightdm(session)
         return "lightdm"
     env = {
@@ -294,6 +295,7 @@ def cmd_inside(args: argparse.Namespace) -> None:
         sh(f"userdel -rf $(getent passwd {UID} | cut -d: -f1)")
         subprocess.run(["useradd", "-m", "-u", str(UID), USER], check=True)
     sh(f"echo {USER}:x | chpasswd")
+    sh(f"usermod -aG users {USER}")  # GDM on Solus lets nobody else in
     skeleton = snapshot(home)
     wrap("kwin_wayland_wrapper", "--virtual --width 1920 --height 1080")
     if not has_systemd():
@@ -405,8 +407,8 @@ class Distro(NamedTuple):
 
 
 # Arch and the distributions made from it share everything but their settings
-# mesa and vulkan-swrast: without them, pacman picks the first driver of its list,
-# NVIDIA's, which crashes without its card
+# mesa and vulkan-swrast: without them, pacman picks the first driver of its
+# list, NVIDIA's, which crashes without its card
 ARCH_TOOLS = (
     "python libeatmydata sudo mesa vulkan-swrast xorg-server-xvfb xorg-xauth "
     "lightdm-gtk-greeter"
@@ -479,7 +481,6 @@ DISTROS = {
         with_settings(
             gnome="cachyos-gnome-settings",
             plasma="cachyos-kde-settings",
-            xfce="cachyos-xfce-settings",
             i3="cachyos-i3wm-settings",
         ),
         SYSTEMD,
@@ -537,7 +538,6 @@ RUN eatmydata xbps-install -Sy {{packages}} && rm -rf /var/cache/xbps/*
             "lxqt": ("lxqt", "lxqt"),
             "lxde": ("LXDE", "lxde"),
             "budgie": ("budgie-desktop", "budgie-desktop gnome-terminal"),
-            "enlightenment": ("enlightenment", "enlightenment terminology"),
             "sway": ("sway", "sway foot"),
         },
         NO_SYSTEMD,
@@ -577,6 +577,8 @@ ENV PYTHONIOENCODING=utf-8 LANG=C.UTF-8
 RUN eopkg upgrade -y -N && eopkg install -y -N xorg-server-xvfb xauth lightdm \\
        lightdm-gtk-greeter procps-ng util-linux shadow && eopkg delete-cache
 RUN eopkg install -y -N {packages} && eopkg delete-cache
+# a container cannot raise its limits, and the login would fail trying
+RUN sed -i '/nofile/d' /usr/share/defaults/etc/security/limits.conf
 """,
         {
             "budgie": ("budgie-desktop", "-c desktop.budgie"),
@@ -652,7 +654,6 @@ RUN set -- {packages} \\
     && rm -rf /var/cache/binpkgs /var/cache/distfiles
 """,
         {
-            "gnome": ("gnome", "gnome/systemd gnome-base/gnome"),
             "plasma": ("plasma", "plasma/systemd kde-plasma/plasma-meta"),
             "xfce": ("xfce", "systemd xfce-base/xfce4-meta"),
             "mate": ("mate", "systemd mate-base/mate"),
@@ -692,6 +693,7 @@ def build(distro: str, desktop: str) -> str:
         check=False,
         capture_output=True,
         text=True,
+        errors="replace",
     )
     return result.stderr[-1500:] if result.returncode else ""
 
@@ -746,21 +748,61 @@ def cmd_run(args: argparse.Namespace) -> None:
                 docker("rmi", image_name(args.distro, desktop), capture_output=True)
                 # Docker also keeps what it built; emptying that waits for the
                 # other builds, so only when the disk needs it
-                if shutil.disk_usage("/").free < 20 * 2**30:
+                if shutil.disk_usage("/").free < 30 * 2**30:
                     docker("builder", "prune", "-f", capture_output=True)
 
     in_parallel(desktops, args.jobs, work)
 
 
-# Settings that a distribution prepares for apps, installed or not: real leftovers
-# once the app is gone, so they stay out of the list of base files.
+# Settings of apps: prepared by the distribution, installed or not, or written by
+# an app that starts with the desktop but can be removed alone (Slackware's KDE).
+# Real leftovers once the app is gone, so they stay out of the list.
 NOT_BASE = {
-    "~/.config/Kvantum",  # Manjaro, like the next five
+    "~/.config/Kvantum",
+    "~/.config/akregatorrc",
+    "~/.config/alacritty",
+    "~/.config/autostart/firewall-applet.desktop",
+    "~/.config/autostart/xcape.desktop",
+    "~/.config/autostart/xfce4-clipman-plugin-autostart.desktop",
+    "~/.config/caja-actions",
+    "~/.config/dunst",
+    "~/.config/example.picom.conf",
+    "~/.config/filemanager-actions",
+    "~/.config/fish",
+    "~/.config/foot",
     "~/.config/gnome-layout-switcher.conf",
+    "~/.config/gtklock",
+    "~/.config/gwenviewrc",
     "~/.config/hexchat",
+    "~/.config/i3",
+    "~/.config/kateschemarc",
+    "~/.config/kmail2rc",
+    "~/.config/kmixrc",
+    "~/.config/konquerorrc",
+    "~/.config/korgacrc",
+    "~/.config/nano",
+    "~/.config/nemo-compare.conf",
+    "~/.config/nwg-look",
+    "~/.config/okularpartrc",
     "~/.config/papirus-folders",
+    "~/.config/picom",
+    "~/.config/polybar",
+    "~/.config/rofi",
+    "~/.config/spectaclerc",
+    "~/.config/swappy",
+    "~/.config/sway",
+    "~/.config/swaync",
+    "~/.config/swayosd",
     "~/.config/vivaldi",
-    "~/.config/caja-actions",  # an extension of MATE's file manager
+    "~/.config/vlc",
+    "~/.config/volumeicon",
+    "~/.config/waybar",
+    "~/.config/webengineurlinterceptoradblockrc",
+    "~/.fehbg",
+    "~/.hplip",
+    "~/.local/share/nwg-look",
+    "~/.local/share/rofi",
+    "~/.notify-osd",
 }
 
 
