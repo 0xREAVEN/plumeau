@@ -58,7 +58,11 @@ from survey_native import (
 COMMAND_FOLDERS = ("/usr/bin/", "/bin/", "/usr/games/", "/usr/sbin/", "/sbin/")
 PATH = "/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games:/usr/sbin:/sbin"
 MAX_COMMANDS = 15
-MAX_SECONDS = 150  # for all the commands of a package
+MAX_SECONDS = 240  # for all the commands of a package
+# On a busy machine a program can need long just to start: one that is still
+# computing gets more time, up to these seconds of processor and of waiting
+MAX_CPU = 4.0
+MAX_BUSY = 60
 MAX_OUTPUT = 2_000_000  # bytes; "yes" writes without end
 WORK = "/tmp/survey-work"  # current folder of the commands, outside the home
 
@@ -182,8 +186,26 @@ def commands_of(package: str, files: list[str]) -> list[str]:
     return sorted(found, key=rank)
 
 
-def try_command(command: list[str], seconds: float) -> dict[str, Any]:
-    """Run a command in a terminal of its own; stop it if it does not end."""
+def cpu_seconds(pids: set[int]) -> float:
+    """Processor time used until now by these processes."""
+    ticks = 0
+    for pid in pids:
+        try:
+            # the name, in brackets, can hold spaces: read after it
+            fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
+        except OSError:
+            continue  # it has just ended
+        ticks += int(fields[11]) + int(fields[12])
+    return ticks / os.sysconf("SC_CLK_TCK")
+
+
+def try_command(
+    command: list[str], seconds: float, session: set[int]
+) -> dict[str, Any]:
+    """Run a command in a terminal of its own; stop it if it does not end.
+
+    `session` is the processes that were there before, not the command's.
+    """
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
     os.makedirs(WORK, exist_ok=True)
@@ -206,19 +228,27 @@ def try_command(command: list[str], seconds: float) -> dict[str, Any]:
     os.close(slave)
     output = b""
     written = 0
-    # what to do when the command is still there, and when
-    steps = [
-        (seconds, None),  # Ctrl-D: "no more input"
-        (seconds + 2, signal.SIGTERM),
-        (seconds + 5, signal.SIGKILL),
-    ]
+    # what to do when the command is still there, and how long after the last
+    # step: Ctrl-D ("no more input"), then the signals
+    steps = [(seconds, None), (2, signal.SIGTERM), (3, signal.SIGKILL)]
+    due = start + seconds
+    last_look = (start, 0.0)
     stopped = False
     while process.poll() is None:
         if written > MAX_OUTPUT:
             process.kill()
             stopped = True
-        elif steps and time.monotonic() - start > steps[0][0]:
+        elif steps and time.monotonic() > due:
+            now = time.monotonic()
+            if not stopped and now - start < MAX_BUSY:
+                used = cpu_seconds(my_processes() - session)
+                busy = used - last_look[1] > 0.02 * (now - last_look[0])
+                last_look = (now, used)
+                if busy and used < MAX_CPU:
+                    due = now + 2
+                    continue
             _, stop_signal = steps.pop(0)
+            due = now + (steps[0][0] if steps else 0)
             stopped = True
             if stop_signal is None:
                 os.write(master, b"\x04")
@@ -277,7 +307,7 @@ def cmd_as_user(args: argparse.Namespace) -> None:
             ("alone", [path], 10),
             ("help", [path, "--help"], 5),
         ):
-            result[key] = try_command(command, seconds)
+            result[key] = try_command(command, seconds, session)
             # what the command left running in the background
             for pid in my_processes() - session:
                 try:
