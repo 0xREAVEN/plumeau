@@ -47,6 +47,11 @@ figure can be traced back to what was measured.
 - `raw-results-gentoo-2026-12-23.tar.gz`: the 910 Gentoo packages of
   `../FINDINGS-gentoo.md` (`survey_gentoo.py`). `gentoo-common-packages.txt`:
   the packages their image held from the start.
+- `raw-results-gnome-2026-12-23.tar.xz`: the 1779 GNOME Shell extensions of
+  `../FINDINGS-gnome.md` (`survey_gnome.py`), 80 of them measured again for
+  longer (`results-gnome-long/`), and the index of extensions.gnome.org that
+  day. `settings` are the dconf keys left; `set_to_default` those with the
+  default value of GNOME.
 - `app-package-map-2026-12-16.json`: which package was installed for each
   app ID, per distribution (`arch`, `deb`, `rpm`).
 - `debian-common-packages.txt`: the 930 packages that at least 5 % of

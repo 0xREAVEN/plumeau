@@ -39,6 +39,9 @@ see [FINDINGS-fedora.md](FINDINGS-fedora.md) (12,216 packages, 2026-12-23).
 Nearly all the other snaps with a window: see
 [FINDINGS-snap.md](FINDINGS-snap.md) (4824 snaps, 2026-12-23).
 
+GNOME Shell extensions, GSConnect among them: see
+[FINDINGS-gnome.md](FINDINGS-gnome.md) (1779 extensions, 2026-12-23).
+
 > **Measured on Arch Linux packages, not Debian.** plumeau targets Debian 13
 > and Bazzite; Debian paths are expected to match in most cases but were not
 > checked (see [Limits](#limits)).
@@ -395,7 +398,8 @@ desktop session starts by itself) for 60 seconds:
 - **GSConnect installed by the user** (from extensions.gnome.org or Extension
   Manager, common on Bazzite) does much more. Its code
   ([`src/utils/setup.js`](https://github.com/GSConnect/gnome-shell-extension-gsconnect/blob/main/src/utils/setup.js),
-  read on 2026-12-16, not measured: it needs a running GNOME Shell) writes
+  read on 2026-12-16, then measured in a running GNOME Shell on 2026-12-23, see
+  [FINDINGS-gnome.md](FINDINGS-gnome.md)) writes
   browser-integration files into **ten browser folders**, creating them if
   needed: `~/.config/chromium`, `google-chrome`, `google-chrome-beta`,
   `google-chrome-unstable`, `BraveSoftware/Brave-Browser` (and `-Beta`,
@@ -834,6 +838,7 @@ Needs Docker and a few GB of free disk. From this folder:
     ./survey_commands.py --distro debian report
     ./survey_snap.py report
     ./survey_snap_commands.py report   # snaps without a window: SNAP-COMMANDS.md
+    ./survey_gnome.py report           # GNOME extensions: FINDINGS-gnome.md
     ./survey.py cleanup && ./survey_native.py cleanup   # add --distro for the others
 
 `--jobs N` runs N apps at once, each in its own container with its own cache
