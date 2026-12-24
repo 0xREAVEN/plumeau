@@ -60,6 +60,9 @@ def test_trash_moves_the_folder_and_remembers_where_it_was(
     assert f"Path={tmp_path}/app%20data\n" in info
     assert info.startswith("[Trash Info]\n")
     assert "DeletionDate=" in info
+    # A note for the file manager, not a program: never executable.
+    mode = (trash_dir / "info" / "app data.trashinfo").stat().st_mode
+    assert mode & 0o777 == 0o600
 
 
 def test_trash_never_overwrites_an_item_already_in_the_trash(
