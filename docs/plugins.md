@@ -88,10 +88,12 @@ Install it next to plumeau (`pipx inject plumeau ./plumeau-pacman`), and
 - It never pre-selects what a third-party plugin finds, whatever
   confidence it announces.
 - Users can skip it with `plumeau scan --disable pacman`.
-- It never runs it as root. Before deleting system files, plumeau scans
-  again as root with its own plugins only, so for now a third-party plugin
-  can report files that need root, but plumeau will not remove them.
+- It never gives it administrator rights. Before deleting system files,
+  plumeau scans again as root with its own plugins only, so for now a
+  third-party plugin can report files that need root, but plumeau will not
+  remove them: they stay in place, and the user is told why.
 
-A plugin is code that runs with the rights of the user. These rules guard
+A plugin is code that runs with the rights of whoever starts plumeau: the
+user, or root when plumeau itself is started with `sudo`. These rules guard
 against mistakes, not against a hostile plugin: install only plugins you
 trust, as with any software.

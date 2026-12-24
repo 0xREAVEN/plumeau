@@ -94,7 +94,8 @@ number ("safety rule 4"), so keep the numbering.
 10. Every rule has at least one automated test that fails if it is broken.
 
 Plugin rules: a plugin only finds, plumeau removes; third-party plugins
-are marked, never pre-selected, and never run as root.
+are marked, never pre-selected, and never run by the root helper (started
+with `sudo`, plumeau itself runs every plugin as root).
 
 A partial result must never pass for a complete one: if a plugin or a
 command fails, stop with an error (exit code 1) and print nothing.

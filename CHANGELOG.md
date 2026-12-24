@@ -71,8 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - System files are removed after a new scan as root that runs only plumeau's
-  own plugins: third-party plugin code never runs as root. Python runs in
-  isolated mode (`-I`) there.
+  own plugins: plumeau never gives administrator rights to third-party
+  plugin code. Python runs in isolated mode (`-I`) there.
 - Root only deletes single files, never a folder and its content.
 - `plumeau clean` no longer trusts the `APPIMAGE` variable, which another
   AppImage (e.g. a terminal) may have set: root could have started that file.
@@ -88,6 +88,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A plugin must give absolute paths, or the scan stops. A relative path
   named another file in each folder plumeau was started from, and
   `plumeau clean` could send that file to the trash.
+- The documentation no longer says that third-party plugins never run as
+  root: started with `sudo`, plumeau runs every plugin as root, like any
+  program. What holds is that plumeau itself never gives them
+  administrator rights.
 
 ### Fixed
 

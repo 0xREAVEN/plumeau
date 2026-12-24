@@ -329,7 +329,9 @@ Chaque gestionnaire de paquets est pris en charge par un greffon. Tout le
 monde peut en écrire un pour un autre gestionnaire et le publier
 séparément : voir [Écrire un greffon](docs/plugins.md) (en anglais). Ce
 que trouve un greffon tiers est signalé comme tel et n'est jamais coché
-d'avance, et son code ne tourne jamais en root.
+d'avance, et Plumeau ne donne jamais les droits d'administrateur à son
+code : le programme qui supprime les fichiers système ne lance que les
+greffons de Plumeau.
 
 Pour ignorer un greffon : `plumeau scan --disable <greffon>`.
 

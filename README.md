@@ -319,8 +319,9 @@ sudo rm -r /var/backups/plumeau
 Each package manager is handled by a plugin. Anyone can write one for
 another package manager and publish it separately: see
 [Writing a plugin](docs/plugins.md). What a third-party plugin finds is
-marked as such and never ticked in advance, and its code never runs as
-root.
+marked as such and never ticked in advance, and Plumeau never gives its
+code administrator rights: the program that removes system files only
+runs Plumeau's own plugins.
 
 To skip a plugin: `plumeau scan --disable <plugin>`.
 

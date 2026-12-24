@@ -37,7 +37,8 @@ The rules are listed in [CLAUDE.md](CLAUDE.md#safety-rules); in short:
   leftovers it sees as root (the window asks for it when the user's own
   scan could not open some folders, such as `/etc/sudoers.d`) and changes
   nothing; it takes no path from the user.
-- Third-party plugins never run as root.
+- plumeau never gives administrator rights to a third-party plugin: the
+  program above does not load them.
 
 ## Known limits
 
@@ -48,8 +49,10 @@ The rules are listed in [CLAUDE.md](CLAUDE.md#safety-rules); in short:
   same program could just as well wait for your next `sudo`, so this does
   not open a new door, but the Debian package closes it: it installs the
   root program in `/usr/libexec`, where only root can change it.
-- Third-party plugins run with your rights when you scan: install only
-  plugins you trust, as for any other program.
+- Third-party plugins run with the rights of whoever starts plumeau:
+  yours when you scan, and root's if you start plumeau itself as root
+  (`sudo plumeau scan`). Install only plugins you trust, as for any other
+  program; `--disable <plugin>` skips one.
 - The archives in `/var/backups/plumeau` may hold secrets (passwords of
   services, keys). Only root can read them, and plumeau never deletes
   them: remove them yourself once you no longer need them.
