@@ -70,7 +70,7 @@ Le niveau de confiance décide de ce qui est coché d'avance :
   administrateur n'est demandé qu'à ce moment-là, ou si vous demandez à la
   fenêtre de vérifier des dossiers que seul root peut ouvrir.
 - Si un greffon échoue, l'analyse s'arrête avec une erreur au lieu
-  d'afficher une liste partielle. Les dossiers qui n'ont pas pu être
+  d'afficher une liste partielle. Les fichiers qui n'ont pas pu être
   vérifiés sont nommés.
 - Plumeau ne se connecte jamais à internet.
 

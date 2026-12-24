@@ -126,8 +126,9 @@ command fails, stop with an error (exit code 1) and print nothing.
 
 The roadmap and every architecture decision live in the project's scoping
 document, kept by the maintainer. In short: 0.1.0 is the core, the command
-line, deb and Flatpak; then the window and packages; then the home folder
-through app definitions; then more plugins (rpm, pacman).
+line, the window, the deb, Flatpak and rpm plugins, the Debian package and
+the AppImage; then the home folder through app definitions; then more
+plugins (pacman, snap).
 
 Stay within the current phase. If something belongs to a later phase,
 note it rather than build it.

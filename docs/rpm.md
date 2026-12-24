@@ -82,4 +82,8 @@ removed one of them, and refused `/etc/passwd`.
   `sudo plumeau scan` finds it.
 - Files added by the user and data in `/var/lib` are not reported.
 - On the virtual machine, without hardware acceleration, the scan took
-  23 seconds; rpm lists every file of every package, twice on Bazzite.
+  23 seconds; rpm lists every file of every package, twice on Bazzite
+  (the running image and the older one). That measure is older than the
+  list of the files that could not be checked, which asks rpm the same
+  thing once more: on Bazzite the scan is slower today, and was not
+  measured again.

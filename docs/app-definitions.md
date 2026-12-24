@@ -68,8 +68,7 @@ below it:
 
 Paths are exact: no `..`, no `~`, no wildcards. Use `{config}` rather than
 `{home}/.config`, so that the path follows the user's settings. Folders in
-`~/.var/app` are left out: the Flatpak plugin already finds them, with
-certainty.
+`~/.var/app` are left out: the Flatpak plugin already finds them.
 
 List a path once it has been seen on a real installation (the leftover
 survey in `tools/leftover-survey/` does that), not from memory.

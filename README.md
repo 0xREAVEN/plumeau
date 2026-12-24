@@ -70,7 +70,7 @@ The confidence decides what is ticked in advance:
   which Plumeau never deletes. Your administrator password is asked only
   then, or if you ask the window to check folders that only root can open.
 - If a plugin fails, the scan stops with an error instead of showing a
-  partial list. Folders that could not be checked are named.
+  partial list. Files that could not be checked are named.
 - Plumeau never connects to the internet.
 
 [SECURITY.md](SECURITY.md) describes the threat model, the known limits
