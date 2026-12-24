@@ -229,6 +229,18 @@ def test_root_never_deletes_a_folder(tmp_path: Path) -> None:
     assert not (tmp_path / "backups").exists()
 
 
+def test_refusal_of_an_odd_name_can_be_printed(tmp_path: Path) -> None:
+    # The refusals are printed after the deletions: a name that is not
+    # valid UTF-8, shown as it is, would stop that print with an error.
+    folder = tmp_path / os.fsdecode(b"caf\xff")
+    folder.mkdir()
+
+    with pytest.raises(OSError, match="not a file") as refusal:
+        system.check_safe(folder)
+
+    assert str(refusal.value).endswith("caf\\xff")
+
+
 def test_refuses_a_file_in_a_folder_others_can_change(tmp_path: Path) -> None:
     # Anyone could replace "shared/vlc" by a link to another place between
     # the scan and the deletion: root must touch nothing there.

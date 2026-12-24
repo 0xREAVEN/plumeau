@@ -48,7 +48,9 @@ def check_safe(path: Path) -> None:
     # that it points to.
     mode = path.lstat().st_mode
     if not stat.S_ISREG(mode) and not stat.S_ISLNK(mode):
-        raise OSError(f"not a file: {path}")
+        # shown_path: this text is printed after the deletions, and a name
+        # that is not valid UTF-8 must not stop that print.
+        raise OSError(_("not a file: {path}").format(path=shown_path(path)))
     for folder in path.parents:
         info = folder.lstat()
         shared = info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)

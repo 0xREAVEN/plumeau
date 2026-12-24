@@ -292,19 +292,24 @@ msgstr "probable"
 msgid "uncertain"
 msgstr "incertain"
 
-#: src/plumeau/system.py:61
+#: src/plumeau/system.py:53
+#, python-brace-format
+msgid "not a file: {path}"
+msgstr "ce n'est pas un fichier : {path}"
+
+#: src/plumeau/system.py:63
 #, python-brace-format
 msgid "its folder {folder} is a link, or others can change it"
 msgstr "son dossier {folder} est un lien, ou d'autres peuvent le modifier"
 
-#: src/plumeau/system.py:167
+#: src/plumeau/system.py:169
 msgid ""
 "not found as a leftover by the scan made as administrator, left in place"
 msgstr ""
 "non retrouvé comme résidu par l'analyse faite en tant qu'administrateur, "
 "laissé en place"
 
-#: src/plumeau/system.py:184
+#: src/plumeau/system.py:186
 msgid "Cancelled: system files kept."
 msgstr "Annulé : fichiers système conservés."
 

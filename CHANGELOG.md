@@ -197,6 +197,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removal (e.g. in a window left open), or that only a third-party plugin
   reports, no longer keeps all the others from being removed. It stays,
   out of the backup too, with the reason, now translated.
+- As root, the reason given for a path that is not a file is translated.
+  If its name was not valid UTF-8, a Python error hid the path of the
+  backup after the other files were deleted.
 - The note that plumeau writes in the trash for each item (`.trashinfo`)
   is no longer an executable file.
 
