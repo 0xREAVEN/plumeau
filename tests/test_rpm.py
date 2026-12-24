@@ -117,6 +117,16 @@ def test_copies_of_files_of_installed_packages_are_not_reported(
     assert rpm.scan() == []
 
 
+def test_copy_that_an_installed_package_owns_is_not_reported(
+    tmp_path: Path, etc: Path
+) -> None:
+    # Never report a file that an installed package owns, whatever its name.
+    odd = make_file(etc / "odd.conf.rpmsave", 10)
+    fake_rpm(tmp_path, BASH + f"odd\tcn\t{odd}\n")
+
+    assert rpm.scan() == []
+
+
 def test_other_files_in_etc_are_not_reported(tmp_path: Path, etc: Path) -> None:
     # Measured: a file the user added (nginx/conf.d/mysite.conf) also
     # stays, but nothing tells which package it belonged to.
