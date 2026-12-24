@@ -230,11 +230,11 @@ def test_refused_password_keeps_system_files(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_failure_as_root_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake_pkexec(monkeypatch, 1, err="not a system leftover: /etc/vlc/vlcrc\n")
+    fake_pkexec(monkeypatch, 1, err="deb: dpkg-query failed\n")
 
     errors, _backup = clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
 
-    assert errors == ["not a system leftover: /etc/vlc/vlcrc"]
+    assert errors == ["deb: dpkg-query failed"]
 
 
 def test_missing_pkexec_says_what_to_install(monkeypatch: pytest.MonkeyPatch) -> None:

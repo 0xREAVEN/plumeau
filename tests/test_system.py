@@ -102,33 +102,45 @@ def test_removes_only_what_a_new_scan_confirms(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # As root, the paths it is given are checked against a fresh scan:
-    # any other path, e.g. /etc/passwd, is refused and nothing is removed.
-    conf = tmp_path / "vlcrc"
+    # As root, the paths it is given are checked against a fresh scan: any
+    # other path, e.g. /etc/passwd, is refused.
+    conf, other = tmp_path / "vlcrc", tmp_path / "passwd"
     conf.write_text("x")
-    found = Residue(
-        path=conf,
-        size=1,
-        origin="vlc",
-        description="",
-        reason="",
-        confidence=Confidence.CERTAIN,
-        caution=Caution.NORMAL,
-        backend="deb",
-        modified=date(2026, 3, 12),
-        needs_root=True,
-    )
+    other.write_text("x")
     monkeypatch.setattr("os.geteuid", lambda: 0)
-    monkeypatch.setattr(plugins, "scan", lambda _disabled: [found])
+    monkeypatch.setattr(plugins, "scan", lambda _disabled: [system_leftover(conf)])
     monkeypatch.setattr(system, "BACKUPS", tmp_path / "backups")
 
-    assert system.main([str(conf), "/etc/passwd"]) == 1
-    assert "not a system leftover: /etc/passwd" in capsys.readouterr().err
-    assert conf.exists()
+    assert system.main([str(other)]) == 1
+    assert f"{other}: not found as a leftover" in capsys.readouterr().err
+    assert other.exists()
+    assert not (tmp_path / "backups").exists()
 
-    assert system.main([str(conf)]) == 0
-    assert capsys.readouterr().out.startswith(str(tmp_path / "backups"))
+    # It stays, and does not keep the confirmed ones from being removed:
+    # e.g. a package installed again since the scan of the user.
+    assert system.main([str(other), str(conf)]) == 0
+    archive, refusal = capsys.readouterr().out.splitlines()
+    assert refusal.startswith(f"{other}: not found as a leftover")
+    assert other.exists()
     assert not conf.exists()
+    with tarfile.open(archive) as tar:
+        assert tar.getnames() == [str(conf).lstrip("/")]
+
+
+def test_without_a_path_nothing_is_done(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # An empty archive could pass for a backup.
+    monkeypatch.setattr("os.geteuid", lambda: 0)
+    monkeypatch.setattr(plugins, "scan", lambda _disabled: [])
+    monkeypatch.setattr(system, "BACKUPS", tmp_path / "backups")
+
+    assert system.main([]) == 1
+
+    assert "no path" in capsys.readouterr().err
+    assert not (tmp_path / "backups").exists()
 
 
 def test_check_lists_system_leftovers_and_changes_nothing(
@@ -201,7 +213,7 @@ def test_third_party_plugins_never_run_as_root(
 
     assert system.main(["/etc/foo.conf.pacsave"]) == 1
 
-    assert "not a system leftover" in capsys.readouterr().err
+    assert "not found as a leftover" in capsys.readouterr().err
     assert "plumeau_pacman" not in sys.modules
 
 

@@ -4,51 +4,51 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plumeau\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 17:11+0000\n"
+"POT-Creation-Date: 2026-12-24 00:13+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: src/plumeau/clean.py:100
+#: src/plumeau/clean.py:102
 msgid "Items moved to the trash still take disk space until you empty it."
 msgstr ""
 "Les éléments mis à la corbeille occupent encore de la place sur le disque "
 "tant que vous ne l'avez pas vidée."
 
-#: src/plumeau/clean.py:104
+#: src/plumeau/clean.py:106
 #, python-brace-format
 msgid "Backup of the system files: {path}"
 msgstr "Sauvegarde des fichiers système : {path}"
 
-#: src/plumeau/clean.py:109
+#: src/plumeau/clean.py:111
 #, python-brace-format
 msgid "To put them back: {command}"
 msgstr "Pour les remettre en place : {command}"
 
-#: src/plumeau/clean.py:118
+#: src/plumeau/clean.py:120
 #, python-brace-format
 msgid "Folders now empty, left in place: {folders}"
 msgstr "Dossiers maintenant vides, laissés en place : {folders}"
 
-#: src/plumeau/clean.py:154
+#: src/plumeau/clean.py:156
 msgid "no longer a leftover, left in place"
 msgstr "n'est plus un résidu, laissé en place"
 
-#: src/plumeau/clean.py:165
+#: src/plumeau/clean.py:167
 msgid "it is on another disk than the trash, left in place"
 msgstr "il est sur un autre disque que la corbeille, laissé en place"
 
-#: src/plumeau/clean.py:171
+#: src/plumeau/clean.py:173
 msgid "Administrator password not given: system files kept."
 msgstr "Mot de passe administrateur non donné : fichiers système conservés."
 
-#: src/plumeau/clean.py:189
+#: src/plumeau/clean.py:191
 msgid "Administrator password not given: those files were not checked."
 msgstr ""
 "Mot de passe administrateur non donné : ces fichiers n'ont pas été vérifiés."
 
-#: src/plumeau/clean.py:224
+#: src/plumeau/clean.py:226
 msgid "pkexec is missing. On Debian: sudo apt install pkexec"
 msgstr "pkexec est absent. Sur Debian : sudo apt install pkexec"
 
@@ -297,7 +297,14 @@ msgstr "incertain"
 msgid "its folder {folder} is a link, or others can change it"
 msgstr "son dossier {folder} est un lien, ou d'autres peuvent le modifier"
 
-#: src/plumeau/system.py:177
+#: src/plumeau/system.py:167
+msgid ""
+"not found as a leftover by the scan made as administrator, left in place"
+msgstr ""
+"non retrouvé comme résidu par l'analyse faite en tant qu'administrateur, "
+"laissé en place"
+
+#: src/plumeau/system.py:184
 msgid "Cancelled: system files kept."
 msgstr "Annulé : fichiers système conservés."
 
@@ -349,7 +356,7 @@ msgstr "Relancer l'analyse"
 msgid "Removing…"
 msgstr "Suppression…"
 
-#: src/plumeau/window.py:209 src/plumeau/window.py:333
+#: src/plumeau/window.py:209
 msgid "Scan failed"
 msgstr "L'analyse a échoué"
 

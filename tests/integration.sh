@@ -174,4 +174,18 @@ chown nobody /etc/plumeau-closed
 [ ! -e /etc/nanorc ] || fail "/etc/nanorc is still there"
 grep -qF "$closed: " /tmp/out.txt || fail "nothing is said about $closed"
 
+echo "a file whose package was installed again since the scan stays, the others go"
+# The user's scan saw /etc/nanorc as a leftover; nano is installed again
+# before the removal. As root, plumeau scans again and no longer finds it:
+# it stays, out of the backup too, and the leftover of cron still goes.
+apt-get install -y -qq --no-install-recommends \
+    -o Dpkg::Options::=--force-confmiss nano >/dev/null
+[ -f /etc/nanorc ] || fail "no /etc/nanorc to keep"
+"$@" /etc/nanorc /etc/init.d/cron >/tmp/out.txt || fail "the root helper stopped"
+[ -f /etc/nanorc ] || fail "/etc/nanorc of the installed nano was deleted"
+[ ! -e /etc/init.d/cron ] || fail "/etc/init.d/cron is still there"
+grep -qF "/etc/nanorc: " /tmp/out.txt || fail "nothing is said about /etc/nanorc"
+tar -tzf "$(head -n 1 /tmp/out.txt)" >/tmp/list.txt
+grep -qx etc/nanorc /tmp/list.txt && fail "/etc/nanorc is in the backup"
+
 echo "OK"

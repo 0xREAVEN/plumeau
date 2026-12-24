@@ -154,21 +154,28 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         paths = [Path(p) for p in args]
         found = {r.path for r in residues if r.needs_root}
-        unknown = [str(p) for p in paths if p not in found]
-        if unknown:
-            print(f"not a system leftover: {unknown[0]}", file=sys.stderr)
-            return 1
-        # A file we must not touch does not keep the others from being
-        # removed. e.g. Debian gives /etc/redis to the account redis.
+        # A file we must not touch stays, with the reason, and does not
+        # keep the others from being removed.
         safe, refused = [], []
         for path in paths:
             try:
+                if path not in found:
+                    # e.g. its package was installed again since the scan
+                    # of the user, or only a third-party plugin reports it.
+                    raise OSError(
+                        _(
+                            "not found as a leftover by the scan made as "
+                            "administrator, left in place"
+                        )
+                    )
+                # e.g. Debian gives /etc/redis to the account redis.
                 check_safe(path)
                 safe.append(path)
             except OSError as error:
                 refused.append(f"{shown_path(path)}: {error}")
-        if refused and not safe:
-            print("\n".join(refused), file=sys.stderr)
+        if not safe:
+            # Nothing to remove is an error: no empty archive is made.
+            print("\n".join(refused) or "plumeau.system: no path", file=sys.stderr)
             return 1
         # First line: the backup. Then one line per file left in place.
         print(backup_and_remove(safe, BACKUPS), *refused, sep="\n")

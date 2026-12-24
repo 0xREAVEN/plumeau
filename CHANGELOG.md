@@ -193,6 +193,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - If `dpkg-query` or `flatpak list` print something plumeau does not
   expect (e.g. a future version), the scan stops with an error instead of
   misreading it. Their output does not depend on the language.
+- A system file whose package was installed again between the scan and the
+  removal (e.g. in a window left open), or that only a third-party plugin
+  reports, no longer keeps all the others from being removed. It stays,
+  out of the backup too, with the reason, now translated.
 - The note that plumeau writes in the trash for each item (`.trashinfo`)
   is no longer an executable file.
 
