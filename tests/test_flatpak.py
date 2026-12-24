@@ -147,7 +147,10 @@ def test_stray_files_and_links_are_ignored(
     app_data = tmp_path / ".var" / "app"
     app_data.mkdir(parents=True)
     (app_data / "stray.txt").write_text("x")
-    (app_data / "org.example.Link").symlink_to(tmp_path)
+    # A link to real app data kept elsewhere, e.g. on a bigger disk. It is
+    # never followed: a link may point anywhere.
+    elsewhere = make_app_data(tmp_path / "disk", "org.example.Link")
+    (app_data / "org.example.Link").symlink_to(elsewhere)
     fake_installed(monkeypatch, set())
 
     assert flatpak.scan() == []

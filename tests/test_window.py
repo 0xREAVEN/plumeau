@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+import threading
 from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date
@@ -72,6 +73,61 @@ def test_remove_button_needs_a_selection(win: window.Window) -> None:
 
     assert win.summary_label.get_label() == "Selected: 0 of 1, 0 B"
     assert not win.remove_button.get_sensitive()
+
+
+def test_remove_button_asks_before_removing(
+    win: window.Window, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Safety rules 5 and 9: the button only opens the summary to confirm.
+    # Nothing is removed unless the user answers "Remove", and then only
+    # what is ticked.
+    removed: list[list[Residue]] = []
+    monkeypatch.setattr(win, "remove", removed.append)
+    ticked = residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)
+    precious = residue("/etc/b", Confidence.CERTAIN, Caution.HIGH)
+    win.show_results([ticked, precious])
+
+    win.remove_button.emit("clicked")
+
+    dialog = win.window.get_visible_dialog()
+    assert dialog.get_heading() == "Remove the selected leftovers?"
+    assert "Selected: 1 of 2, 1.0 kB" in dialog.get_body()
+    assert "Backed up in /var/backups/plumeau, then deleted: 1" in dialog.get_body()
+    assert removed == []
+    # Closing the dialog, e.g. with Escape, is the same as "Cancel".
+    assert dialog.get_close_response() == "cancel"
+    dialog.emit("response", "cancel")
+    assert removed == []
+
+    dialog.emit("response", "remove")
+
+    assert removed == [[ticked]]
+
+
+def test_removal_gets_the_selection_and_nothing_else(
+    win: window.Window, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The removal runs in the background: wait for it with an Event, a
+    # flag that one thread raises and another waits for.
+    handed: list[list[Residue]] = []
+    done = threading.Event()
+
+    def fake_clean(selected: list[Residue]) -> tuple[list[str], None]:
+        handed.append(selected)
+        done.set()
+        return [], None
+
+    monkeypatch.setattr(window, "clean", fake_clean)
+    # Nothing to show afterwards: this test stops at the removal.
+    monkeypatch.setattr(win, "removed", lambda *_args: False)
+    ticked = residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)
+    precious = residue("/etc/b", Confidence.CERTAIN, Caution.HIGH)
+    win.show_results([ticked, precious])
+
+    win.remove(win.selected())
+
+    assert done.wait(timeout=10)
+    assert handed == [[ticked]]
 
 
 def test_no_leftovers_and_errors_have_their_own_page(win: window.Window) -> None:
@@ -291,6 +347,32 @@ def test_unchecked_files_offer_a_check_as_root(win: window.Window) -> None:
     # Without anything unchecked, no button.
     win.show_results([], [])
     assert "Check with the administrator password…" not in labels(win.empty_page)
+
+
+def test_check_button_explains_before_asking_the_password(
+    win: window.Window, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The password is never asked without saying why first, and the user
+    # may say no: nothing is checked then.
+    asked: list[bool] = []
+    monkeypatch.setattr(win, "check_as_root", lambda: asked.append(True))
+    win.show_results([], HINT)
+    [button] = [w for w in inside(win.empty_page) if w.has_css_class("pill")]
+
+    button.emit("clicked")
+
+    dialog = win.window.get_visible_dialog()
+    assert dialog.get_heading() == "Check the system files?"
+    assert "Nothing is changed." in dialog.get_body()
+    assert asked == []
+    # Closing the dialog, e.g. with Escape, is the same as "Skip".
+    assert dialog.get_close_response() == "skip"
+    dialog.emit("response", "skip")
+    assert asked == []
+
+    dialog.emit("response", "check")
+
+    assert asked == [True]
 
 
 def test_what_root_finds_is_added_to_the_results(win: window.Window) -> None:

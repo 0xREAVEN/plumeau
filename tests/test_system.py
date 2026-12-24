@@ -143,6 +143,24 @@ def test_without_a_path_nothing_is_done(
     assert not (tmp_path / "backups").exists()
 
 
+def test_root_leaves_home_items_to_the_trash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Safety rule 6: what is not a system file goes to the trash of its
+    # user. Root never deletes it, even if the scan made as root reports it.
+    item = tmp_path / "settings"
+    item.write_text("x")
+    found = replace(system_leftover(item), needs_root=False)
+    monkeypatch.setattr("os.geteuid", lambda: 0)
+    monkeypatch.setattr(plugins, "scan", lambda _disabled: [found])
+    monkeypatch.setattr(system, "BACKUPS", tmp_path / "backups")
+
+    assert system.main([str(item)]) == 1
+
+    assert item.exists()
+    assert not (tmp_path / "backups").exists()
+
+
 def test_check_lists_system_leftovers_and_changes_nothing(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
