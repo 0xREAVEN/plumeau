@@ -208,6 +208,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Python error.
 - The note that plumeau writes in the trash for each item (`.trashinfo`)
   is no longer an executable file.
+- In the window, the command that checks files as root can be selected
+  and copied.
 
 - Flatpak: only folders named like an app ID are reported, and nothing is
   reported inside a container (Distrobox, Toolbox, Docker), where the apps

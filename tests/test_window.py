@@ -279,6 +279,9 @@ def test_unchecked_files_offer_a_check_as_root(win: window.Window) -> None:
     shown = labels(win.empty_page)
     assert "\n".join(HINT) in shown
     assert "Check with the administrator password…" in shown
+    # The hint holds a command to type as root: it can be copied.
+    [hint] = [w for w in inside(win.empty_page) if w.has_css_class("warning")]
+    assert hint.get_selectable()
 
     # With results too, at the top of the list.
     win.show_results([residue("/etc/a", Confidence.CERTAIN, Caution.NORMAL)], HINT)
