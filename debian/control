@@ -9,6 +9,7 @@ Build-Depends:
  python3-all,
  python3-setuptools,
 Standards-Version: 4.7.2
+X-Python3-Version: >= 3.13
 Homepage: https://github.com/0xREAVEN/plumeau
 Rules-Requires-Root: no
 

@@ -203,6 +203,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - As root, the reason given for a path that is not a file is translated.
   If its name was not valid UTF-8, a Python error hid the path of the
   backup after the other files were deleted.
+- The Debian package asks for Python 3.13 or later. It used to install on
+  older systems such as Ubuntu 24.04, where the scan then failed with a
+  Python error.
 - The note that plumeau writes in the trash for each item (`.trashinfo`)
   is no longer an executable file.
 
