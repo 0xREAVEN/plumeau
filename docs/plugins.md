@@ -68,7 +68,8 @@ Install it next to plumeau (`pipx inject plumeau ./plumeau-pacman`), and
 - `scan()` takes no argument and returns a list of `Residue` (see
   `src/plumeau/model.py` for what each field means). Use `Path.home()` for
   the home folder.
-- Set `backend` to your plugin's name in every residue.
+- Set `backend` to your plugin's name in every residue, and give each
+  `path` as an absolute `Path`: plumeau stops with an error otherwise.
 - Only find: never delete, move or change a file. plumeau does the removal
   itself, with confirmation, trash and backup.
 - If you cannot tell for sure, return nothing rather than guess. If a
@@ -87,10 +88,12 @@ Install it next to plumeau (`pipx inject plumeau ./plumeau-pacman`), and
 - It never pre-selects what a third-party plugin finds, whatever
   confidence it announces.
 - Users can skip it with `plumeau scan --disable pacman`.
-- It never runs it as root. Before deleting system files, plumeau scans
-  again as root with its own plugins only, so for now a third-party plugin
-  can report files that need root, but plumeau will not remove them.
+- It never gives it administrator rights. Before deleting system files,
+  plumeau scans again as root with its own plugins only, so for now a
+  third-party plugin can report files that need root, but plumeau will not
+  remove them: they stay in place, and the user is told why.
 
-A plugin is code that runs with the rights of the user. These rules guard
+A plugin is code that runs with the rights of whoever starts plumeau: the
+user, or root when plumeau itself is started with `sudo`. These rules guard
 against mistakes, not against a hostile plugin: install only plugins you
 trust, as with any software.

@@ -12,6 +12,7 @@ See docs/plugins.md.
 
 import subprocess
 from importlib.metadata import distribution, entry_points
+from pathlib import Path
 
 from plumeau import _
 from plumeau.model import Residue
@@ -55,12 +56,19 @@ def scan(disabled: set[str]) -> list[Residue]:
                 message += "\n" + error.stderr.strip()
             raise PluginError(message) from error
         if not isinstance(found, list) or not all(
-            isinstance(r, Residue) and r.backend == plugin.name for r in found
+            isinstance(r, Residue)
+            and r.backend == plugin.name
+            # A relative path names another file in each folder plumeau is
+            # started from: the user could not tell which one would go.
+            and isinstance(r.path, Path)
+            and r.path.is_absolute()
+            for r in found
         ):
             raise PluginError(
-                _("plugin {name} did not return its own leftovers").format(
-                    name=plugin.name
-                )
+                _(
+                    "plugin {name} did not return its own leftovers, "
+                    "with absolute paths"
+                ).format(name=plugin.name)
             )
         residues += found
     return residues

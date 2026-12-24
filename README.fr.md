@@ -70,7 +70,7 @@ Le niveau de confiance décide de ce qui est coché d'avance :
   administrateur n'est demandé qu'à ce moment-là, ou si vous demandez à la
   fenêtre de vérifier des dossiers que seul root peut ouvrir.
 - Si un greffon échoue, l'analyse s'arrête avec une erreur au lieu
-  d'afficher une liste partielle. Les dossiers qui n'ont pas pu être
+  d'afficher une liste partielle. Les fichiers qui n'ont pas pu être
   vérifiés sont nommés.
 - Plumeau ne se connecte jamais à internet.
 
@@ -329,7 +329,9 @@ Chaque gestionnaire de paquets est pris en charge par un greffon. Tout le
 monde peut en écrire un pour un autre gestionnaire et le publier
 séparément : voir [Écrire un greffon](docs/plugins.md) (en anglais). Ce
 que trouve un greffon tiers est signalé comme tel et n'est jamais coché
-d'avance, et son code ne tourne jamais en root.
+d'avance, et Plumeau ne donne jamais les droits d'administrateur à son
+code : le programme qui supprime les fichiers système ne lance que les
+greffons de Plumeau.
 
 Pour ignorer un greffon : `plumeau scan --disable <greffon>`.
 

@@ -94,7 +94,8 @@ figure can be traced back to what was measured.
   Slackware and three distributions made from Arch (`base_files.py all base`).
   `raw-results-base-others-2026-12-23.tar.gz`: `base-files/`, the full lists
   behind `../BASE-FILES-OTHERS.md`.
-- `SHA256SUMS`: checksums of these archives and of the package map (`sha256sum -c SHA256SUMS`).
+- `SHA256SUMS`: checksums of every archive of this folder and of the package map
+  (`sha256sum -c SHA256SUMS`). A test fails if an archive is missing from it.
 
 To read them with the scripts:
 

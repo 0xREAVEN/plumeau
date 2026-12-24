@@ -60,6 +60,9 @@ def test_trash_moves_the_folder_and_remembers_where_it_was(
     assert f"Path={tmp_path}/app%20data\n" in info
     assert info.startswith("[Trash Info]\n")
     assert "DeletionDate=" in info
+    # A note for the file manager, not a program: never executable.
+    mode = (trash_dir / "info" / "app data.trashinfo").stat().st_mode
+    assert mode & 0o777 == 0o600
 
 
 def test_trash_never_overwrites_an_item_already_in_the_trash(
@@ -227,11 +230,11 @@ def test_refused_password_keeps_system_files(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_failure_as_root_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake_pkexec(monkeypatch, 1, err="not a system leftover: /etc/vlc/vlcrc\n")
+    fake_pkexec(monkeypatch, 1, err="deb: dpkg-query failed\n")
 
     errors, _backup = clean.clean([residue(Path("/etc/vlc/vlcrc"), needs_root=True)])
 
-    assert errors == ["not a system leftover: /etc/vlc/vlcrc"]
+    assert errors == ["deb: dpkg-query failed"]
 
 
 def test_missing_pkexec_says_what_to_install(monkeypatch: pytest.MonkeyPatch) -> None:

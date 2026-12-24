@@ -70,7 +70,7 @@ The confidence decides what is ticked in advance:
   which Plumeau never deletes. Your administrator password is asked only
   then, or if you ask the window to check folders that only root can open.
 - If a plugin fails, the scan stops with an error instead of showing a
-  partial list. Folders that could not be checked are named.
+  partial list. Files that could not be checked are named.
 - Plumeau never connects to the internet.
 
 [SECURITY.md](SECURITY.md) describes the threat model, the known limits
@@ -319,8 +319,9 @@ sudo rm -r /var/backups/plumeau
 Each package manager is handled by a plugin. Anyone can write one for
 another package manager and publish it separately: see
 [Writing a plugin](docs/plugins.md). What a third-party plugin finds is
-marked as such and never ticked in advance, and its code never runs as
-root.
+marked as such and never ticked in advance, and Plumeau never gives its
+code administrator rights: the program that removes system files only
+runs Plumeau's own plugins.
 
 To skip a plugin: `plumeau scan --disable <plugin>`.
 

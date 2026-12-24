@@ -94,7 +94,8 @@ number ("safety rule 4"), so keep the numbering.
 10. Every rule has at least one automated test that fails if it is broken.
 
 Plugin rules: a plugin only finds, plumeau removes; third-party plugins
-are marked, never pre-selected, and never run as root.
+are marked, never pre-selected, and never run by the root helper (started
+with `sudo`, plumeau itself runs every plugin as root).
 
 A partial result must never pass for a complete one: if a plugin or a
 command fails, stop with an error (exit code 1) and print nothing.
@@ -125,8 +126,9 @@ command fails, stop with an error (exit code 1) and print nothing.
 
 The roadmap and every architecture decision live in the project's scoping
 document, kept by the maintainer. In short: 0.1.0 is the core, the command
-line, deb and Flatpak; then the window and packages; then the home folder
-through app definitions; then more plugins (rpm, pacman).
+line, the window, the deb, Flatpak and rpm plugins, the Debian package and
+the AppImage; then the home folder through app definitions; then more
+plugins (pacman, snap).
 
 Stay within the current phase. If something belongs to a later phase,
 note it rather than build it.

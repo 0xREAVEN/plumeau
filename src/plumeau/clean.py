@@ -64,7 +64,9 @@ def trash(path: Path) -> None:
         if os.path.lexists(files / name):
             continue
         try:
-            descriptor = os.open(info_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+            # 0o600: a file that only the user reads. Without it, the file
+            # would be created with every right, including "executable".
+            descriptor = os.open(info_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             break
         except FileExistsError:
             continue

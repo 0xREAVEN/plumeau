@@ -401,7 +401,10 @@ class Window:
     def unchecked_box(self, hint: Sequence[str]) -> Any:
         """Say what could not be checked, with a button to check it as root."""
         label = Gtk.Label(
-            label="\n".join(hint), wrap=True, justify=Gtk.Justification.CENTER
+            label="\n".join(hint),
+            wrap=True,
+            justify=Gtk.Justification.CENTER,
+            selectable=True,  # it holds a command: let the user copy it
         )
         label.add_css_class("warning")
         button = Gtk.Button(

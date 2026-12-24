@@ -71,8 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - System files are removed after a new scan as root that runs only plumeau's
-  own plugins: third-party plugin code never runs as root. Python runs in
-  isolated mode (`-I`) there.
+  own plugins: plumeau never gives administrator rights to third-party
+  plugin code. Python runs in isolated mode (`-I`) there.
 - Root only deletes single files, never a folder and its content.
 - `plumeau clean` no longer trusts the `APPIMAGE` variable, which another
   AppImage (e.g. a terminal) may have set: root could have started that file.
@@ -85,6 +85,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every removal, even if it already existed with wider rights.
 - `SECURITY.md`: how to report a vulnerability, what plumeau protects and
   its known limits.
+- A plugin must give absolute paths, or the scan stops. A relative path
+  named another file in each folder plumeau was started from, and
+  `plumeau clean` could send that file to the trash.
+- The documentation no longer says that third-party plugins never run as
+  root: started with `sudo`, plumeau runs every plugin as root, like any
+  program. What holds is that plumeau itself never gives them
+  administrator rights.
 
 ### Fixed
 
@@ -193,6 +200,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - If `dpkg-query` or `flatpak list` print something plumeau does not
   expect (e.g. a future version), the scan stops with an error instead of
   misreading it. Their output does not depend on the language.
+- A system file whose package was installed again between the scan and the
+  removal (e.g. in a window left open), or that only a third-party plugin
+  reports, no longer keeps all the others from being removed. It stays,
+  out of the backup too, with the reason, now translated.
+- As root, the reason given for a path that is not a file is translated.
+  If its name was not valid UTF-8, a Python error hid the path of the
+  backup after the other files were deleted.
+- The Debian package asks for Python 3.13 or later. It used to install on
+  older systems such as Ubuntu 24.04, where the scan then failed with a
+  Python error.
+- The note that plumeau writes in the trash for each item (`.trashinfo`)
+  is no longer an executable file.
+- In the window, the command that checks files as root can be selected
+  and copied.
+- French: one word for leftovers ("résidus") and one for the scan
+  ("analyse"), instead of two on the same screen.
 
 - Flatpak: only folders named like an app ID are reported, and nothing is
   reported inside a container (Distrobox, Toolbox, Docker), where the apps
