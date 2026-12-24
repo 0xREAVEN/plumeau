@@ -1,4 +1,5 @@
 import subprocess
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -131,6 +132,10 @@ def test_failing_plugin_stops_the_scan(monkeypatch: pytest.MonkeyPatch) -> None:
         None,  # not a list
         ["/etc/foo.conf"],  # not a Residue
         [residue("flatpak")],  # says another plugin found it
+        # A relative path: another file in each folder plumeau starts from.
+        [replace(residue("deb"), path=Path("etc/foo.conf"))],
+        # The path as text, not as a Path.
+        [Residue(**{**vars(residue("deb")), "path": "/etc/foo.conf"})],
     ],
 )
 def test_plugin_must_return_its_own_residues(

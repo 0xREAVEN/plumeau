@@ -85,6 +85,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every removal, even if it already existed with wider rights.
 - `SECURITY.md`: how to report a vulnerability, what plumeau protects and
   its known limits.
+- A plugin must give absolute paths, or the scan stops. A relative path
+  named another file in each folder plumeau was started from, and
+  `plumeau clean` could send that file to the trash.
 
 ### Fixed
 

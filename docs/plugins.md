@@ -68,7 +68,8 @@ Install it next to plumeau (`pipx inject plumeau ./plumeau-pacman`), and
 - `scan()` takes no argument and returns a list of `Residue` (see
   `src/plumeau/model.py` for what each field means). Use `Path.home()` for
   the home folder.
-- Set `backend` to your plugin's name in every residue.
+- Set `backend` to your plugin's name in every residue, and give each
+  `path` as an absolute `Path`: plumeau stops with an error otherwise.
 - Only find: never delete, move or change a file. plumeau does the removal
   itself, with confirmation, trash and backup.
 - If you cannot tell for sure, return nothing rather than guess. If a

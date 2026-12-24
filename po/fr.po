@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plumeau\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 00:13+0000\n"
+"POT-Creation-Date: 2026-12-24 00:14+0000\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -241,20 +241,22 @@ msgstr "plumeau-gtk a besoin de GTK 4, libadwaita et PyGObject : {error}"
 msgid "On Debian: sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1"
 msgstr "Sur Debian : sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1"
 
-#: src/plumeau/plugins.py:38
+#: src/plumeau/plugins.py:39
 #, python-brace-format
 msgid "two plugins are named {name}"
 msgstr "deux greffons s'appellent {name}"
 
-#: src/plumeau/plugins.py:41
+#: src/plumeau/plugins.py:42
 #, python-brace-format
 msgid "no plugin named {name}"
 msgstr "aucun greffon ne s'appelle {name}"
 
-#: src/plumeau/plugins.py:61
+#: src/plumeau/plugins.py:69
 #, python-brace-format
-msgid "plugin {name} did not return its own leftovers"
-msgstr "le greffon {name} n'a pas renvoyé ses propres résidus"
+msgid "plugin {name} did not return its own leftovers, with absolute paths"
+msgstr ""
+"le greffon {name} n'a pas renvoyé ses propres résidus, avec des chemins "
+"absolus"
 
 #: src/plumeau/rpm.py:143
 #, python-brace-format
