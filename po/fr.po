@@ -98,7 +98,7 @@ msgstr "ne pas lancer ce greffon (option répétable)"
 #: src/plumeau/cli.py:66
 #, python-brace-format
 msgid "plumeau: scan failed: {error}"
-msgstr "plumeau : échec du scan : {error}"
+msgstr "plumeau : échec de l'analyse : {error}"
 
 #: src/plumeau/cli.py:71
 msgid "plumeau: scan cancelled"
@@ -118,8 +118,8 @@ msgid ""
 "Nothing is selected in advance. See the leftovers with \"plumeau scan\", "
 "then name the ones to remove: plumeau clean <path>"
 msgstr ""
-"Rien n'est sélectionné d'avance. Regardez les restes avec \"plumeau scan\", "
-"puis nommez ceux à supprimer : plumeau clean <chemin>"
+"Rien n'est sélectionné d'avance. Regardez les résidus avec \"plumeau scan"
+"\", puis nommez ceux à supprimer : plumeau clean <chemin>"
 
 #: src/plumeau/cli.py:133
 msgid "Nothing to remove."
@@ -142,7 +142,7 @@ msgstr "Rien n'a été supprimé."
 msgid "plumeau: not removed: {error}"
 msgstr "plumeau : non supprimé : {error}"
 
-#: src/plumeau/cli.py:160 src/plumeau/window.py:602 src/plumeau/window.py:609
+#: src/plumeau/cli.py:160 src/plumeau/window.py:605 src/plumeau/window.py:612
 msgid "Done."
 msgstr "Terminé."
 
@@ -158,7 +158,7 @@ msgstr "Aucun résidu trouvé."
 msgid "Unknown origin"
 msgstr "Origine inconnue"
 
-#: src/plumeau/cli.py:210 src/plumeau/window.py:161 src/plumeau/window.py:511
+#: src/plumeau/cli.py:210 src/plumeau/window.py:161 src/plumeau/window.py:514
 #, python-brace-format
 msgid "{name}, third-party plugin"
 msgstr "{name}, greffon tiers"
@@ -343,23 +343,23 @@ msgstr ""
 msgid "What do “certain”, “likely” and “uncertain” mean?"
 msgstr "Que veulent dire « certain », « probable » et « incertain » ?"
 
-#: src/plumeau/window.py:157 src/plumeau/window.py:496
+#: src/plumeau/window.py:157 src/plumeau/window.py:499
 msgid "May hold data you care about"
 msgstr "Peut contenir des données importantes pour vous"
 
-#: src/plumeau/window.py:159 src/plumeau/window.py:504
+#: src/plumeau/window.py:159 src/plumeau/window.py:507
 msgid "Removing it will need administrator rights"
 msgstr "Sa suppression demandera les droits d'administrateur"
 
 #: src/plumeau/window.py:190
 msgid "Leftovers of uninstalled software"
-msgstr "Restes des logiciels désinstallés"
+msgstr "Résidus des logiciels désinstallés"
 
 #: src/plumeau/window.py:194
 msgid "Scan again"
 msgstr "Relancer l'analyse"
 
-#: src/plumeau/window.py:205 src/plumeau/window.py:582
+#: src/plumeau/window.py:205 src/plumeau/window.py:585
 msgid "Removing…"
 msgstr "Suppression…"
 
@@ -396,7 +396,7 @@ msgid "Scan"
 msgstr "Analyser"
 
 #: src/plumeau/window.py:264 src/plumeau/window.py:290
-#: src/plumeau/window.py:446
+#: src/plumeau/window.py:449
 msgid "Scanning…"
 msgstr "Analyse en cours…"
 
@@ -404,7 +404,7 @@ msgstr "Analyse en cours…"
 msgid "Nothing is changed."
 msgstr "Rien n'est modifié."
 
-#: src/plumeau/window.py:269 src/plumeau/window.py:566
+#: src/plumeau/window.py:269 src/plumeau/window.py:569
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -417,15 +417,15 @@ msgstr "Les logiciels désinstallés n'ont rien laissé derrière eux."
 msgid "Leftovers found: {count}"
 msgstr "Résidus trouvés : {count}"
 
-#: src/plumeau/window.py:408
+#: src/plumeau/window.py:411
 msgid "Check with the administrator password…"
 msgstr "Vérifier avec le mot de passe administrateur…"
 
-#: src/plumeau/window.py:421
+#: src/plumeau/window.py:424
 msgid "Check the system files?"
 msgstr "Vérifier les fichiers système ?"
 
-#: src/plumeau/window.py:423
+#: src/plumeau/window.py:426
 msgid ""
 "Some configuration files of removed packages are in folders that only the "
 "administrator can open, so plumeau could not tell whether they are "
@@ -434,24 +434,24 @@ msgid ""
 msgstr ""
 "Des fichiers de configuration de paquets retirés sont dans des dossiers que "
 "seul l'administrateur peut ouvrir : plumeau n'a donc pas pu savoir si ce "
-"sont des restes. Pour regarder dans ces dossiers, il lui faut le mot de "
+"sont des résidus. Pour regarder dans ces dossiers, il lui faut le mot de "
 "passe administrateur. Rien n'est modifié. Si vous passez, les autres "
 "résultats restent tels quels."
 
-#: src/plumeau/window.py:430
+#: src/plumeau/window.py:433
 msgid "Skip"
 msgstr "Passer"
 
-#: src/plumeau/window.py:431
+#: src/plumeau/window.py:434
 msgid "Check"
 msgstr "Vérifier"
 
-#: src/plumeau/window.py:555
+#: src/plumeau/window.py:558
 #, python-brace-format
 msgid "To the trash: {count}"
 msgstr "À la corbeille : {count}"
 
-#: src/plumeau/window.py:559
+#: src/plumeau/window.py:562
 #, python-brace-format
 msgid ""
 "Backed up in /var/backups/plumeau, then deleted: {count}. Your administrator "
@@ -460,23 +460,23 @@ msgstr ""
 "Sauvegardés dans /var/backups/plumeau, puis supprimés : {count}. Votre mot "
 "de passe administrateur sera demandé."
 
-#: src/plumeau/window.py:564
+#: src/plumeau/window.py:567
 msgid "Remove the selected leftovers?"
 msgstr "Supprimer les résidus sélectionnés ?"
 
-#: src/plumeau/window.py:567
+#: src/plumeau/window.py:570
 msgid "Remove"
 msgstr "Supprimer"
 
-#: src/plumeau/window.py:602
+#: src/plumeau/window.py:605
 msgid "Some leftovers were not removed"
 msgstr "Certains résidus n'ont pas été supprimés"
 
-#: src/plumeau/window.py:606
+#: src/plumeau/window.py:609
 msgid "Close"
 msgstr "Fermer"
 
-#: src/plumeau/window.py:624
+#: src/plumeau/window.py:627
 msgid "plumeau-gtk needs a graphical session. In a terminal, use: plumeau scan"
 msgstr ""
 "plumeau-gtk a besoin d'une session graphique. Dans un terminal, utilisez : "

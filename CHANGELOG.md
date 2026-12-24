@@ -210,6 +210,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is no longer an executable file.
 - In the window, the command that checks files as root can be selected
   and copied.
+- French: one word for leftovers ("résidus") and one for the scan
+  ("analyse"), instead of two on the same screen.
 
 - Flatpak: only folders named like an app ID are reported, and nothing is
   reported inside a container (Distrobox, Toolbox, Docker), where the apps
